@@ -1,0 +1,82 @@
+﻿G77 BOXE VR  -  by Simone Gamba
+Boxe per Meta Quest 3S
+===============================================================
+
+COSA C'E' DENTRO
+ - Pao con il coach: combinazioni 1-6 chiamate a voce + schivate
+ - Sacco pesante: velocita' in km/h, bersagli luminosi, "raffica"
+ - Pera veloce: ritmo e coordinazione
+ - Difesa: para e schiva, poi contrattacca
+ - Sparring a punti con il caschetto (Luca)
+ - Combattimento vero: energia, atterramenti, conteggio, K.O.,
+   cartellini dei giudici a fine round
+ - Carriera: 4 avversari (Facile -> Difficile) e cintura del campione
+ - 4 livelli: Facile, Medio, Normale, Difficile
+ - Statistiche, record, calorie stimate, musica, voce del coach
+
+COLORI: guanto BLU = mano sinistra, guanto ROSSO = mano destra.
+Il pao illuminato di blu va colpito con la sinistra, quello rosso
+con la destra.
+
+---------------------------------------------------------------
+1) SUL VISORE (VR VERA)  ->  cartella "boxe" su GitHub Pages
+---------------------------------------------------------------
+La VR immersiva funziona solo nel Meta Quest Browser e solo da un
+indirizzo https. Per questo l'app si pubblica nel tuo sito g77-vr,
+come G77 Mondo VR e G77 Visioni:
+
+ a) Apri github.com/simonegamba77-sys/g77-vr
+ b) "Add file" -> "Upload files"
+ c) Trascina la cartella "boxe" (dentro G77_BoxeVR_GitHubPages.zip)
+ d) "Commit changes". Dopo 1-2 minuti l'app e' online qui:
+    https://simonegamba77-sys.github.io/g77-vr/boxe/
+ e) Sul Quest apri quel link nel browser e premi "Entra in VR".
+
+---------------------------------------------------------------
+2) APP NELLA LIBRERIA DEL QUEST  ->  G77_BoxeVR_Android.zip
+---------------------------------------------------------------
+ - Estrai lo zip e fai doppio clic su COMPILA_APK.bat
+   (trova da solo il Java di Android Studio e l'SDK).
+ - L'APK pronto va in PRONTI\G77_BoxeVR.apk
+ - Se il visore e' collegato via USB ti chiede se installarlo subito.
+ - Sul Quest: Libreria -> Origini sconosciute -> G77 Boxe VR.
+   L'app mostra lo splash G77 e apre da sola la boxe in VR.
+
+---------------------------------------------------------------
+3) PROGRAMMA PER WINDOWS  ->  G77_BoxeVR_Windows.zip
+---------------------------------------------------------------
+ - CREA_EXE_E_INSTALLER.bat: crea G77_BoxeVR.exe (icona G77,
+   splash "by Simone Gamba"). Se hai Inno Setup crea anche
+   Output\G77_BoxeVR_Setup.exe.
+ - INSTALLA_G77_BoxeVR.bat: installa il programma con icona sul
+   Desktop e nel menu Start (si disinstalla da Impostazioni -> App).
+ - Pulsanti: Gioca sul PC, Apri sul visore (USB), Installa APK,
+   Copia il link.
+ - Se copi G77_BoxeVR.apk vicino all'exe, "Installa l'app sul Quest"
+   lo usa direttamente.
+
+---------------------------------------------------------------
+4) VERSIONE HTML  ->  G77_BoxeVR.html
+---------------------------------------------------------------
+ Si apre in Chrome/Edge sul PC: "Prova sul PC (anteprima)".
+ Con Quest Link / Air Link anche "Entra in VR" funziona dal PC.
+
+COMANDI IN VR
+ - Tira i pugni davvero. Per parare tieni i guantoni davanti al
+   viso, per schivare sposta o abbassa la testa.
+ - Grilletto (o pizzico con le mani) ... scegli nel menu
+ - B / Y ............................... pausa
+ - Levetta destra ...................... gira (30/45/90 gradi)
+ - Levetta sinistra .................... cammina nel ring
+ - A / X o grilletto quando sei a terra  rialzati!
+ - L'altezza si calibra da sola; puoi rifarla dal menu.
+ - Se i guantoni sembrano storti: Impostazioni -> Inclinazione.
+
+COMANDI SUL PC
+ Clic sinistro/destro = diretti, Q/E = ganci, Z/C = montanti,
+ 1-6 = colpi per numero, Spazio = abbassati, Shift = guardia,
+ WASD = muoviti, mouse = guarda, Esc = pausa, M = menu.
+
+CONSIGLI DI SICUREZZA
+ Libera bene lo spazio intorno a te (almeno 2 x 2 metri), stringi
+ il laccetto dei controller e fai una pausa se ti gira la testa.

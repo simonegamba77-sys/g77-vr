@@ -91,14 +91,15 @@ public class MainActivity extends Activity {
 
     private void openVR() {
         opened = true;
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(URL));
+        String url = URL + "&t=" + System.currentTimeMillis();
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         i.setPackage("com.oculus.browser");
         try {
             startActivity(i);
         } catch (Exception e) {
             try {
-                Intent j = new Intent(Intent.ACTION_VIEW, Uri.parse(URL));
+                Intent j = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                 j.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(j);
             } catch (Exception e2) {

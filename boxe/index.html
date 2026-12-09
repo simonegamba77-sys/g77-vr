@@ -182,7 +182,7 @@ precision mediump float; out vec4 o; void main(){ o=vec4(1.0); }`;
 const FS = `#version 300 es
 precision highp float;
 in vec3 vPos; in vec3 vNor; in vec2 vUv; in vec3 vCol; in vec4 vLPos;
-uniform highp sampler2DShadow uShadow; uniform float uShadowOn, uWrap;
+uniform highp sampler2DShadow uShadow; uniform float uShadowOn, uWrap; uniform vec3 uEnvTop, uEnvMid;
 uniform vec3 uColor, uEmis, uCam, uKeyDir, uKeyCol, uSky, uGround, uFogCol, uRimCol;
 uniform float uRough, uSpec, uAlpha, uFogDen, uRim;
 uniform sampler2D uTex; uniform int uUseTex, uUnlit; uniform vec2 uUvScale, uUvOff;
@@ -221,6 +221,9 @@ void main(){
     col += (base*ndl + uSpec*pow(max(dot(N,h),0.0),shin)*ndl)*uSpotCol[i]*att;
   }
   col += pow(1.0-max(dot(N,V),0.0),3.0)*uRim*uRimCol;
+  vec3 R = reflect(-V, N); float fres = 0.04 + 0.96*pow(1.0-max(dot(N,V),0.0),5.0);
+  vec3 env = mix(uGround, uEnvMid, smoothstep(-0.3, 0.1, R.y)); env = mix(env, uEnvTop, smoothstep(0.35, 0.95, R.y));
+  col += env*uSpec*(1.0-uRough)*mix(0.25, 1.0, fres)*0.9;
   col += uEmis;
   float dist = length(uCam - vPos);
   col = mix(col, uFogCol, 1.0-exp(-uFogDen*dist*dist));
@@ -427,7 +430,7 @@ function collect(n) {
 }
 function setEnvUniforms(cam) {
   gl.uniform3fv(U.uCam, cam); gl.uniform3fv(U.uKeyDir, ENV.key); gl.uniform3fv(U.uKeyCol, ENV.keyCol);
-  gl.uniform3fv(U.uSky, ENV.sky); gl.uniform3fv(U.uGround, ENV.ground); gl.uniform3fv(U.uFogCol, ENV.fog); gl.uniform1f(U.uFogDen, ENV.fogDen);
+  gl.uniform3fv(U.uSky, ENV.sky); gl.uniform3fv(U.uGround, ENV.ground); gl.uniform3fv(U.uEnvTop, ENV.envTop || [1.2, 1.15, 1.05]); gl.uniform3fv(U.uEnvMid, ENV.envMid || [0.08, 0.08, 0.1]); gl.uniform3fv(U.uFogCol, ENV.fog); gl.uniform1f(U.uFogDen, ENV.fogDen);
   const sp = new Float32Array(12), sd = new Float32Array(12), sc = new Float32Array(12), cs = new Float32Array(4);
   ENV.spots.forEach((s, i) => { sp.set(s.p, i * 3); sd.set(s.d, i * 3); sc.set(s.c, i * 3); cs[i] = s.cos; });
   gl.uniform3fv(U.uSpotPos, sp); gl.uniform3fv(U.uSpotDir, sd); gl.uniform3fv(U.uSpotCol, sc); gl.uniform1fv(U.uSpotCos, cs);
@@ -628,7 +631,7 @@ function buildTextures() {
   TEX.banners = ['G77 BOXING', 'by Simone Gamba', 'CHAMPIONS', 'G77 BOXE VR'].map((t, i) => {
     const c2 = cnv(1024, 320), y = c2.getContext('2d');
     const gg = y.createLinearGradient(0, 0, 1024, 320); gg.addColorStop(0, i % 2 ? '#7a0c0c' : '#0b2a6e'); gg.addColorStop(1, '#050507'); y.fillStyle = gg; y.fillRect(0, 0, 1024, 320);
-    drawG77(y, 40, 40, 240, 'BOXE'); y.textAlign = 'left'; y.fillStyle = '#fff'; y.font = `800 96px ${FONT}`; y.textBaseline = 'middle'; y.fillText(t, 320, 160);
+    drawG77(y, 40, 40, 240, 'BOXE'); y.textAlign = 'left'; y.fillStyle = '#fff'; let fs = 96; y.font = `800 ${fs}px ${FONT}`; while (y.measureText(t).width > 660 && fs > 40) { fs -= 4; y.font = `800 ${fs}px ${FONT}`; } y.textBaseline = 'middle'; y.fillText(t, 320, 160);
     y.strokeStyle = '#ffd60a'; y.lineWidth = 10; y.strokeRect(5, 5, 1014, 310); return mkTex(c2);
   });
   // sacco di cuoio
@@ -693,12 +696,21 @@ function buildMeshes() {
   for (const [nm, a, b] of [['red', '#d0141c', '#ffffff'], ['blue', '#1a4fe0', '#ffffff'], ['black', '#161616', '#ffd60a'], ['gold', '#d8a10a', '#161616'], ['white', '#e8e8ea', '#d0141c'], ['green', '#127a3a', '#ffffff'], ['purple', '#5b22b8', '#ffd60a']]) {
     MESH.glove[nm] = [glove(C(a), C(b), false), glove(C(a), C(b), true)];
   }
-  // guantone da passata (pao)
+  // guantone da passata (pao): cupola imbottita con bersaglio
+  const padBody = lathe([[0.0, -0.04], [0.118, -0.04], [0.128, -0.028], [0.132, -0.005], [0.128, 0.018], [0.11, 0.034], [0.07, 0.042], [0.0, 0.044]], 28);
   MESH.pad = mkMesh(merge([
-    xform(cylG(0.125, 0.12, 0.055, 26), TRS([0, 0, -0.01], qaxis([1, 0, 0], PI / 2)), C('#1b1b1d')),
-    xform(sphereG(1, 20, 8, 0, PI / 2), TRS([0, 0, 0.015], qaxis([1, 0, 0], PI / 2), [0.118, 0.03, 0.118]), C('#232326')),
-    xform(boxG(0.1, 0.05, 0.05), TRS([0, 0, -0.06]), C('#111'))
+    xform(padBody, TRS([0, 0, 0], qaxis([1, 0, 0], PI / 2)), C('#18181a')),
+    xform(boxG(0.09, 0.045, 0.06), TRS([0, 0, -0.065]), C('#0d0d0d')),
+    xform(cylG(0.02, 0.02, 0.1, 10), TRS([0, 0.0, -0.05], qaxis([0, 0, 1], PI / 2)), C('#d0141c'))
   ]));
+  MESH.padRing = mkMesh(ringG(0.1, 0.128, 40));
+  { const c = cnv(256, 256), x = c.getContext('2d');
+    x.fillStyle = '#111'; x.beginPath(); x.arc(128, 128, 128, 0, TAU); x.fill();
+    x.fillStyle = '#f2f2f2'; x.beginPath(); x.arc(128, 128, 96, 0, TAU); x.fill();
+    x.fillStyle = '#111'; x.beginPath(); x.arc(128, 128, 78, 0, TAU); x.fill();
+    x.fillStyle = '#d0141c'; x.beginPath(); x.arc(128, 128, 56, 0, TAU); x.fill();
+    x.fillStyle = '#fff'; x.font = `900 44px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('G77', 128, 130);
+    TEX.padFace = mkTex(c); }
 }
 
 function bootMesh(col) {
@@ -724,9 +736,16 @@ function buildArena() {
   // pali, cuscini angolari, corde
   const steel = mat({ color: C('#b8bcc4'), rough: 0.2, spec: 1.2 });
   const cornerCols = ['#d0141c', '#ffffff', '#1a4fe0', '#ffffff'];
+  const padTex = cornerCols.map(col => { const c = cnv(256, 512), x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 256, 0); g.addColorStop(0, col); g.addColorStop(0.5, col === '#ffffff' ? '#ffffff' : col); g.addColorStop(1, col); x.fillStyle = g; x.fillRect(0, 0, 256, 512);
+    x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(0, 150, 256, 8); x.fillRect(0, 330, 256, 8); x.save(); x.translate(128, 256); x.rotate(-PI / 2); x.fillStyle = col === '#ffffff' ? '#d0141c' : '#ffffff'; x.font = `900 120px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('G77', 0, 0); x.restore(); return mkTex(c); });
+  const baseM = mat({ color: C('#2a2a2e'), rough: 0.3, spec: 1.0 });
   [[3.2, 3.2], [-3.2, 3.2], [-3.2, -3.2], [3.2, -3.2]].forEach(([x, z], i) => {
-    add(MESH.cyl, steel, [x, 0.78, z], null, [0.07, 1.56, 0.07]);
-    add(MESH.box, mat({ color: C(cornerCols[i]), rough: 0.5, spec: 0.4 }), [x * 0.985, 0.8, z * 0.985], qaxis([0, 1, 0], PI / 4), [0.2, 1.2, 0.2]);
+    add(MESH.cyl, steel, [x, 0.78, z], null, [0.065, 1.56, 0.065]);
+    add(MESH.cyl, baseM, [x, 0.02, z], null, [0.16, 0.04, 0.16]);
+    add(MESH.cyl, baseM, [x, 1.57, z], null, [0.075, 0.03, 0.075]);
+    const pm = mat({ tex: padTex[i], rough: 0.3, spec: 0.7, rim: 0.2 });
+    add(MESH.cyl, pm, [x * 0.987, 0.82, z * 0.987], qaxis([0, 1, 0], Math.atan2(-x, -z)), [0.11, 1.22, 0.11]);
+    for (const h of [0.45, 0.82, 1.2]) add(MESH.cyl, steel, [x * 0.965, h, z * 0.965], qaxis([0, 1, 0], PI / 4).map((v, k) => v), [0.025, 0.06, 0.025]);
   });
   const ropeCols = ['#1a4fe0', '#f2f2f2', '#d0141c'];
   [0.45, 0.82, 1.2].forEach((h, k) => {
@@ -738,7 +757,28 @@ function buildArena() {
   });
   for (const [x, z] of [[0, 3.2], [0, -3.2], [3.2, 0], [-3.2, 0], [1.6, 3.2], [-1.6, 3.2], [1.6, -3.2], [-1.6, -3.2], [3.2, 1.6], [3.2, -1.6], [-3.2, 1.6], [-3.2, -1.6]])
     add(MESH.box, mat({ color: C('#e8e8e8'), rough: 0.8 }), [x, 0.82, z], null, [0.06, 0.8, 0.06]);
+  // scaletta d'accesso al ring
+  const stepM = mat({ color: C('#2b2b30'), rough: 0.5, spec: 0.5 }), stepTop = mat({ color: C('#111'), rough: 0.9 });
+  for (let k = 0; k < 3; k++) { add(MESH.box, stepM, [2.4, -0.83 + k * 0.28, 4.05 + (2 - k) * 0.3], null, [1.0, 0.34 + k * 0.28 * 0, 0.3 + (2 - k) * 0]); add(MESH.box, stepTop, [2.4, -0.66 + k * 0.28, 4.05 + (2 - k) * 0.3], null, [1.0, 0.02, 0.3]); }
   grp = ARENAG;
+  // sgabelli d'angolo con secchio, tavolo dei giudici con campana, fotografi
+  const stoolM = mat({ color: C('#1c1c1e'), rough: 0.4, spec: 0.7 }), bucketM = mat({ color: C('#1a4fe0'), rough: 0.3, spec: 0.8 }), bucketR = mat({ color: C('#d0141c'), rough: 0.3, spec: 0.8 });
+  for (const [x, z, bm] of [[4.15, 4.15, bucketR], [-4.15, -4.15, bucketM]]) {
+    add(MESH.cyl, stoolM, [x, -0.45, z], null, [0.2, 0.05, 0.2]); for (let k = 0; k < 3; k++) { const a = k * TAU / 3; add(MESH.cyl, steel, [x + Math.cos(a) * 0.13, -0.73, z + Math.sin(a) * 0.13], null, [0.015, 0.55, 0.015]); }
+    add(MESH.cyl, bm, [x + 0.45, -0.85, z - 0.2], null, [0.15, 0.3, 0.15]);
+  }
+  const tableM = mat({ color: C('#0c0c0e'), rough: 0.4, spec: 0.6 }), clothM = mat({ tex: TEX.apron, uvScale: [1, 1], rough: 0.8 });
+  add(MESH.box, tableM, [0, -0.27, 4.75], null, [3.2, 0.06, 0.8]); add(MESH.box, clothM, [0, -0.62, 4.37], null, [3.2, 0.66, 0.02]);
+  add(MESH.cyl, mat({ color: C('#d8a10a'), rough: 0.15, spec: 1.6 }), [1.35, -0.18, 4.6], qaxis([1, 0, 0], PI / 2), [0.12, 0.05, 0.12]);
+  const judgeShirt = mat({ color: C('#e8e8ea'), rough: 0.7, spec: 0.1, wrap: 0.2 }), judgeSkin = mat({ color: C('#d9a27a', 0.8), rough: 0.6, spec: 0.15, wrap: 0.3 }), jacket = mat({ color: C('#1b1f2e'), rough: 0.6, spec: 0.2 });
+  for (const jx of [-1, 0, 1]) {
+    add(MESH.sphere, jacket, [jx, -0.02, 5.05], null, [0.22, 0.3, 0.14]); add(MESH.box, judgeShirt, [jx, 0.08, 4.93], null, [0.08, 0.18, 0.02]);
+    add(MESH.sphere, judgeSkin, [jx, 0.42, 5.05], null, [0.09, 0.115, 0.1]); add(MESH.box, mat({ color: C('#222'), spec: 0.8, rough: 0.3 }), [jx, -0.17, 4.6], qaxis([1, 0, 0], -0.3), [0.3, 0.2, 0.01]);
+  }
+  for (const px of [-2.2, -0.7, 0.9, 2.4]) {
+    add(MESH.sphere, jacket, [px, -0.6, -4.25], null, [0.2, 0.28, 0.16]); add(MESH.sphere, judgeSkin, [px, -0.22, -4.22], null, [0.085, 0.11, 0.095]);
+    add(MESH.box, tableM, [px, -0.22, -4.05], null, [0.14, 0.1, 0.1]); add(MESH.cyl, tableM, [px, -0.22, -3.95], qaxis([1, 0, 0], PI / 2), [0.04, 0.14, 0.04]);
+  }
   // tribune e pubblico (geometria unica per prestazioni)
   const tiers = [], crowd = [[], [], []];
   const shirts = ['#2b3a55', '#5a1d1d', '#1f3d2b', '#3a3a3a', '#55451f', '#20334f', '#4a2550', '#6b6b6b', '#1d1d1d', '#7a2a12', '#174a6b', '#c9c9c9'];
@@ -857,6 +897,17 @@ function buildGym(root) {
   }
   for (const zz of [-4, 4]) { add(MESH.box, mat({ color: C('#7a1414'), rough: 0.5, spec: 0.4 }), [-9, -0.62, zz], null, [0.45, 0.12, 1.8]); add(MESH.box, rackM, [-9, -0.84, zz], null, [0.08, 0.34, 1.5]); }
   for (let j = 0; j < 5; j++) add(MESH.sphere, dbM, [8 - j * 0.5, -0.86, 10.6], null, 0.13);
+  // specchio, orologio, pera su piattaforma, corde per saltare
+  add(MESH.plane, mat({ color: C('#0c0d10'), rough: 0.02, spec: 2.2 }), [0, 1.5, 11.95], qaxis([0, 1, 0], PI), [10, 3.6, 1]);
+  add(MESH.box, mat({ color: C('#888'), spec: 1, rough: 0.2 }), [0, 1.5, 11.97], null, [10.2, 3.8, 0.02]);
+  { const c = cnv(256, 256), x = c.getContext('2d'); x.fillStyle = '#f5f5f5'; x.beginPath(); x.arc(128, 128, 124, 0, TAU); x.fill(); x.strokeStyle = '#111'; x.lineWidth = 10; x.stroke();
+    for (let k = 0; k < 12; k++) { const a = k * TAU / 12; x.fillStyle = '#111'; x.fillRect(128 + Math.cos(a) * 100 - 4, 128 + Math.sin(a) * 100 - 4, 8, 8); }
+    x.fillStyle = '#d0141c'; x.font = `900 40px ${FONT}`; x.textAlign = 'center'; x.fillText('G77', 128, 180);
+    x.strokeStyle = '#111'; x.lineWidth = 8; x.beginPath(); x.moveTo(128, 128); x.lineTo(128, 60); x.moveTo(128, 128); x.lineTo(180, 128); x.stroke();
+    add(MESH.disc, mat({ tex: mkTex(c), rough: 0.3, spec: 0.5 }), [0, 4.3, -11.95], null, [0.45, 0.45, 1]); }
+  add(MESH.box, mat({ color: C('#5a3a1e'), rough: 0.6, spec: 0.3 }), [11.6, 1.2, 0], null, [0.8, 0.08, 0.9]);
+  add(MESH.sphere, mat({ tex: TEX.bag, rough: 0.3, spec: 0.9 }), [11.55, 0.95, 0], null, [0.1, 0.14, 0.1]);
+  for (let k = 0; k < 3; k++) add(MESH.cyl, mat({ color: C(['#d0141c', '#1a4fe0', '#30d158'][k]), rough: 0.4 }), [-11.85, 1.0, -9 + k * 0.25], null, [0.01, 1.4, 0.01]);
   // tappetini di gomma intorno al ring
   add(MESH.plane, mat({ color: C('#151515'), rough: 0.95, spec: 0.05 }), [0, -0.995, 0], flatQ, [12, 12, 1]);
 }
@@ -901,7 +952,9 @@ class Fighter {
     this.pelvis = new Node(); this.root.add(this.pelvis); this.pelvis.pos = [0, 0.95, 0];
     const part = (parent, mesh, m, p, s, q) => { const n = new Node(mesh, m); n.pos = p; n.s = s; if (q) n.q = q; parent.add(n); return n; };
     part(this.pelvis, MESH.shorts, shorts, [0, 0, 0], [1.05, 1, 0.85]);
-    part(this.pelvis, MESH.band, trim, [0, 0.085, 0], [1.05, 1, 0.85]);
+    let bandM = trim;
+    if (cfg.label) { const c = cnv(1024, 64), x = c.getContext('2d'); x.fillStyle = cfg.trim; x.fillRect(0, 0, 1024, 64); x.fillStyle = cfg.labelCol || '#111'; x.font = `900 44px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(cfg.label, 256, 34); x.fillText('G77', 768, 34); bandM = mat({ tex: mkTex(c), rough: 0.3, spec: 0.8 }); }
+    part(this.pelvis, MESH.band, bandM, [0, 0.085, 0], [1.05, 1, 0.85]);
     this.chest = new Node(); this.pelvis.add(this.chest); this.chest.pos = [0, 0.1, 0];
     this.torso = new Node(); this.chest.add(this.torso);
     const torsoM = shirt || skin;
@@ -935,7 +988,7 @@ class Fighter {
     part(H, MESH.sphere, skin, [0, -0.021, 0.097], [0.016, 0.013, 0.015]);
     part(H, MESH.sphere, lip, [0, -0.046, 0.083], [0.021, 0.0065, 0.009]);
     part(H, MESH.sphere, lip, [0, -0.055, 0.081], [0.019, 0.0075, 0.01]);
-    if (cfg.beard) part(H, MESH.sphere, mat({ color: C(cfg.beard), rough: 0.9, spec: 0.05 }), [0, -0.05, 0.02], [0.071, 0.062, 0.079]);
+    if (cfg.beard) part(H, MESH.sphere, mat({ color: C(cfg.beard), rough: 0.9, spec: 0.05 }), [0, -0.066, 0.022], [0.07, 0.046, 0.076]);
     if (cfg.headgear) {
       const hg = mat({ color: C(cfg.headgear), rough: 0.3, spec: 0.85, rim: 0.25 });
       part(H, MESH.cap, hg, [0, 0.02, -0.012], [0.094, 0.11, 0.108], qaxis([1, 0, 0], -0.25));
@@ -962,7 +1015,8 @@ class Fighter {
       this.padMat = [mat({ color: [1, 1, 1], rough: 0.4, spec: 0.5 }), mat({ color: [1, 1, 1], rough: 0.4, spec: 0.5 })];
       this.glove = [new Node(MESH.pad, this.padMat[0]), new Node(MESH.pad, this.padMat[1])];
       this.padRing = []; this.padRingMat = [];
-      for (let i = 0; i < 2; i++) { const m = mat({ unlit: true, color: [0.4, 0.4, 0.4] }); this.padRingMat.push(m); const r = new Node(MESH.ring, m); r.pos = [0, 0, 0.047]; this.glove[i].add(r); const dot = new Node(MESH.disc, m); dot.pos = [0, 0, 0.047]; dot.s = [0.03, 0.03, 1]; this.glove[i].add(dot); }
+      const faceM = mat({ tex: TEX.padFace, rough: 0.35, spec: 0.5 });
+      for (let i = 0; i < 2; i++) { const m = mat({ unlit: true, color: [0.4, 0.4, 0.4] }); this.padRingMat.push(m); const r = new Node(MESH.padRing, m); r.pos = [0, 0, 0.0445]; this.glove[i].add(r); const face = new Node(MESH.disc, faceM); face.pos = [0, 0, 0.045]; face.s = [0.098, 0.098, 1]; this.glove[i].add(face); }
     } else {
       const gm = MESH.glove[cfg.glove || 'black'];
       this.glove = [new Node(gm[1], this.gloveMat[0]), new Node(gm[0], this.gloveMat[1])];
@@ -1206,7 +1260,9 @@ function fmtTime(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) +
 
 'use strict';
 /* ================= Regole di gioco, modalità, menu ================= */
-const DIFFS = ['Facile', 'Medio', 'Normale', 'Difficile'];
+const DIFFS = ['Facile', 'Medio', 'Alto', 'Estremo'];
+const DIFF_INFO = ['Colpi lenti, tanto tempo, avversari morbidi', 'Combinazioni brevi, ritmo moderato', 'Combinazioni lunghe, schivate, avversari veloci', 'Massima velocità e potenza: solo per campioni'];
+const DMUL = [1, 1.3, 1.7, 2.2];
 const DIFF_COL = ['#30d158', '#0a84ff', '#ff9f0a', '#ff453a'];
 const SAVE_KEY = 'g77boxe_v1';
 const ST = { diff: 1, roundSec: 120, rounds: 3, rest: 30, stance: 'orto', voice: true, music: true, snap: 45, stick: true, kg: 75, gloveTilt: 0, vol: 2 };
@@ -1216,10 +1272,10 @@ function saveData() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(DATA))
 
 // parametri per difficoltà (allenamenti)
 const DP = [
-  { minSpd: 1.25, padWin: 2.3, gap: 1.5, gapIn: 0.4, dodgeP: 0.0, lib: [[1], [2], [1, 2], [1, 1], [3], [4], [1, 2, 1]], tgtWin: 2.6, dodgeWind: 0.75 },
-  { minSpd: 1.55, padWin: 1.6, gap: 1.15, gapIn: 0.3, dodgeP: 0.14, lib: [[1, 2], [1, 2, 3], [1, 1, 2], [2, 3], [1, 6], [5, 2], [3, 2], [1, 2, 5, 2], [1, 2, 3, 2]], tgtWin: 1.9, dodgeWind: 0.55 },
-  { minSpd: 1.85, padWin: 1.15, gap: 0.9, gapIn: 0.22, dodgeP: 0.22, lib: [[1, 2, 3, 2], [1, 2, 5, 6], [3, 2, 3], [1, 1, 2, 3], [2, 3, 6, 3], [1, 6, 3, 2], [5, 6, 3, 4], [1, 2, 3, 4]], tgtWin: 1.35, dodgeWind: 0.42 },
-  { minSpd: 2.15, padWin: 0.82, gap: 0.7, gapIn: 0.16, dodgeP: 0.3, lib: null, tgtWin: 0.95, dodgeWind: 0.3 }
+  { minSpd: 1.2, padWin: 2.3, gap: 1.5, gapIn: 0.42, dodgeP: 0.0, blockP: 0.0, lib: [[1], [2], [1, 2], [1, 1], [3], [4], [1, 2, 1]], tgtWin: 2.6, dodgeWind: 0.8, spring: 42, rhythm: 1.5, flurryEvery: 55, flurryLen: 8, defAggr: 0.8, sparAggr: 0.65 },
+  { minSpd: 1.5, padWin: 1.6, gap: 1.15, gapIn: 0.3, dodgeP: 0.12, blockP: 0.06, lib: [[1, 2], [1, 2, 3], [1, 1, 2], [2, 3], [1, 6], [5, 2], [3, 2], [1, 2, 5, 2], [1, 2, 3, 2]], tgtWin: 1.9, dodgeWind: 0.58, spring: 56, rhythm: 1.2, flurryEvery: 45, flurryLen: 10, defAggr: 1.0, sparAggr: 0.8 },
+  { minSpd: 1.8, padWin: 1.15, gap: 0.9, gapIn: 0.22, dodgeP: 0.2, blockP: 0.1, lib: [[1, 2, 3, 2], [1, 2, 5, 6], [3, 2, 3], [1, 1, 2, 3], [2, 3, 6, 3], [1, 6, 3, 2], [5, 6, 3, 4], [1, 2, 3, 4]], tgtWin: 1.35, dodgeWind: 0.42, spring: 72, rhythm: 0.95, flurryEvery: 35, flurryLen: 12, defAggr: 1.3, sparAggr: 1.0 },
+  { minSpd: 2.2, padWin: 0.72, gap: 0.6, gapIn: 0.13, dodgeP: 0.28, blockP: 0.14, lib: null, tgtWin: 0.85, dodgeWind: 0.27, spring: 92, rhythm: 0.75, flurryEvery: 25, flurryLen: 15, defAggr: 1.7, sparAggr: 1.25 }
 ];
 const PUNCH = { 1: { kind: 'straight', lead: true, name: 'Jab' }, 2: { kind: 'straight', lead: false, name: 'Diretto' }, 3: { kind: 'hook', lead: true, name: 'Gancio' }, 4: { kind: 'hook', lead: false, name: 'Gancio' }, 5: { kind: 'upper', lead: true, name: 'Montante' }, 6: { kind: 'upper', lead: false, name: 'Montante' } };
 const leadHand = () => ST.stance === 'orto' ? 0 : 1;
@@ -1229,12 +1285,12 @@ const NUM_WORD = ['zero', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sett
 
 // avversari (personaggi inventati)
 const PROF = [
-  { full: "Bruno 'Il Toro' Rinaldi", short: 'BRUNO', style: 'Lento ma potente, guardia bassa', cfg: { skin: '#e0b48e', shorts: '#b3121a', trim: '#ffd60a', glove: 'black', hair: '#2a1a10', shoes: '#b3121a' }, hp: 160, dmg: 4, aggr: 0.4, wind: 0.62, strike: 0.2, rec: 0.45, combo: [1, 2], guard: 0.45, react: 0.12, slip: 0.04, speed: 0.7, body: 0.15, glow: 1.0, range: 0.76, up: 0.45, track: 0 },
-  { full: "Marco 'La Volpe' De Santis", short: 'MARCO', style: 'Si muove tanto, combinazioni rapide', cfg: { skin: '#c98e62', shorts: '#127a3a', trim: '#ffffff', glove: 'green', hair: '#120c08', shoes: '#ffffff' }, hp: 200, dmg: 6.5, aggr: 0.65, wind: 0.46, strike: 0.17, rec: 0.38, combo: [1, 3], guard: 0.65, react: 0.28, slip: 0.14, speed: 1.0, body: 0.2, glow: 0.6, range: 0.76, up: 0.6, track: 0.2 },
-  { full: "Viktor 'Martello' Kral", short: 'VIKTOR', style: 'Picchiatore, colpi al corpo', cfg: { skin: '#f0c9a8', shorts: '#111111', trim: '#d8a10a', glove: 'gold', hairStyle: 'bald', shoes: '#111111' }, hp: 240, dmg: 9, aggr: 0.9, wind: 0.34, strike: 0.15, rec: 0.32, combo: [2, 3], guard: 0.8, react: 0.42, slip: 0.18, speed: 1.1, body: 0.32, glow: 0.3, range: 0.72, up: 0.7, track: 0.35 },
-  { full: "Kenji 'Ombra' Arai", short: 'KENJI', style: 'Velocissimo, contrattacca e schiva', cfg: { skin: '#e8c39a', shorts: '#5b22b8', trim: '#ffd60a', glove: 'purple', hair: '#0a0a0a', shoes: '#5b22b8' }, hp: 290, dmg: 12, aggr: 1.25, wind: 0.23, strike: 0.12, rec: 0.26, combo: [2, 4], guard: 0.9, react: 0.62, slip: 0.32, speed: 1.35, body: 0.3, glow: 0.0, range: 0.74, up: 0.85, track: 0.5 }
+  { full: "Bruno 'Il Toro' Rinaldi", short: 'BRUNO', style: 'Lento ma potente, guardia bassa', cfg: { skin: '#e0b48e', shorts: '#b3121a', trim: '#ffd60a', glove: 'black', hair: '#2a1a10', shoes: '#b3121a', label: 'IL TORO', beard: '#3a2618' }, hp: 160, dmg: 4, aggr: 0.4, wind: 0.62, strike: 0.2, rec: 0.45, combo: [1, 2], guard: 0.45, react: 0.12, slip: 0.04, speed: 0.7, body: 0.15, glow: 1.0, range: 0.76, up: 0.45, track: 0 },
+  { full: "Marco 'La Volpe' De Santis", short: 'MARCO', style: 'Si muove tanto, combinazioni rapide', cfg: { skin: '#c98e62', shorts: '#127a3a', trim: '#ffffff', glove: 'green', hair: '#120c08', shoes: '#ffffff', label: 'LA VOLPE' }, hp: 200, dmg: 6.5, aggr: 0.65, wind: 0.46, strike: 0.17, rec: 0.38, combo: [1, 3], guard: 0.65, react: 0.28, slip: 0.14, speed: 1.0, body: 0.2, glow: 0.6, range: 0.76, up: 0.6, track: 0.2 },
+  { full: "Viktor 'Martello' Kral", short: 'VIKTOR', style: 'Picchiatore, colpi al corpo', cfg: { skin: '#f0c9a8', shorts: '#111111', trim: '#d8a10a', glove: 'gold', hairStyle: 'bald', shoes: '#111111', label: 'MARTELLO', beard: '#6b4a2a', eyes: '#4a6a8a' }, hp: 240, dmg: 9, aggr: 0.9, wind: 0.34, strike: 0.15, rec: 0.32, combo: [2, 3], guard: 0.8, react: 0.42, slip: 0.18, speed: 1.1, body: 0.32, glow: 0.3, range: 0.72, up: 0.7, track: 0.35 },
+  { full: "Kenji 'Ombra' Arai", short: 'KENJI', style: 'Velocissimo, contrattacca e schiva', cfg: { skin: '#e8c39a', shorts: '#5b22b8', trim: '#ffd60a', glove: 'purple', hair: '#0a0a0a', shoes: '#5b22b8', label: 'OMBRA' }, hp: 300, dmg: 13, aggr: 1.5, wind: 0.2, strike: 0.11, rec: 0.24, combo: [2, 5], guard: 0.92, react: 0.68, slip: 0.36, speed: 1.45, body: 0.3, glow: 0.0, range: 0.74, up: 0.85, track: 0.5 }
 ];
-const PARTNER = { full: 'Luca, partner di sparring', short: 'LUCA', cfg: { skin: '#d6a47c', shorts: '#1a4fe0', trim: '#ffffff', glove: 'white', hair: '#3b2414', headgear: '#d0141c', shoes: '#1a4fe0' } };
+const PARTNER = { full: 'Luca, partner di sparring', short: 'LUCA', cfg: { skin: '#d6a47c', shorts: '#1a4fe0', trim: '#ffffff', glove: 'white', hair: '#3b2414', headgear: '#d0141c', shoes: '#1a4fe0', label: 'LUCA', labelCol: '#1a4fe0' } };
 const COACH_CFG = { coach: true, skin: '#b47a4e', shorts: '#202024', trim: '#ff3b30', shirt: '#1c1c1f', pants: '#202024', hair: '#111', cap: '#ff3b30', shoes: '#f2f2f2' };
 
 /* ---------------- Giocatore ---------------- */
@@ -1504,7 +1560,20 @@ const PaoMode = {
     this.idlePads(0);
   },
   roundStart() { this.st = 'idle'; this.timer = 0.8; this.queue = []; },
-  roundEnd() { this.st = 'idle'; this.target = null; this.lightPads(); },
+  roundEnd() { this.st = 'idle'; this.target = null; this.lightPads(); this.hideLabels(); },
+  labels: null,
+  showLabel(i, txt, col) {
+    if (!this.labels) this.labels = [0, 1].map(() => { const cv = cnv(512, 128), tex = mkTex(cv, { mip: false }); const n = new Node(MESH.plane, mat({ unlit: true, transparent: true, tex, depthTest: false, depthWrite: false })); n.order = 8; n.s = [0.3, 0.075, 1]; n.visible = false; SCENE.add(n); return { n, cv, tex }; });
+    this.hideLabels(); const L = this.labels[i], x = L.cv.getContext('2d');
+    x.clearRect(0, 0, 512, 128); x.fillStyle = 'rgba(10,10,12,0.85)'; rr(x, 6, 10, 500, 108, 54); x.fill(); x.strokeStyle = col; x.lineWidth = 8; x.stroke();
+    x.fillStyle = '#fff'; x.font = `900 62px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 256, 68);
+    updTex(L.tex, L.cv); L.n.visible = true; L.arm = i;
+  },
+  hideLabels() { if (this.labels) this.labels.forEach(l => l.n.visible = false); },
+  moveLabels() {
+    if (!this.labels) return;
+    for (const L of this.labels) { if (!L.n.visible) continue; const p = vadd(COACH.glove[L.arm].wpos(), [0, 0.17 * COACH.s, 0]); L.n.pos = p; const d = vsub(P.head, p); L.n.q = qfromto([0, 0, 1], vnorm([d[0], 0, d[2]])); }
+  },
   idlePads(dt) {
     const f = COACH, fw = vnorm(vsub([P.head[0], 0, P.head[2]], [f.pos[0], 0, f.pos[2]])), rt = [-fw[2], 0, fw[0]];
     const ch = vadd(f.pos, [0, 1.42 * f.s, 0]);
@@ -1530,7 +1599,8 @@ const PaoMode = {
   },
   newCombo() {
     const dp = DP[ST.diff];
-    if (dp.dodgeP > 0 && !this.lastDodge && Math.random() < dp.dodgeP) { this.queue = [{ dodge: Math.random() < 0.5 ? 'duck' : 'slip' }]; this.lastDodge = true; return; }
+    const r = Math.random();
+    if (!this.lastDodge && r < dp.dodgeP + dp.blockP) { this.queue = [{ dodge: r < dp.blockP ? 'block' : Math.random() < 0.5 ? 'duck' : 'slip' }]; this.lastDodge = true; return; }
     this.lastDodge = false;
     let c;
     if (dp.lib) c = pick(dp.lib).slice();
@@ -1551,22 +1621,25 @@ const PaoMode = {
     if (!this.queue.length) this.newCombo();
     const st = this.queue.shift(), dp = DP[ST.diff];
     if (st.dodge) {
-      const ai = st.dodge === 'duck' ? 0 : 1; const a = COACH.arms[ai];
-      VOICE.say(st.dodge === 'duck' ? 'Abbassati!' : 'Schiva!', true, 1.3);
-      this.target = { type: 'dodge', arm: ai };
+      const ai = st.dodge === 'duck' ? 0 : 1; const a = COACH.arms[ai], blk = st.dodge === 'block';
+      VOICE.say(st.dodge === 'duck' ? 'Abbassati!' : blk ? 'Para!' : 'Schiva!', true, 1.3);
+      this.target = { type: 'dodge', arm: ai, drill: st.dodge };
+      this.showLabel(ai, st.dodge === 'duck' ? 'ABBASSATI ↓' : blk ? 'PARA! GUARDIA' : 'SCHIVA ↔', '#ff9f0a');
       a.ph = 'guard';
-      COACH.throwPunch(ai, st.dodge === 'duck' ? 'hook' : 'straight', () => vadd(P.head, [0, st.dodge === 'duck' ? 0.02 : -0.02, 0]), { wind: dp.dodgeWind, strike: 0.2, rec: 0.45, glow: 0 }, (arm) => {
+      COACH.throwPunch(ai, st.dodge === 'duck' ? 'hook' : 'straight', () => vadd(P.head, [0, st.dodge === 'duck' ? 0.02 : -0.02, 0]), { wind: dp.dodgeWind * (blk ? 1.25 : 1), strike: 0.2, rec: 0.45, glow: 0 }, (arm) => {
         const res = resolveIncoming(arm, 'head', COACH);
-        if (res === 'dodge') { this.dodgeOk++; this.addScore(160, 'SCHIVATA!', '#30d158', headFront()); }
-        else if (res === 'block') { this.dodgeOk++; this.addScore(80, 'PARATA', '#64d2ff', headFront()); AU.block(); }
+        if (res === 'dodge') { this.dodgeOk++; this.addScore(blk ? 90 : 160, 'SCHIVATA!', '#30d158', headFront()); }
+        else if (res === 'block') { this.dodgeOk++; this.addScore(blk ? 160 : 80, 'PARATA!', '#64d2ff', headFront()); AU.block(); for (const h of P.hands) buzz(h.i, 0.5, 50); }
         else { this.dodgeKo++; this.streak = 0; popup('COLPITO!', headFront(), '#ff453a'); playerHurt(0.5); }
-        this.target = null; this.st = 'idle'; this.timer = dp.gap;
+        this.target = null; this.hideLabels(); this.st = 'idle'; this.timer = dp.gap;
       });
       this.st = 'dodge'; this.total++;
       return;
     }
     const tg = this.padTarget(st.n); const ai = this.pickArm(tg.pos);
     this.target = Object.assign(tg, { type: 'pad', arm: ai, num: st.n, win: dp.padWin, maxWin: dp.padWin, delay: 0.16 });
+    const pk = PUNCH[st.n], arrow = pk.kind === 'hook' ? (tg.hand === 0 ? ' →' : ' ←') : pk.kind === 'upper' ? ' ↑' : '';
+    this.showLabel(ai, `${st.n}  ${pk.name.toUpperCase()}${arrow}`, tg.hand === 0 ? '#4da3ff' : '#ff5a4d');
     const a = COACH.arms[ai]; a.ph = 'hold'; a.hold = vadd(tg.pos, vmul(tg.n, -0.05)); a.holdN = tg.n; a.holdSpeed = 16;
     this.st = 'pad'; this.total++; this.inCombo = this.queue.length > 0;
   },
@@ -1578,11 +1651,11 @@ const PaoMode = {
   addScore(pts, txt, col, at) {
     this.streak++; this.best = Math.max(this.best, this.streak);
     const mult = Math.min(3, 1 + Math.floor(this.streak / 5) * 0.25);
-    this.score += Math.round(pts * mult); popup(txt + (mult > 1 ? ` x${mult}` : ''), at, col);
+    this.score += Math.round(pts * mult * DMUL[ST.diff]); popup(txt + (mult > 1 ? ` x${mult}` : ''), at, col);
   },
   update(dt, active) {
-    this.place(dt);
-    if (!active) { this.target = null; this.idlePads(dt); this.lightPads(SES.elapsed); return; }
+    this.place(dt); this.moveLabels();
+    if (!active) { this.target = null; this.hideLabels(); this.idlePads(dt); this.lightPads(SES.elapsed); return; }
     const dp = DP[ST.diff];
     this.idlePads(dt); this.lightPads(SES.elapsed + performance.now() / 1000);
     if (this.st === 'idle') { this.timer -= dt; if (this.timer <= 0) this.next(); }
@@ -1602,9 +1675,9 @@ const PaoMode = {
         this.hits++; if (right) this.addScore(pts, txt, right ? (pts >= 200 ? '#ffd60a' : '#ffffff') : '#ff9f0a', vadd(center, [0, 0.15, 0])); else { this.streak = 0; this.score += Math.round(pts); popup(txt, vadd(center, [0, 0.15, 0]), '#ff9f0a', 0.8); }
         AU.pad(h.speed / 3.5); burst(center, h.i === 0 ? [0.6, 1.2, 4] : [4, 0.8, 0.5], 12, 1.6); buzz(h.i, 0.7, 40);
         const a = COACH.arms[tg.arm]; a.cur = vadd(a.cur, [0, 0, -0.07]);
-        this.target = null; this.st = 'idle'; this.timer = this.inCombo ? dp.gapIn : dp.gap; return;
+        this.target = null; this.hideLabels(); this.st = 'idle'; this.timer = this.inCombo ? dp.gapIn : dp.gap; return;
       }
-      if (tg.win <= 0) { this.miss++; this.streak = 0; popup('MANCATO', vadd(center, [0, 0.15, 0]), '#8e8e93', 0.8); this.target = null; this.st = 'idle'; this.timer = this.inCombo ? dp.gapIn : dp.gap; }
+      if (tg.win <= 0) { this.hideLabels(); this.miss++; this.streak = 0; popup('MANCATO', vadd(center, [0, 0.15, 0]), '#8e8e93', 0.8); this.target = null; this.st = 'idle'; this.timer = this.inCombo ? dp.gapIn : dp.gap; }
     }
   },
   hud(c, W) {
@@ -1616,7 +1689,7 @@ const PaoMode = {
     return { title: 'ALLENAMENTO COMPLETATO', score: this.score, stars: acc > 0.9 ? 3 : acc > 0.7 ? 2 : acc > 0.4 ? 1 : 0,
       lines: [`Punti: ${this.score.toLocaleString('it-IT')}`, `Precisione: ${Math.round(acc * 100)}%`, `Colpi a segno: ${this.hits}  ·  Perfetti: ${this.perfect}`, `Mani sbagliate: ${this.wrong}  ·  Mancati: ${this.miss}`, `Schivate riuscite: ${this.dodgeOk}  ·  Prese: ${this.dodgeKo}`, `Serie migliore: ${this.best}`] };
   },
-  cleanup() { this.target = null; if (COACH) COACH.setVisible(false); }
+  cleanup() { this.target = null; this.hideLabels(); if (COACH) COACH.setVisible(false); }
 };
 
 // ---- 2. Sacco pesante ----
@@ -1640,7 +1713,7 @@ const SaccoMode = {
     this.centerY = clamp(P.calH - 0.42, 0.9, 1.6); this.bottomY = this.centerY - 0.475; this.chainL = 0.8;
     this.pivot = [this.anchor[0], this.bottomY + 0.95 + 0.19 + this.chainL, this.anchor[2]];
     this.Lc = this.pivot[1] - this.centerY;
-    Object.assign(this, { ax: 0, az: 0, wx: 0, wz: 0, spin: 0, wspin: 0, hits: 0, score: 0, maxSpd: 0, sumSpd: 0, tHits: 0, tTotal: 0, tgt: -1, tgtT: 0, tgtGap: 1.5, flurry: 0, flurryNext: 35, combo: 0, comboT: 0, bestCombo: 0, power: 0 });
+    Object.assign(this, { ax: 0, az: 0, wx: 0, wz: 0, spin: 0, wspin: 0, hits: 0, score: 0, maxSpd: 0, sumSpd: 0, tHits: 0, tTotal: 0, tgt: -1, tgtT: 0, tgtGap: 1.5, flurry: 0, flurryNext: DP[ST.diff].flurryEvery * 0.8, combo: 0, comboT: 0, bestCombo: 0, power: 0 });
     this.tDir = Math.atan2(-f[0], -f[2]);
     this.zones = [[0, 0.88, 0], [-0.55, 0.85, 0], [0.55, 0.85, 1], [0, 0.48, 0], [-0.6, 0.45, 0], [0.6, 0.45, 1]];
     this.sync();
@@ -1682,7 +1755,7 @@ const SaccoMode = {
     if (this.tgt >= 0) { this.tgtT -= dt; BAG.tMat[this.tgt].alpha = 0.55 + 0.4 * Math.sin(SES.elapsed * 14); if (this.tgtT <= 0) { this.setTarget(-1); this.tgtGap = rnd(0.4, 1.0); } }
     else { this.tgtGap -= dt; if (this.tgtGap <= 0) { const k = Math.floor(Math.random() * 6); this.setTarget(k); } }
     // raffica
-    this.flurryNext -= dt; if (this.flurryNext <= 0 && this.flurry <= 0) { this.flurry = 10; this.flurryNext = rnd(35, 50); VOICE.say('Raffica! Dieci secondi, colpisci veloce!', true); AU.bell(1); }
+    this.flurryNext -= dt; if (this.flurryNext <= 0 && this.flurry <= 0) { this.flurry = DP[ST.diff].flurryLen; this.flurryNext = DP[ST.diff].flurryEvery * rnd(0.85, 1.15); VOICE.say(`Raffica! ${NUM_WORD[this.flurry] || this.flurry} secondi, colpisci veloce!`, true); AU.bell(1); }
     if (this.flurry > 0) { this.flurry -= dt; if (this.flurry <= 0) VOICE.say('Stop raffica, respira'); }
     for (const h of P.hands) {
       if (!h.active) continue;
@@ -1697,7 +1770,7 @@ const SaccoMode = {
       this.maxSpd = Math.max(this.maxSpd, sp); this.sumSpd += sp; this.power = sp;
       this.combo++; this.comboT = 1.0; this.bestCombo = Math.max(this.bestCombo, this.combo);
       let pts = 20 + Math.round(clamp(sp - 1, 0, 8) * 8) + Math.min(this.combo, 20) * 2;
-      if (this.flurry > 0) pts *= 2;
+      if (this.flurry > 0) pts *= 2; pts = Math.round(pts * DMUL[ST.diff]);
       let txt = kmh(sp) + ' km/h', col = '#ffffff';
       if (this.tgt >= 0) {
         const tn = BAG.targets[this.tgt]; const tw = m4pt(BAG.node.world, tn.pos);
@@ -1746,7 +1819,7 @@ const PeraMode = {
     PERA.a1.pos = this.A; PERA.a1.s = [0.12, 0.03, 0.12]; PERA.a2.pos = this.B; PERA.a2.s = [0.05, 0.03, 0.05];
   },
   update(dt, active) {
-    for (let k = 0; k < 3; k++) { this.v[k] += (-62 * this.off[k] - 2.2 * this.v[k]) * dt; this.off[k] += this.v[k] * dt; }
+    for (let k = 0; k < 3; k++) { this.v[k] += (-DP[ST.diff].spring * this.off[k] - 2.2 * this.v[k]) * dt; this.off[k] += this.v[k] * dt; }
     this.off[1] *= 0.6; this.sync();
     if (!active) return;
     const b = PERA.ball.pos, dp = DP[ST.diff];
@@ -1757,9 +1830,9 @@ const PeraMode = {
       h.cool = 0.14; this.hits++; P.punches++;
       const imp = vmul(h.vel, 0.85); this.v = vadd(this.v, [imp[0], 0, imp[2]]); const sp = vlen(this.v); if (sp > 5) this.v = vmul(this.v, 5 / sp);
       const now = SES.elapsed, gap = now - this.last; this.last = now;
-      this.streak = gap > 0.18 && gap < 1.1 ? this.streak + 1 : 1; this.best = Math.max(this.best, this.streak);
+      this.streak = gap > 0.15 && gap < DP[ST.diff].rhythm ? this.streak + 1 : 1; this.best = Math.max(this.best, this.streak);
       this.maxSpd = Math.max(this.maxSpd, h.speed);
-      const pts = 10 + Math.min(this.streak, 30) * 3; this.score += pts;
+      const pts = Math.round((10 + Math.min(this.streak, 30) * 3) * DMUL[ST.diff]); this.score += pts;
       if (this.streak > 0 && this.streak % 10 === 0) { popup(`RITMO x${this.streak}!`, vadd(b, [0, 0.3, 0]), '#ffd60a'); AU.cheer(0.4); }
       AU.speedbag(); buzz(h.i, 0.5, 30); burst(b, [3, 2.5, 2], 4, 0.8);
     }
@@ -1780,8 +1853,8 @@ function makeBoutMode(kind) {
       const di = kind === 'career' ? DATA.career.stage : ST.diff; this.recDiff = di; this.di = di;
       let prof = Object.assign({}, PROF[Math.min(3, di)]), cfg = prof.cfg, key = 'opp' + Math.min(3, di);
       if (kind === 'difesa' || kind === 'sparring') { prof = Object.assign({}, prof, { full: PARTNER.full, short: PARTNER.short }); cfg = PARTNER.cfg; key = 'partner'; }
-      if (kind === 'difesa') Object.assign(prof, { aggr: prof.aggr * 1.25 + 0.2, range: 0.8 });
-      if (kind === 'sparring') Object.assign(prof, { aggr: prof.aggr * 0.8, range: 0.84, guard: Math.min(prof.guard, 0.6), react: prof.react * 0.7, slip: prof.slip * 0.7, combo: [1, Math.min(3, prof.combo[1])], sparring: true });
+      if (kind === 'difesa') Object.assign(prof, { aggr: (prof.aggr + 0.3) * DP[di].defAggr, range: 0.8 });
+      if (kind === 'sparring') Object.assign(prof, { aggr: prof.aggr * DP[di].sparAggr, range: 0.84, guard: Math.min(prof.guard, 0.6), react: prof.react * 0.7, slip: prof.slip * 0.7, combo: [1, Math.min(3, prof.combo[1])], sparring: true });
       this.prof = prof;
       const f = getFighter(key, cfg); f.setVisible(true); f.s = fscale();
       f.pos = vadd([P.head[0], 0, P.head[2]], vmul(P.fwdS, 1.5)); clampRing(f.pos); f.yaw = Math.atan2(P.head[0] - f.pos[0], P.head[2] - f.pos[2]);
@@ -1857,7 +1930,7 @@ function makeBoutMode(kind) {
         P.punches++;
         if (zone === 'block') { this.yourBlocked++; AU.block(); buzz(h.i, 0.35, 35); burst(at, [2, 2, 2], 5, 0.8); return; }
         const dmg = ai.takeHit(zone, power, pk, at); this.yourHits++; if (zone === 'head') this.yourHead++; else this.yourBody++;
-        AU.punch(power / 3.2); buzz(h.i, clamp(power / 5, 0.4, 1), 60); burst(at, h.i === 0 ? [0.8, 1.4, 4] : [4, 1, 0.6], 12, 1.8);
+        AU.punch(power / 3.2); buzz(h.i, clamp(power / 5, 0.4, 1), 60); if (zone === 'head') burst(vadd(at, [0, 0.05, 0]), [1.6, 2.0, 2.6], 9, 1.4); burst(at, h.i === 0 ? [0.8, 1.4, 4] : [4, 1, 0.6], 12, 1.8);
         if (kind === 'difesa' && SES.elapsed - this.lastDef < 1.3) { this.counters++; popup('CONTRATTACCO!', vadd(at, [0, 0.2, 0]), '#ffd60a', 0.9); }
         else if (power > 5 && Math.random() < 0.5) popup(kmh(power) + ' km/h', vadd(at, [0, 0.2, 0]), '#ffffff', 0.7);
         if (dmg > 11) AU.cheer(0.5);
@@ -1989,12 +2062,13 @@ function drawMenu(c, pnl) {
   if (menuScreen === 'home') {
     pnl.bg('G77 Boxe VR', 'by Simone Gamba');
     c.textAlign = 'left'; c.fillStyle = 'rgba(235,235,245,0.6)'; c.font = `700 28px ${FONT}`; c.fillText('DIFFICOLTÀ', 60, 205);
-    DIFFS.forEach((d, i) => pnl.btn('diff' + i, 260 + i * 330, 168, 310, 62, d, { sel: ST.diff === i, selBg: DIFF_COL[i], size: 32 }));
+    DIFFS.forEach((d, i) => pnl.btn('diff' + i, 260 + i * 330, 160, 310, 58, d, { sel: ST.diff === i, selBg: DIFF_COL[i], size: 32 }));
+    c.textAlign = 'left'; c.fillStyle = DIFF_COL[ST.diff]; c.font = `600 24px ${FONT}`; c.fillText(DIFF_INFO[ST.diff], 262, 246);
     MODE_LIST.forEach(([id, t, s, ic], k) => {
       const col = k % 2, row = Math.floor(k / 2);
       let sub = s; if (id === 'career') sub = DATA.career.belt ? 'Sei il campione! 👑' : `Avversario ${DATA.career.stage + 1} di 4`;
       const rec = DATA.rec[id + '_' + ST.diff]; if (rec && id !== 'career' && id !== 'stats') sub += `  ·  record ${rec}`;
-      pnl.btn('m_' + id, 60 + col * 750, 260 + row * 140, 730, 124, t, { sub, align: 'left', size: 40, icon: ic });
+      pnl.btn('m_' + id, 60 + col * 750, 270 + row * 136, 730, 120, t, { sub, align: 'left', size: 40, icon: ic });
     });
     pnl.btn('settings', 60, 830, 470, 80, 'Impostazioni', { size: 32 });
     pnl.btn('calib', 565, 830, 470, 80, `Calibra altezza (${P.calH.toFixed(2)} m)`, { size: 30 });
@@ -2117,9 +2191,9 @@ let OVERLAY = null, CAL_SAMPLES = [];
 let GLOVES = null;
 
 ENV_MODE = (m) => {
-  if (m === 'fight') { setVenue('arena'); ENV.sky = [0.03, 0.033, 0.05]; ENV.ground = [0.02, 0.02, 0.025]; ENV.keyCol = [0.08, 0.08, 0.09]; ENV.spots[0].c = [3.0, 2.85, 2.6]; ENV.fog = [0.012, 0.013, 0.02]; ENV.fogDen = 0.0009; }
-  else if (m === 'train') { setVenue('gym'); ENV.sky = [0.2, 0.2, 0.22]; ENV.ground = [0.07, 0.055, 0.04]; ENV.keyCol = [0.5, 0.47, 0.42]; ENV.spots[0].c = [2.0, 1.92, 1.75]; ENV.fog = [0.1, 0.09, 0.08]; ENV.fogDen = 0.0004; }
-  else { setVenue('arena'); ENV.sky = [0.06, 0.065, 0.085]; ENV.ground = [0.02, 0.02, 0.025]; ENV.keyCol = [0.2, 0.19, 0.18]; ENV.spots[0].c = [2.3, 2.2, 2.0]; ENV.fog = [0.012, 0.013, 0.02]; ENV.fogDen = 0.0009; }
+  if (m === 'fight') { setVenue('arena'); ENV.sky = [0.03, 0.033, 0.05]; ENV.ground = [0.02, 0.02, 0.025]; ENV.keyCol = [0.08, 0.08, 0.09]; ENV.spots[0].c = [3.0, 2.85, 2.6]; ENV.fog = [0.012, 0.013, 0.02]; ENV.fogDen = 0.0009; ENV.envTop = [1.6, 1.5, 1.35]; ENV.envMid = [0.05, 0.05, 0.07]; }
+  else if (m === 'train') { setVenue('gym'); ENV.sky = [0.2, 0.2, 0.22]; ENV.ground = [0.07, 0.055, 0.04]; ENV.keyCol = [0.5, 0.47, 0.42]; ENV.spots[0].c = [2.0, 1.92, 1.75]; ENV.fog = [0.1, 0.09, 0.08]; ENV.fogDen = 0.0004; ENV.envTop = [1.2, 1.15, 1.05]; ENV.envMid = [0.35, 0.22, 0.15]; }
+  else { setVenue('arena'); ENV.sky = [0.06, 0.065, 0.085]; ENV.ground = [0.02, 0.02, 0.025]; ENV.keyCol = [0.2, 0.19, 0.18]; ENV.spots[0].c = [2.3, 2.2, 2.0]; ENV.fog = [0.012, 0.013, 0.02]; ENV.fogDen = 0.0009; ENV.envTop = [1.4, 1.35, 1.2]; ENV.envMid = [0.07, 0.07, 0.09]; }
 };
 let WRIST = null, wristCool = 0;
 

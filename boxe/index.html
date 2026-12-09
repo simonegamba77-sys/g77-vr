@@ -2472,7 +2472,7 @@ window.addEventListener('load', () => {
   bVR.onclick = () => startXR();
   if (navigator.xr && navigator.xr.isSessionSupported) {
     navigator.xr.isSessionSupported('immersive-vr').then(ok => {
-      if (ok) { bVR.disabled = false; note.textContent = 'Visore pronto: premi "Entra in VR".'; }
+      if (ok) { bVR.disabled = false; note.textContent = 'Visore pronto: premi "Entra in VR".'; bVR.focus(); window.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !xrSession && document.getElementById('landing').style.display !== 'none') { e.preventDefault(); startXR(); } }); }
       else { note.textContent = 'VR non disponibile su questo dispositivo: aprila nel Meta Quest Browser. Puoi provarla sul PC.'; }
     }).catch(() => { });
   } else note.textContent = location.protocol === 'http:' && location.hostname !== 'localhost' ? 'La VR richiede HTTPS: usa il link online.' : 'VR non disponibile in questo browser. Puoi provarla sul PC.';

@@ -2132,7 +2132,7 @@ function drawMenu(c, pnl) {
     pnl.btn('calib', 300, 710, 490, 100, `Calibra altezza`, { size: 34 });
     if (IN_XR) pnl.btn('exitxr', 810, 710, 490, 100, 'Esci dalla VR', { size: 34, bg: 'rgba(255,69,58,0.45)' });
     else pnl.btn('home', 810, 710, 490, 100, 'Esci', { size: 34, bg: 'rgba(255,69,58,0.45)' });
-    c.textAlign = 'center'; c.fillStyle = 'rgba(235,235,245,0.55)'; c.font = `500 26px ${FONT}`; c.fillText('Menu sempre a portata: tasto B o Y, oppure tocca MENU sul polso sinistro', W / 2, 880);
+    c.textAlign = 'center'; c.fillStyle = 'rgba(235,235,245,0.55)'; c.font = `500 26px ${FONT}`; c.fillText('Menu sempre a portata: tasto B o Y, oppure tieni il guanto destro su MENU (polso sinistro)', W / 2, 880);
   } else if (menuScreen === 'result') {
     const r = SES.result || { title: '', lines: [] };
     pnl.bg(r.title, SES.mode ? SES.mode.name + ' · ' + DIFFS[SES.mode.recDiff !== undefined ? SES.mode.recDiff : ST.diff] : '');
@@ -2195,7 +2195,7 @@ ENV_MODE = (m) => {
   else if (m === 'train') { setVenue('gym'); ENV.sky = [0.2, 0.2, 0.22]; ENV.ground = [0.07, 0.055, 0.04]; ENV.keyCol = [0.5, 0.47, 0.42]; ENV.spots[0].c = [2.0, 1.92, 1.75]; ENV.fog = [0.1, 0.09, 0.08]; ENV.fogDen = 0.0004; ENV.envTop = [1.2, 1.15, 1.05]; ENV.envMid = [0.35, 0.22, 0.15]; }
   else { setVenue('arena'); ENV.sky = [0.06, 0.065, 0.085]; ENV.ground = [0.02, 0.02, 0.025]; ENV.keyCol = [0.2, 0.19, 0.18]; ENV.spots[0].c = [2.3, 2.2, 2.0]; ENV.fog = [0.012, 0.013, 0.02]; ENV.fogDen = 0.0009; ENV.envTop = [1.4, 1.35, 1.2]; ENV.envMid = [0.07, 0.07, 0.09]; }
 };
-let WRIST = null, wristCool = 0;
+let WRIST = null, wristCool = 0, wristHold = 0;
 
 function init() {
   canvas = document.getElementById('c');
@@ -2265,7 +2265,10 @@ function updateWrist(dt) {
   if (!WRIST.visible) return;
   const q = L.gq || L.q, p = vadd(L.center, qrot(q, [0, 0.07, 0.085]));
   WRIST.pos = p; WRIST.q = qfromto([0, 0, 1], vnorm(vsub(P.head, p)));
-  if (R.active && wristCool <= 0 && (vdist(R.pos, p) < 0.07 || vdist(R.center, p) < 0.06)) { wristCool = 1.2; buzz(0, 0.5, 60); buzz(1, 0.5, 60); togglePause(); }
+  const near = R.active && R.speed < 1.0 && (vdist(R.pos, p) < 0.07 || vdist(R.center, p) < 0.06);
+  wristHold = near && wristCool <= 0 ? wristHold + dt : 0;
+  WRIST.s = [0.085 * (1 + wristHold), 0.0425 * (1 + wristHold), 1];
+  if (wristHold > 0.5) { wristHold = 0; wristCool = 1.5; buzz(0, 0.5, 60); buzz(1, 0.5, 60); togglePause(); }
 }
 function step(dt) {
   T += dt;

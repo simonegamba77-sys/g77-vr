@@ -1,0 +1,71 @@
+﻿G77 BRAIN VR  -  by Simone Gamba
+Allenamento per la mente sul Meta Quest 3S
+===============================================================
+
+I 7 GIOCHI
+ - Calcolo Lampo ......... piu' operazioni possibili in 60 secondi
+ - Sfere della Memoria ... sfere colorate intorno a te: ripeti la
+                           sequenza di luci e suoni
+ - Colori Ingannevoli .... la parola dice un colore ma e' scritta
+                           in un altro (test di Stroop)
+ - Conta Veloce .......... le sfere appaiono per un attimo: quante?
+ - Riflessi .............. colpisci le verdi, evita le rosse
+ - Coppie ................ memory con le carte
+ - Numeri in Ordine ...... colpisci 1, 2, 3... nello spazio intorno
+ 3 livelli: Facile, Medio, Difficile.
+
+ALLENAMENTO DEL GIORNO
+ Ogni giorno 3 esercizi diversi. Alla fine ti dice la tua
+ ETA' CEREBRALE (da 20 a 85 anni): piu' e' bassa, meglio e'.
+ Il grafico in "Statistiche" mostra i tuoi progressi e quanti
+ giorni di fila ti sei allenato. Record e statistiche restano
+ salvati sul visore.
+
+---------------------------------------------------------------
+1) SUL VISORE  ->  basta aprire il link
+---------------------------------------------------------------
+ https://simonegamba77-sys.github.io/g77-vr/brain/
+ Aprilo nel Meta Quest Browser e premi "Entra in VR".
+ (si trova anche nella pagina G77 VR insieme alle altre app)
+
+---------------------------------------------------------------
+2) APP NELLA LIBRERIA DEL QUEST  ->  G77_BrainVR.apk
+---------------------------------------------------------------
+ - Installa l'APK con il programma G77 Brain VR per Windows
+   ("Installa l'app sul Quest"), con G77 Quest Bridge o SideQuest.
+ - Se preferisci crearlo tu: estrai G77_BrainVR_Android.zip e fai
+   doppio clic su COMPILA_APK.bat (trova da solo il Java di
+   Android Studio e l'SDK). L'APK va in PRONTI\G77_BrainVR.apk e,
+   se il visore e' collegato via USB, ti chiede se installarlo.
+ - Sul Quest: Libreria -> Origini sconosciute -> G77 Brain VR.
+   L'app mostra lo splash G77 e apre da sola il gioco in VR.
+
+---------------------------------------------------------------
+3) PROGRAMMA PER WINDOWS  ->  G77_BrainVR_Setup.exe
+---------------------------------------------------------------
+ - G77_BrainVR_Setup.exe: installer con icona sul Desktop e nel
+   menu Start (si disinstalla da Impostazioni -> App).
+ - In alternativa, dai sorgenti: CREA_EXE_E_INSTALLER.bat crea
+   G77_BrainVR.exe (e l'installer se hai Inno Setup), poi
+   INSTALLA_G77_BrainVR.bat lo installa.
+ - Pulsanti: Gioca sul PC, Apri sul visore (USB), Installa APK,
+   Copia il link.
+
+---------------------------------------------------------------
+4) VERSIONE HTML  ->  G77_BrainVR.html
+---------------------------------------------------------------
+ Si apre in Chrome/Edge sul PC e si gioca con il mouse.
+ Con Quest Link / Air Link anche "Entra in VR" funziona dal PC.
+
+COMANDI IN VR
+ - Punta con il raggio e premi il GRILLETTO (con le mani: pizzica
+   pollice e indice) per scegliere o colpire una sfera.
+ - B / Y durante un gioco ..... pausa
+ - B / Y nei menu ............. ricentra il pannello davanti a te
+ - Ricentra anche dal menu o dalla pausa ("Ricentra").
+ - Puoi giocare seduto o in piedi: il gioco si mette all'altezza
+   dei tuoi occhi.
+
+COMANDI SUL PC
+ Clic = scegli / colpisci, trascina = guardati intorno,
+ rotella = zoom, Esc o Spazio = pausa.

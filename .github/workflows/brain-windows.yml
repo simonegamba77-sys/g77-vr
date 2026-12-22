@@ -1,0 +1,37 @@
+name: G77 Brain VR - Windows
+on:
+  push:
+    paths: ['sorgenti/brain-windows/**', 'brain/index.html', '.github/workflows/brain-windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crea exe e installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location sorgenti/brain-windows
+          Copy-Item ../../brain/index.html G77_BrainVR.html -Force
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /optimize+ /out:G77_BrainVR.exe /win32icon:G77_BrainVR.ico "/resource:G77_BrainVR.png,G77_BrainVR.png" "/resource:G77_BrainVR.ico,G77_BrainVR.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll G77BrainVR.cs
+          if ($LASTEXITCODE -ne 0) { throw "csc fallito" }
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup -y --no-progress | Out-Null; $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
+          & $iscc /Q G77_BrainVR_Setup.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup fallito" }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item Output\G77_BrainVR_Setup.exe out\
+          Compress-Archive -Path G77_BrainVR.exe, G77_BrainVR.html, G77_BrainVR.ico, G77_BrainVR.png, LEGGIMI.txt -DestinationPath out\G77_BrainVR_portatile.zip
+          Get-ChildItem out
+      - uses: actions/upload-artifact@v4
+        with: { name: G77_BrainVR_Windows, path: sorgenti/brain-windows/out/* }
+      - name: Pubblica il download
+        shell: bash
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          gh release delete brain-windows -y --cleanup-tag || true
+          gh release create brain-windows sorgenti/brain-windows/out/G77_BrainVR_Setup.exe sorgenti/brain-windows/out/G77_BrainVR_portatile.zip --title "G77 Brain VR - programma per Windows" --notes "Installer e versione portatile di G77 Brain VR by Simone Gamba."

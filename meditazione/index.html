@@ -545,7 +545,7 @@ function loadImg(url){ return new Promise(res=>{ const img=new Image(); img.cros
   img.onload=()=>res(img); img.onerror=()=>res(null); img.src=url; }); }
 async function loadPano(a){
   if (texCache.has(a.id)) return texCache.get(a.id);
-  let img = await loadImg(`img/${a.id}.jpg`); if (!img) img = await loadImg(PH(a.id)); if (!img) return null;
+  let img = await loadImg(`img/${a.id}.jpg`); if (!img) img = await loadImg(`../sfondi/${a.id}.jpg`); if (!img) img = await loadImg(PH(a.id)); if (!img) return null;
   const W=Math.min(4096,img.naturalWidth), cv=document.createElement('canvas'); cv.width=W; cv.height=W/2;
   try { cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height); } catch(e){ return null; }
   const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4;

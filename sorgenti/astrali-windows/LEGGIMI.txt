@@ -1,0 +1,16 @@
+﻿G77 Viaggi Astrali VR 2.0  -  by Simone Gamba
+===============================================================
+16 viaggi guidati e 97 scenari a 360 gradi.
+
+SUL QUEST: Libreria -> Origini sconosciute -> G77 Viaggi Astrali
+  oppure nel browser del visore: https://simonegamba77-sys.github.io/g77-vr/astrali/
+SUL PC: apri il programma e premi "Gioca sul PC" (serve internet).
+  Trascina per guardarti intorno, rotella = zoom.
+
+COMANDI IN VR
+ - Grilletto ............ scegli / fai comparire i comandi
+ - Impugnatura .......... porta il pannello davanti agli occhi
+ - Levetta sin/des ...... cambia epoca o paesaggio
+ - B o Y (1 secondo) .... esci dalla VR
+
+Foto a 360 gradi: Poly Haven (CC0). Motore 3D: three.js (licenza MIT).

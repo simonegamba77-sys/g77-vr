@@ -1,0 +1,36 @@
+name: G77 Viaggi Astrali VR - Windows
+on:
+  push:
+    paths: ['sorgenti/astrali-windows/**', '.github/workflows/astrali-windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crea exe e installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location sorgenti/astrali-windows
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /optimize+ /out:G77_ViaggiAstraliVR.exe /win32icon:G77_ViaggiAstraliVR.ico "/resource:G77_ViaggiAstraliVR.png,G77_ViaggiAstraliVR.png" "/resource:G77_ViaggiAstraliVR.ico,G77_ViaggiAstraliVR.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll G77ViaggiAstraliVR.cs
+          if ($LASTEXITCODE -ne 0) { throw "csc fallito" }
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup -y --no-progress | Out-Null; $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
+          & $iscc /Q G77_ViaggiAstraliVR_Setup.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup fallito" }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item Output\G77_ViaggiAstraliVR_Setup.exe out\
+          Compress-Archive -Path G77_ViaggiAstraliVR.exe, G77_ViaggiAstraliVR.ico, G77_ViaggiAstraliVR.png, LEGGIMI.txt -DestinationPath out\G77_ViaggiAstraliVR_portatile.zip
+          Get-ChildItem out
+      - uses: actions/upload-artifact@v4
+        with: { name: G77_ViaggiAstraliVR_Windows, path: sorgenti/astrali-windows/out/* }
+      - name: Pubblica il download
+        shell: bash
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          gh release delete astrali-windows -y --cleanup-tag || true
+          gh release create astrali-windows sorgenti/astrali-windows/out/G77_ViaggiAstraliVR_Setup.exe sorgenti/astrali-windows/out/G77_ViaggiAstraliVR_portatile.zip --title "G77 Viaggi Astrali VR - programma per Windows" --notes "Installer e versione portatile di G77 Viaggi Astrali VR by Simone Gamba."

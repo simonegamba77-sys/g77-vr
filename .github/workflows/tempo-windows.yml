@@ -1,0 +1,36 @@
+name: G77 Viaggi nel Tempo - Windows
+on:
+  push:
+    paths: ['sorgenti/tempo-windows/**', '.github/workflows/tempo-windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crea exe e installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location sorgenti/tempo-windows
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /optimize+ /out:G77_ViaggiNelTempo.exe /win32icon:G77_ViaggiNelTempo.ico "/resource:G77_ViaggiNelTempo.png,G77_ViaggiNelTempo.png" "/resource:G77_ViaggiNelTempo.ico,G77_ViaggiNelTempo.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll G77ViaggiNelTempo.cs
+          if ($LASTEXITCODE -ne 0) { throw "csc fallito" }
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup -y --no-progress | Out-Null; $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
+          & $iscc /Q G77_ViaggiNelTempo_Setup.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup fallito" }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item Output\G77_ViaggiNelTempo_Setup.exe out\
+          Compress-Archive -Path G77_ViaggiNelTempo.exe, G77_ViaggiNelTempo.ico, G77_ViaggiNelTempo.png, LEGGIMI.txt -DestinationPath out\G77_ViaggiNelTempo_portatile.zip
+          Get-ChildItem out
+      - uses: actions/upload-artifact@v4
+        with: { name: G77_ViaggiNelTempo_Windows, path: sorgenti/tempo-windows/out/* }
+      - name: Pubblica il download
+        shell: bash
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          gh release delete tempo-windows -y --cleanup-tag || true
+          gh release create tempo-windows sorgenti/tempo-windows/out/G77_ViaggiNelTempo_Setup.exe sorgenti/tempo-windows/out/G77_ViaggiNelTempo_portatile.zip --title "G77 Viaggi nel Tempo - programma per Windows" --notes "Installer e versione portatile di G77 Viaggi nel Tempo by Simone Gamba."

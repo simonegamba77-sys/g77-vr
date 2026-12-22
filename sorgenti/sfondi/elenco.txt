@@ -4,18 +4,13 @@ misty_pines
 monks_forest
 rainforest_trail
 autumn_forest_01
-bamboo_tunnel
 sunset_forest
-hochsal_forest
 phalzer_forest_01
-schachen_forest
 snowy_forest_path_01
 monbachtal_riverbank
 near_the_river_01
 river_walk_1
 river_alcove
-river_rocks
-stream
 blau_river
 winter_river
 sterkspruit_falls
@@ -24,7 +19,6 @@ lakeside
 lakeside_dawn
 winter_lake_01
 pond
-blouberg_sunrise_1
 blouberg_sunrise_2
 secluded_beach
 simons_town_rocks
@@ -34,7 +28,6 @@ blue_grotto
 small_cave
 hikers_cave
 alps_field
-mountainside
 table_mountain_1
 rocky_ridge
 kiara_1_dawn
@@ -42,15 +35,12 @@ rosendal_mountain_midmorning
 qwantani_dusk_2
 qwantani_sunset
 hay_bales
-sunflowers
 wildflower_field
 autumn_meadow
-hausdorf_meadow
 grasslands_sunset
 goegap
 rogland_clear_night
 dikhololo_night
-satara_night_no_lamps
 moonlit_golf
 qwantani_night
 ninomaru_teien
@@ -59,7 +49,3 @@ symmetrical_garden
 venice_sunset
 the_lost_city
 rolling_hills
-stars_nasa https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/starmap_2020_4k_print.jpg
-terra_nasa https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57752/land_shallow_topo_2048.jpg
-notte_nasa https://eoimages.gsfc.nasa.gov/images/imagerecords/79000/79765/dnb_land_ocean_ice.2012.3600x1800.jpg
-luna_nasa https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_poles_2k.tif

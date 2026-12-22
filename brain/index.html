@@ -41,6 +41,15 @@ header svg{width:36px;flex:none}header b{font-size:18px}header .sp{flex:1}header
 <div id="bigvr"><button id="bigvrBtn">🥽 Entra in VR</button><small>Tocca fuori dal pulsante per restare in finestra</small></div>
 <div id="msg"></div>
 <script>
+/* G77: tieni premuto B o Y per un secondo = esci dalla VR (uguale in tutte le app) */
+(()=>{const x=navigator.xr;if(!x||!x.requestSession)return;const R=x.requestSession.bind(x);
+ const f=async(m,o)=>{const s=await R(m,o);let t0=0,off=false;s.addEventListener("end",()=>{off=true});
+  const loop=t=>{if(off)return;let on=false;for(const i of s.inputSources||[]){const b=i.gamepad&&i.gamepad.buttons&&i.gamepad.buttons[5];if(b&&b.pressed)on=true}
+   if(!on)t0=0;else if(!t0)t0=t;else if(t-t0>1000){off=true;s.end();return}s.requestAnimationFrame(loop)};
+  s.requestAnimationFrame(loop);return s};
+ try{x.requestSession=f}catch(e){}if(x.requestSession!==f)try{Object.defineProperty(x,"requestSession",{value:f,configurable:true})}catch(e){}})();
+</script>
+<script>
 {
 "use strict";
 const $=id=>document.getElementById(id);
@@ -228,6 +237,7 @@ const SP=()=>ST.xr?1:.72;
 function mkPanel(w,h,cw,ch,pos){const c=document.createElement("canvas");c.width=cw;c.height=ch;return {c,g:c.getContext("2d"),tex:newTex(),w,h,cw,ch,hits:[],pos,vis:true,dirty:true,acc:0}}
 const P=mkPanel(1.7,1.0625,1600,1000,[0,-.03,-1.45]);
 const H=mkPanel(1.15,.144,1280,160,[0,.72,-1.45]);
+const X=mkPanel(.62,.13,620,130,[0,-.68,-1.4]);
 const FNT="-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 function rrect(g,x,y,w,h,r){r=Math.min(r,w/2,h/2);g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
 function fillR(g,x,y,w,h,r,fill,stroke,lw){rrect(g,x,y,w,h,r);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||3;g.stroke()}}
@@ -379,7 +389,7 @@ const GAMES=[
 const gdef=id=>GAMES.find(g=>g.id===id);
 
 /* ============================ FLUSSO ============================ */
-function dirty(){P.dirty=true;H.dirty=true}
+function dirty(){P.dirty=true;H.dirty=true;X.dirty=true}
 function go(screen){ST.screen=screen;ST.paused=false;dirty()}
 function openGame(id){ST.gid=id;ST.G=null;go("intro")}
 function startGame(){ST.G=gdef(ST.gid).make(ST.diff);ST.cd=3;ST.cdShown=4;ST.fx=[];go("count")}
@@ -433,7 +443,7 @@ function drawHome(pn,g){header(g,"G77 Brain VR","Allena la mente ogni giorno · 
   txt(g,gm.id==="stats"?gm.area:gm.area+" · record "+recTxt(gm.id),x+24,y+chh-30,"500 22px","rgba(255,255,255,.88)");pn.hits.push({x,y,w:cw,h:chh,a})});
  const by=870;diffChips(pn,40,by,640,86);
  btn(pn,710,by,200,86,(ST.sound?"🔊":"🔇")+" Suoni","sound",{fs:28});btn(pn,925,by,200,86,(ST.music?"🎵":"🔈")+" Musica","music",{fs:28});
- if(ST.xr){btn(pn,1140,by,200,86,"🎯 Ricentra","recenter",{fs:28});btn(pn,1355,by,205,86,"🚪 Esci VR","exitvr",{fs:28,bg:"rgba(255,69,58,.28)"})}
+ if(ST.xr){btn(pn,1140,by,420,86,"🎯 Ricentra","recenter",{fs:28})}
  else btn(pn,1140,by,420,86,"🥽 Entra in VR","vr",{fs:30,bg:"rgba(10,132,255,.45)"})}
 function drawIntro(pn,g){const gm=gdef(ST.gid);fillR(g,40,40,470,920,40,grad(g,40,40,470,920,gm.c1,gm.c2));txt(g,gm.e,275,420,"400 230px","#fff","center","middle");
  txt(g,gm.n,275,640,"800 "+(gm.n.length>16?40:46)+"px","#fff","center");txt(g,gm.area,275,690,"500 30px","rgba(255,255,255,.85)","center");
@@ -489,17 +499,18 @@ function drawMain(){const pn=P,g=P.g;if(ST.screen==="splash"){drawSplash(pn,g);r
 function drawHud(){const pn=H,g=H.g;g.clearRect(0,0,pn.cw,pn.ch);fillR(g,0,0,pn.cw,pn.ch,40,"rgba(18,18,24,.9)","rgba(255,255,255,.14)",3);pn.hits=[];if(!ST.G)return;
  const gm=gdef(ST.gid),h=ST.G.hud();txt(g,gm.e,40,82,"400 60px","#fff","left","middle");txt(g,h.b,520,64,"800 54px","#fff","center","middle");txt(g,h.c,520,124,"500 30px","#c7c7cc","center","middle");
  btn(pn,1060,25,190,110,"","pause",{r:30});pauseIcon(g,1105,80,24);txt(g,"Pausa",1135,82,"600 34px","#fff","left","middle")}
-function panelsVisibility(){const G=ST.G;const play=ST.screen==="play";P.vis=!(play&&!ST.paused&&G&&G.uses3D&&!(G.showMain&&G.showMain()));H.vis=play&&!ST.paused&&!!G&&G.uses3D}
+function drawExit(){const pn=X,g=X.g;g.clearRect(0,0,pn.cw,pn.ch);pn.hits=[];btn(pn,5,5,610,120,"🚪 Esci dalla VR","exitvr",{fs:46,fw:800,bg:"#d70015",hov:"#ff453a",r:50})}
+function panelsVisibility(){const G=ST.G;const play=ST.screen==="play";P.vis=!(play&&!ST.paused&&G&&G.uses3D&&!(G.showMain&&G.showMain()));H.vis=play&&!ST.paused&&!!G&&G.uses3D;X.vis=!!ST.xr&&P.vis&&ST.screen!=="splash"}
 function updatePanels(dt){panelsVisibility();P.acc+=dt;H.acc+=dt;
  if(ST.screen==="splash"||(ST.screen==="count")||(ST.screen==="play"&&!ST.paused&&P.acc>.1))P.dirty=true;if(ST.screen==="play"&&H.acc>.1)H.dirty=true;
- if(P.dirty&&P.vis){drawMain();upTex(P.tex,P.c);P.dirty=false;P.acc=0}if(H.dirty&&H.vis){drawHud();upTex(H.tex,H.c);H.dirty=false;H.acc=0}}
+ if(P.dirty&&P.vis){drawMain();upTex(P.tex,P.c);P.dirty=false;P.acc=0}if(H.dirty&&H.vis){drawHud();upTex(H.tex,H.c);H.dirty=false;H.acc=0}if(X.dirty&&X.vis){drawExit();upTex(X.tex,X.c);X.dirty=false}}
 
 /* ============================ PICKING ============================ */
 function panelM(pn){return M.mul(ST.anchor,M.T(pn.pos[0],pn.pos[1],pn.pos[2]))}
 function hitPanel(pn,o,d){if(!pn.vis)return null;const inv=M.inv(panelM(pn));const lo=tp(inv,o),ld=td(inv,d);if(ld[2]>=-1e-6||lo[2]<=0)return null;const t=-lo[2]/ld[2];
  const u=(lo[0]+t*ld[0])/pn.w+.5,v=.5-(lo[1]+t*ld[1])/pn.h;if(u<0||u>1||v<0||v>1)return null;const X=u*pn.cw,Y=v*pn.ch;let a=null;
  for(let i=pn.hits.length-1;i>=0;i--){const b=pn.hits[i];if(X>=b.x&&X<=b.x+b.w&&Y>=b.y&&Y<=b.y+b.h){a=b.a;break}}return {kind:"btn",a,t,pn}}
-function pickRay(o,d){let best=null;for(const pn of[H,P]){const h=hitPanel(pn,o,d);if(h&&(!best||h.t<best.t))best=h}
+function pickRay(o,d){let best=null;for(const pn of[H,P,X]){const h=hitPanel(pn,o,d);if(h&&(!best||h.t<best.t))best=h}
  if(ST.screen==="play"&&!ST.paused&&ST.G&&ST.G.hit){for(const ob of ST.G.objs){if(ob.hit===false||ob.done)continue;const c=tp(ST.anchor,ob.pos),r=ob.r*(ob.scale||1)*1.35+.02;const oc=sub(o,c);const b=dot(oc,d),cc=dot(oc,oc)-r*r;const disc=b*b-cc;if(disc<0)continue;const t=-b-Math.sqrt(disc);if(t>0&&(!best||t<best.t))best={kind:"obj",o:ob,t}}}
  return best}
 function doPick(h,src){if(!h)return;if(h.kind==="btn"){if(!h.a)return;AU.start();AU.click();haptic(src,.25,18);doAct(h.a)}else if(h.kind==="obj"){if(ST.G.hit(h.o))haptic(src,.7,45)}}
@@ -537,7 +548,7 @@ function renderView(proj,view,cam,ctrls){
  for(const o of labels){const c=tp(ST.anchor,o.pos);const dir=norm(sub(cam,c));const rt=norm(cross([0,1,0],dir)),up=cross(dir,rt);const s=o.r*(o.scale||1)*1.5;
   const m=M.mul(M.basis(rt,up,dir,add(c,mulv(dir,o.r*(o.scale||1)*1.02))),M.S(s,s,1));const n=o.label-1;flat(vaQuad,4,M.mul(pv,m),numTex,[1,1,1,o.la==null?1:o.la],[(n%5)/5,Math.floor(n/5)/5,.2,.2])}
  gl.depthMask(true);
- for(const pn of[P,H])if(pn.vis)flat(vaQuad,4,M.mul(pv,M.mul(panelM(pn),M.S(pn.w,pn.h,1))),pn.tex);
+ for(const pn of[P,H,X])if(pn.vis)flat(vaQuad,4,M.mul(pv,M.mul(panelM(pn),M.S(pn.w,pn.h,1))),pn.tex);
  if(ctrls){for(const c of ctrls){if(!c.m)continue;const on=c.hit&&(c.hit.kind==="obj"||c.hit.a);const L=c.hit?c.hit.t:2.2;
    flat(vaRay,4,M.mul(pv,M.mul(c.m,M.S(1,1,L))),null,on?[.25,.65,1,.95]:[1,1,1,.4]);flat(vaRay,4,M.mul(pv,M.mul(c.m,M.S(1,1,L))),null,on?[.25,.65,1,.95]:[1,1,1,.4],null,4);
    useLit(cam);if(c.hit){const p=add(c.o,mulv(c.d,L-.004));dm(MESH.dot,pv,M.mul(M.T(p[0],p[1],p[2]),M.S(.011,.011,.011)),on?[.3,.7,1,1]:[1,1,1,1],1)}
@@ -595,7 +606,7 @@ $("vrBtn").onclick=()=>enterVR();$("bigvrBtn").onclick=e=>{e.stopPropagation();e
 buildMeshes();
 (async()=>{requestAnimationFrame(loop2d);setInterval(save,15000);
  const ok=await vrSupported();const quest=/OculusBrowser|Quest/i.test(navigator.userAgent);
- if(quest)$("tip").textContent="Premi «Entra in VR» · in VR: grilletto o pizzico = scegli · B/Y = pausa";
+ if(quest)$("tip").textContent="Premi «Entra in VR» · in VR: grilletto o pizzico = scegli · B/Y = pausa, tienilo premuto = esci";
  if(ok&&(quest||/[?&]vr=1/.test(location.search)))$("bigvr").style.display="flex";
  if(quest&&!ok&&!window.isSecureContext)note("Per la VR apri l'indirizzo https di G77 Brain VR nel Meta Quest Browser.");
  setTimeout(()=>{$("splash").style.opacity=0;setTimeout(()=>$("splash").remove(),850)},2600)})();

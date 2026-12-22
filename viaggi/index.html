@@ -50,7 +50,7 @@ header svg{width:36px;flex:none}header b{font-size:18px}header .sp{flex:1}
 </header>
 <div id="home">
  <h2>Scegli il tuo viaggio</h2>
- <p class="sub">Siediti comodo: in VR guardati intorno girando la testa. Grilletto = scegli · B/Y = menu · A/X = pausa</p>
+ <p class="sub">Siediti comodo: in VR guardati intorno girando la testa. Grilletto = scegli · B/Y = menu (tienilo premuto = esci) · A/X = pausa</p>
  <div class="grid" id="cards"></div>
 </div>
 <div id="hud"><span class="nm" id="hudName"></span>
@@ -59,6 +59,15 @@ header svg{width:36px;flex:none}header b{font-size:18px}header .sp{flex:1}
 </div>
 <div id="bigvr"><button id="bigvrBtn">🥽 Entra in VR</button><small>Tocca fuori dal pulsante per restare in finestra</small></div>
 <div id="msg"></div>
+<script>
+/* G77: tieni premuto B o Y per un secondo = esci dalla VR (uguale in tutte le app) */
+(()=>{const x=navigator.xr;if(!x||!x.requestSession)return;const R=x.requestSession.bind(x);
+ const f=async(m,o)=>{const s=await R(m,o);let t0=0,off=false;s.addEventListener("end",()=>{off=true});
+  const loop=t=>{if(off)return;let on=false;for(const i of s.inputSources||[]){const b=i.gamepad&&i.gamepad.buttons&&i.gamepad.buttons[5];if(b&&b.pressed)on=true}
+   if(!on)t0=0;else if(!t0)t0=t;else if(t-t0>1000){off=true;s.end();return}s.requestAnimationFrame(loop)};
+  s.requestAnimationFrame(loop);return s};
+ try{x.requestSession=f}catch(e){}if(x.requestSession!==f)try{Object.defineProperty(x,"requestSession",{value:f,configurable:true})}catch(e){}})();
+</script>
 <script>
 {
 "use strict";
@@ -438,7 +447,7 @@ function drawPanel(){if(!ST.xr)return;hits=[];const g=px;g.clearRect(0,0,PW,PH);
   g.font="400 24px "+FNT;g.fillStyle="rgba(255,255,255,.88)";const words=s.d.split(" ");let line="",yy=Y+H-68;for(const w of words){if(g.measureText(line+w).width>W-60){g.fillText(line,X+30,yy);yy+=30;line=""}line+=w+" "}g.fillText(line,X+30,yy);
   hits.push({x:X,y:Y,w:W,h:H,a})});
  const by=PH-128;pbtn(40,by,260,88,ST.paused?"▶ Riparti":"⏸ Pausa","pause");pbtn(316,by,300,88,(ST.speed<1?"🐢":"🐇")+" Velocità x"+ST.speed,"speed");
- pbtn(632,by,300,88,"👁 Comfort: "+(ST.comfort?"SÌ":"NO"),"comfort");pbtn(948,by,280,88,(ST.sound?"🔊":"🔇")+" Suono","sound");pbtn(1244,by,252,88,"🚪 Esci VR","exit",{bg:"rgba(255,255,255,.06)"});
+ pbtn(632,by,300,88,"👁 Comfort: "+(ST.comfort?"SÌ":"NO"),"comfort");pbtn(948,by,280,88,(ST.sound?"🔊":"🔇")+" Suono","sound");pbtn(1244,by,252,88,"🚪 Esci VR","exit",{bg:"#d70015"});
  upTex(panelTex,pc)}
 function doAct(a){if(!a)return;if(a==="close")ST.menu=false;else if(a==="exit")ST.xr&&ST.xr.end();else if(a.startsWith("s:")){setScene(a.slice(2));ST.menu=false;showHome(false)}else if(act[a])act[a]();drawPanel()}
 const TW=1024,TH=150,tcv=document.createElement("canvas");tcv.width=TW;tcv.height=TH;const tx=tcv.getContext("2d");

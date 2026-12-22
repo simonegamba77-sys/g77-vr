@@ -41,6 +41,15 @@
   #hint{font-size:13px;color:var(--sub);background:rgba(28,28,30,.7);padding:6px 12px;border-radius:999px}
   .hidden{display:none!important}
 </style>
+<script>
+/* G77: tieni premuto B o Y per un secondo = esci dalla VR (uguale in tutte le app) */
+(()=>{const x=navigator.xr;if(!x||!x.requestSession)return;const R=x.requestSession.bind(x);
+ const f=async(m,o)=>{const s=await R(m,o);let t0=0,off=false;s.addEventListener("end",()=>{off=true});
+  const loop=t=>{if(off)return;let on=false;for(const i of s.inputSources||[]){const b=i.gamepad&&i.gamepad.buttons&&i.gamepad.buttons[5];if(b&&b.pressed)on=true}
+   if(!on)t0=0;else if(!t0)t0=t;else if(t-t0>1000){off=true;s.end();return}s.requestAnimationFrame(loop)};
+  s.requestAnimationFrame(loop);return s};
+ try{x.requestSession=f}catch(e){}if(x.requestSession!==f)try{Object.defineProperty(x,"requestSession",{value:f,configurable:true})}catch(e){}})();
+</script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -497,7 +506,8 @@ function drawMenu(){
   c.textAlign='center'; c.fillStyle='#e5e5ea'; c.font=`600 22px ${FONT}`; c.textBaseline='middle'; c.fillText(Math.round(S.vol*100)+'%',1250,871); c.textBaseline='alphabetic';
   btn(P,'vol+',1302,840,56,60,'+',{size:32});
   btn(P,'start',420,930,560,96,'Inizia  ▶',{on:true,accent:'#30a46c',size:40,weight:700});
-  c.textAlign='left'; c.fillStyle='#636366'; c.font=`400 18px ${FONT}`; c.fillText('Cuffie consigliate',40,990); c.fillText('Impugnatura = ricentra',40,1016);
+  if (renderer.xr.isPresenting) btn(P,'exitvr',1000,922,360,70,'Esci dalla VR',{on:true,accent:'#d70015',size:28,weight:700});
+  c.textAlign='left'; c.textBaseline='alphabetic'; c.fillStyle='#636366'; c.font=`400 18px ${FONT}`; c.fillText('Cuffie consigliate',40,990); c.fillText('Impugnatura = ricentra · tieni B/Y = esci',40,1016);
   c.textAlign='right'; c.fillText('Foto 360°: Poly Haven (CC0)',1360,1016);
   P.tex.needsUpdate=true;
 }
@@ -516,8 +526,8 @@ function drawText(main,sub,timer,big=false){
   if (timer){ c.textAlign='right'; c.fillStyle='rgba(255,255,255,.5)'; c.font=`600 28px ${FONT}`; c.fillText(timer,P.cw-44,46); }
   P.tex.needsUpdate=true;
 }
-const endP=makePanel(.5,500,140); endP.mesh.position.set(0,.62,-1.7); endP.mesh.rotation.x=-.55; endP.mesh.visible=false; stage.add(endP.mesh);
-function drawEnd(){ const P=endP,c=P.ctx; P.buttons=[]; c.clearRect(0,0,P.cw,P.ch); btn(P,'end',10,10,480,120,'■  Termina',{size:42}); P.tex.needsUpdate=true; }
+const endP=makePanel(1.0,1000,140); endP.mesh.position.set(0,.62,-1.7); endP.mesh.rotation.x=-.55; endP.mesh.visible=false; stage.add(endP.mesh);
+function drawEnd(){ const P=endP,c=P.ctx; P.buttons=[]; c.clearRect(0,0,P.cw,P.ch); btn(P,'end',10,10,480,120,'■  Termina',{size:42}); if (renderer.xr.isPresenting) btn(P,'exitvr',510,10,480,120,'Esci dalla VR',{on:true,accent:'#d70015',size:42}); P.tex.needsUpdate=true; }
 
 // ---------------- DISSOLVENZE ----------------
 // env = paesaggio, ui = pannelli
@@ -568,7 +578,7 @@ function pick(origin,dir){
 }
 function setHover(hits){ for (const P of panels){ const h=hits.find(x=>x&&x.P===P), id=h?h.id:null; if(P.hover!==id){ P.hover=id; P===menu?drawMenu():drawEnd(); } } }
 function press(id,src){
-  if (!id) return; audio.init();
+  if (!id) return; if (id==='exitvr'){ renderer.xr.getSession()?.end(); return; } audio.init();
   if (mode!=='menu' && id!=='end') return;
   if (/^s\d+$/.test(id)) S.ses=+id.slice(1);
   else if (/^a\d+$/.test(id)) { const i=+id.slice(1); if(i!==S.amb){ audio.tick(); chooseAmbient(i); return; } }
@@ -726,7 +736,7 @@ async function setupVR(){
       const s=await navigator.xr.requestSession('immersive-vr',{ optionalFeatures:['local-floor','bounded-floor','hand-tracking'] });
       xrSession=s; await renderer.xr.setSession(s); vrBtn.textContent='Esci dalla VR'; needRecenter=true;
       if (mode==='menu'){ mode='vrsplash'; splashUntil=T+3.2; menu.mesh.visible=false; textP.mesh.visible=true; textKey=''; drawText('G77 Visioni','by Simone Gamba','',true); }
-      s.addEventListener('end',()=>{ xrSession=null; vrBtn.textContent='Entra in VR'; camera.position.set(0,1.6,0); stage.position.set(0,0,0); stage.rotation.y=0; if(mode==='vrsplash') showMenu(); });
+      s.addEventListener('end',()=>{ xrSession=null; vrBtn.textContent='Entra in VR'; camera.position.set(0,1.6,0); stage.position.set(0,0,0); stage.rotation.y=0; if(mode==='vrsplash') showMenu(); else if(mode==='session') backToMenu(); else drawMenu(); drawEnd(); });
     }catch(err){ console.warn(err); vrBtn.textContent='Impossibile avviare la VR'; setTimeout(()=>vrBtn.textContent='Entra in VR',2500); }
   };
 }

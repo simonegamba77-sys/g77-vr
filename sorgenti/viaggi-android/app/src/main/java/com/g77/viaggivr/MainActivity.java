@@ -97,14 +97,24 @@ public class MainActivity extends Activity {
         i.setPackage("com.oculus.browser");
         try {
             startActivity(i);
+            closeSelf();
         } catch (Exception e) {
             try {
                 Intent j = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                 j.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(j);
+                closeSelf();
             } catch (Exception e2) {
                 Toast.makeText(this, "Apri nel browser: " + URL, Toast.LENGTH_LONG).show();
             }
         }
+    }
+
+    /** Aperto il gioco nel browser, questa finestra non serve piu': si chiude da sola. */
+    private void closeSelf() {
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override
+            public void run() { if (!isFinishing()) finishAndRemoveTask(); }
+        }, 1200);
     }
 }

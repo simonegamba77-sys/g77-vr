@@ -1,0 +1,58 @@
+# G77 Viaggi nel Tempo 2.0 - Crediti
+
+Programma, scene, costruzioni, costumi, uccelli, pterosauri, treni, navi vichinghe e motore: **Simone Gamba (G77)**.
+
+## Modelli 3D
+Modifiche fatte: modelli alleggeriti, uniti, ridimensionati, in parte ricolorati e animati per il visore.
+
+| Modelli | Autore | Licenza | Fonte |
+|---|---|---|---|
+| berlina, suv, city, utilitaria, sportiva, pickup, muscle, moto, uffici, palma | Mint (mint.gg) | CC0 1.0 | https://mint.gg/free-3d-models |
+| supercar, elettrica, retro, exec, uomo, donna, affari, affariw, runner, palazzo1, palazzo2, case, villa, lampione, quercia, cespuglio, cavallo, cavallob | Vinish.Dev | CC BY 4.0 | https://vinish.dev/free-3d-models |
+| concept | Car Concept, Eric Chadwick / Darmstadt Graphics Group (da Unity Fan, CC0) | CC BY 4.0 | https://github.com/KhronosGroup/glTF-Sample-Assets |
+| testa, kiri | Cheetah '84 e Kiri '94, Daniel Zhabotinsky | CC BY 4.0 | https://sketchfab.com/DanielZhabotinsky |
+| trex | Tyrant King - Tyrannosaurus, Marcel Schanz | CC BY 4.0 | https://sketchfab.com/3d-models/tyrant-king-tyrannosaurus-6465a297fa784598adc49f6e0042d449 |
+| raptor | Dinosaur, MrTomas | CC BY 4.0 | https://sketchfab.com/3d-models/dinosaur-38e1ae4d19cb417eb78a034ee7786e06 |
+| trice | Triceratops dinosaur, wojciechmiedziocha | CC BY 4.0 | https://sketchfab.com/3d-models/triceratops-dinosaur-87527079bad44917ab1b98a456b46c7e |
+| brachio | Brachiosaurus altithorax, IagoMendez | CC BY 4.0 | https://sketchfab.com/3d-models/brachiosaurus-altithorax-c987f8cbfb7a4657af49eaa0998addec |
+| argentino | Argentinosaurus Accurate, Saurus | CC BY 4.0 | https://sketchfab.com/3d-models/argentinosaurus-accurate-08754d19e7784614a3c00bea6f1505f8 |
+| spino | Spinosaurus_animation, seirogan | CC BY 4.0 | https://sketchfab.com/3d-models/spinosaurus-animation-c11709dbf9e3472f9533343f1f342564 |
+| stego | STEGO, seth the yutyrannus (originale rroobboo 999) | CC BY 4.0 | https://sketchfab.com/3d-models/stego-b07eb05fa95c413bb928eb2ffbdc9523 |
+| galeone | Dutch Ship Large 01, James Ray Cock, Rico Cilliers, Nicolo Zubbini (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/dutch_ship_large_01 |
+| curiosity, ingenuity, lem, astronauta, shuttle, iss, habitat | NASA 3D Resources | pubblico dominio NASA | https://github.com/nasa/NASA-3D-Resources |
+| mongolfiera, drone | CesiumJS, Cesium GS | Apache 2.0 | https://github.com/CesiumGS/cesium |
+| squalo | Babylon.js Meshes Library (shark) | CC BY 4.0 | https://github.com/BabylonJS/MeshesLibrary |
+| KoreaNavy -Jang bogo- Class(Type209) Submarine | Artech (ridotto da dom111, civ-clone) | CC BY 4.0 | https://sketchfab.com/3d-models/koreanavy-jang-bogo-classtype209-submarine-abd6a2cd5fe14f6baa16e64c2d20f317 |
+| African Elephant Bull - Rigged & Animated | Animal Animator (https://animalanimator.com, https://animalanimator.com/the-ultimate-african-elephant-for-animal-animators/) (ridotto da dom111, civ-clone) | CC BY 4.0 | https://sketchfab.com/3d-models/african-elephant-bull-rigged-animated-436483857ce84c77bd0f6c76fb3d4d2d |
+| Realistic Animated Elk 3D Model | WildMesh 3D (ridotto da dom111, civ-clone) | CC BY 4.0 | https://sketchfab.com/3d-models/realistic-animated-elk-3d-model-787834f9caa2474d9f1814b807c072d7 |
+| Blue Whale - Textured | Bohdan Lvov (ridotto da dom111, civ-clone) | CC BY 4.0 | https://sketchfab.com/3d-models/blue-whale-textured-d24d19021c724c3a9134eebcb76b0e0f |
+| The Great Pyramid of Giza Egypt | Chenzoss (ridotto da dom111, civ-clone) | CC BY 4.0 | https://sketchfab.com/3d-models/the-great-pyramid-of-giza-egypt-99bb947b9a9f4884ba249aec1be779eb |
+| Medieval Castle | Uğur Yakışık (ridotto da dom111, civ-clone) | CC BY 4.0 | https://sketchfab.com/3d-models/medieval-castle-2964776c3847493ba908fd192e071ca3 |
+| Nao Victoria Galleon Ship | Javier López Cuadrado (ridotto da dom111, civ-clone) | CC BY 4.0 | https://sketchfab.com/3d-models/nao-victoria-galleon-ship-4b4d85651cde46478fc70177d30be296 |
+| Swedish Hemmema Styrbjörn | Museovirasto Museiverket Finnish Heritage Agency (ridotto da dom111, civ-clone) | CC BY 4.0 | https://sketchfab.com/3d-models/swedish-hemmema-styrbjorn-cb2b17c7a84747449ebe68326beb9fca |
+| Eiffel Tower (night lit) | Dimiter (@Dimitera) (ridotto da dom111, civ-clone) | CC BY 4.0 | https://sketchfab.com/3d-models/eiffel-tower-night-lit-ba8a39a7219447a0b734a3d17b076d4f |
+| Turku Observatory - 1827 | Turku City Museum (ridotto da dom111, civ-clone) | CC BY 4.0 | https://sketchfab.com/3d-models/turku-observatory-1827-1651f4b2a6ef4ae48c3df34b95e81874 |
+| Stonehenge England - VR | Graphic solutions (ridotto da dom111, civ-clone) | CC BY 4.0 | https://sketchfab.com/3d-models/stonehenge-england-vr-7e7febabef2045a68755cc39c8c7c91f |
+| Log Pile (Game Ready / 2K PBR) | Meerschaum Digital, after "Log pile" by matousekfoto (https://sketchfab.com/3d-models/log-pile-0f7e548809744095aef7027c48d48fdb) (ridotto da dom111, civ-clone) | CC BY 4.0 | https://sketchfab.com/3d-models/log-pile-game-ready-2k-pbr-3f4205a30a7d4adda50c775fb8cce06c |
+| Date Palm | evolveduk (ridotto da dom111, civ-clone) | CC BY 4.0 | https://sketchfab.com/3d-models/date-palm-11acf710e6c149daa8d6fb8cdc5d087f |
+
+Raccolta civ-clone/models-realistic-by: https://github.com/civ-clone/models-realistic-by/blob/main/CREDITS.md
+
+Licenze: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ - CC0 https://creativecommons.org/publicdomain/zero/1.0/
+
+## Foto e trame
+Panorami a 360 gradi: Poly Haven (CC0). `valle_antica` deriva da Alps Field con case e strada rimosse. Trame: Poly Haven e ambientCG (CC0). Terra, Luna e acqua: esempi di three.js.
+
+## Suoni
+Registrazioni d'ambiente: raccolta Moodist (Pixabay Content License e CC0) e Freesound CC0: Max_Headroom, shadoWisp, 2create, qubodup, GJ55GB, Artiom_Constantinov, Sojan, ramonmineiro, glitterglass, nickmaysoundmusic, craigsmith. Motori, auto volanti, passi, fischi e altri: calcolati dal programma.
+
+## Musica
+- Epica: Determined Pursuit, Emma_MA (CC0)
+- Medievale: Minstrel Dance, RandomMind (CC0)
+- Chitarra: Acoustic Guitar and Keys, TheWandermiles (CC0)
+- Western: Un desert, Komiku (CC0)
+- Tramonto: Sunset Plains, Yoiyami (CC0)
+- Neon: Neon sign Circuit, MintoDog (CC0)
+- Citta: Sunny City, MintoDog (CC0)
+- Canone di Pachelbel e Gymnopedie n. 1 di Satie: opere di pubblico dominio, esecuzione generata per G77
+- Tribale, Spazio, Relax: create per G77

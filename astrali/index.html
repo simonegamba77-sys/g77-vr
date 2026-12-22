@@ -783,13 +783,19 @@ const VOICE={
   load(){try{this.voices=speechSynthesis.getVoices()||[]}catch(e){this.voices=[]}
     const sel=$("#setVoice");const cur=SET.voice;sel.innerHTML="";
     const it=this.voices.filter(v=>/^it/i.test(v.lang)),ot=this.voices.filter(v=>!/^it/i.test(v.lang));
-    if(window.G77Android){sel.innerHTML='<option value="">Voce italiana di Android</option>';return}
-    if(!this.voices.length){sel.innerHTML='<option value="">Voce predefinita</option>';return}
+    const inc='<option value="@sara">Sara – voce inclusa</option><option value="@nicola">Nicola – voce inclusa</option>';sel.innerHTML=inc;
+    if(!cur||cur[0]==="@"||window.G77Android||!this.voices.length){sel.value=cur==="@nicola"?cur:"@sara"}
+    if(window.G77Android){sel.insertAdjacentHTML("beforeend",'<option value="@tel">Voce italiana di Android</option>');if(cur==="@tel")sel.value=cur;return}
+    if(!this.voices.length)return;
     [...it,...ot].forEach(v=>{const o=document.createElement("option");o.value=v.name;o.textContent=v.name+" ("+v.lang+")";sel.appendChild(o)});
-    if(cur&&this.voices.some(v=>v.name===cur))sel.value=cur;else if(it.length){const nat=it.find(v=>/natural|online|neural/i.test(v.name));sel.value=(nat||it[0]).name}
-    SET.voice=sel.value;
+    if(cur&&this.voices.some(v=>v.name===cur))sel.value=cur;
   },
-  cur:null, audio:null,
+  cur:null, audio:null, inc:false,
+  /* voce registrata: funziona anche nel visore, dove il browser non sa parlare */
+  async inclusa(text,ctl){const G=window.G77Voce;if(!G||(SET.voice&&SET.voice[0]!=="@"&&this.voices.some(v=>v.name===SET.voice))||SET.voice==="@tel")return false;
+    const d=SET.voice==="@nicola"?"nicola":"sara";let t=text;
+    if(!await G.ha(d,t)){t=text.replace(/^Il viaggio di oggi è: viaggio nel .*/s,"Il viaggio di oggi ti porta nel luogo che hai scelto.").replace(/^Sopra l'ingresso brilla una scritta: .*/s,"Sopra l'ingresso brilla il nome del luogo che hai scelto.").replace(/^Benvenuto in .*/s,"Benvenuto nel luogo che hai scelto.").replace(/^Esci dal tunnel e ti trovi in .*/s,"Esci dal tunnel e ti trovi nel luogo che hai scelto. Lascia che le immagini arrivino da sole, senza sforzo.");if(!await G.ha(d,t))return false}
+    this.inc=true;ctl.onStop=()=>G.ferma();const ok=await G.parla(d,t,{vol:SET.vv,vel:SET.rate/.85});this.inc=false;return ok},
   async speak(text,ctl){
     const est=Math.max(1.5,text.split(/\s+/).length/(2.4*SET.rate))+1;
     // 1) own recording
@@ -798,6 +804,7 @@ const VOICE={
         let done=false;const fin=()=>{if(!done){done=true;this.audio=null;res()}};a.onended=fin;a.onerror=fin;
         a.play().catch(fin);ctl.onStop=()=>{a.pause();fin()};})}}
     if(SET.vv<=0.01){return ctl.waitPausable(est)}
+    if(await this.inclusa(text,ctl))return;
     // 2) Android bridge
     if(window.G77Android&&window.G77Android.speak){return new Promise(res=>{let done=false;
         const fin=()=>{if(!done){done=true;window.__g77SpeakDone=null;clearTimeout(to);res()}};
@@ -815,9 +822,9 @@ const VOICE={
       this.cur=u;try{speechSynthesis.speak(u)}catch(e){fin()}
       ctl.onStop=()=>{try{speechSynthesis.cancel()}catch(e){}fin()};});
   },
-  pause(){try{if(this.audio)this.audio.pause();else if(window.G77Android){window.G77Android.stop()}else speechSynthesis.pause()}catch(e){}},
-  resume(){try{if(this.audio)this.audio.play();else if(!window.G77Android)speechSynthesis.resume()}catch(e){}},
-  stop(){try{if(this.audio)this.audio.pause();if(window.G77Android)window.G77Android.stop();else speechSynthesis.cancel()}catch(e){}}
+  pause(){try{if(this.inc)G77Voce.pausa();else if(this.audio)this.audio.pause();else if(window.G77Android){window.G77Android.stop()}else speechSynthesis.pause()}catch(e){}},
+  resume(){try{if(this.inc)G77Voce.riprendi();else if(this.audio)this.audio.play();else if(!window.G77Android)speechSynthesis.resume()}catch(e){}},
+  stop(){try{if(window.G77Voce)G77Voce.ferma();if(this.audio)this.audio.pause();if(window.G77Android)window.G77Android.stop();else speechSynthesis.cancel()}catch(e){}}
 };
 
 /* ================= Visuals ================= */
@@ -1026,6 +1033,7 @@ bindSettings();renderCards();fillRecSess();renderDiary();
 VOICE.load();try{speechSynthesis.onvoiceschanged=()=>VOICE.load()}catch(e){}
 setTimeout(()=>{const s=$("#splash");s.style.opacity=0;setTimeout(()=>s.remove(),950)},2700);
 </script>
+<script src="../lib/voce.js"></script>
 <script src="../scenari/scenari.js"></script>
 <script type="module">
 /* ================= Scenari 3D e VR ================= */

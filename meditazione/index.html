@@ -50,6 +50,7 @@
   s.requestAnimationFrame(loop);return s};
  try{x.requestSession=f}catch(e){}if(x.requestSession!==f)try{Object.defineProperty(x,"requestSession",{value:f,configurable:true})}catch(e){}})();
 </script>
+<script src="../lib/voce.js"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -203,7 +204,7 @@ const audio = {
         b4=.55*b4+w*.5329522; b5=-.7616*b5-w*.016834; d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11; b6=w*.115926; } }
     this.noiseBuf=buf;
   },
-  setVol(v){ if(this.master) this.master.gain.setTargetAtTime(v,this.ctx.currentTime,.1); if(omEl) omEl.volume=Math.min(1,v); if(voiceEl) voiceEl.volume=Math.min(1,v+.2); },
+  setVol(v){ if(this.master) this.master.gain.setTargetAtTime(v,this.ctx.currentTime,.1); if(omEl) omEl.volume=Math.min(1,v); if(voiceEl) voiceEl.volume=Math.min(1,v+.2); if(window.G77Voce) G77Voce.volume(Math.min(1,v+.2)); },
   group(level,att=3){ const g=this.ctx.createGain(); g.gain.value=0; g.connect(this.master);
     g.gain.linearRampToValueAtTime(level,this.ctx.currentTime+att); return { out:g, nodes:[], timers:[] }; },
   kill(G){ if(!G) return; const t=this.ctx.currentTime;
@@ -313,11 +314,16 @@ let itVoice=null;
 function pickVoice(){ if(!('speechSynthesis' in window)) return; const v=speechSynthesis.getVoices(); itVoice=v.find(x=>/^it/i.test(x.lang))||null; }
 if ('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }
 function speak(text){
-  if (!S.voice || voiceEl || !('speechSynthesis' in window)) return;
+  if (!S.voice || voiceEl) return;
+  if (!window.G77Voce) return parlaBrowser(text);
+  G77Voce.parla('medita', text, { vol: Math.min(1,S.vol+.2) }).then(ok=>{ if(!ok) parlaBrowser(text); });
+}
+function parlaBrowser(text){
+  if (!('speechSynthesis' in window)) return;
   try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text.replace(/…/g,', '));
     u.lang='it-IT'; if(itVoice) u.voice=itVoice; u.rate=.8; u.pitch=.9; u.volume=Math.min(1,S.vol+.2); speechSynthesis.speak(u); }catch(e){}
 }
-function stopSpeak(){ try{ speechSynthesis.cancel(); }catch(e){} }
+function stopSpeak(){ if(window.G77Voce) G77Voce.ferma(); try{ speechSynthesis.cancel(); }catch(e){} }
 
 // ---------------- THREE.JS ----------------
 const renderer = new THREE.WebGLRenderer({ antialias:true });

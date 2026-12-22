@@ -79,6 +79,7 @@ body.vrfirst #bvr{padding:26px;font-size:24px}
   s.requestAnimationFrame(loop);return s};
  try{x.requestSession=f}catch(e){}if(x.requestSession!==f)try{Object.defineProperty(x,"requestSession",{value:f,configurable:true})}catch(e){}})();
 </script>
+<script src="../lib/voce.js"></script>
 <script>
 'use strict';
 /* ================= G77 Boxe VR — motore 3D (WebGL2 + WebXR) ================= */
@@ -489,6 +490,7 @@ const AU = {
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    if (window.G77Voce) G77Voce.carica(this.ctx, 'boxe');
     const c = this.ctx;
     this.master = c.createGain(); this.master.gain.value = 0.9; this.master.connect(c.destination);
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(this.master);
@@ -573,7 +575,13 @@ const VOICE = {
   },
   say(txt, urgent = false, rate = 1.15) {
     showCaption(txt);
-    if (!this.on || !('speechSynthesis' in window)) return;
+    if (!this.on) return;
+    if (window.G77Voce && AU.ctx) { // voci registrate: nel visore il browser non sa parlare
+      if (!urgent && G77Voce.parlando) return;
+      const v = Math.min(1.25, Math.max(.9, rate / 1.12));
+      if (G77Voce.subito([txt], { vel: v, uscita: AU.master }) || G77Voce.subito(txt.split(', '), { vel: v, uscita: AU.master })) return;
+    }
+    if (!('speechSynthesis' in window)) return;
     try {
       if (urgent) speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(txt); u.lang = 'it-IT'; if (this.v) u.voice = this.v; u.rate = rate; u.pitch = 0.9; u.volume = 1;

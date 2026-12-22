@@ -71,6 +71,15 @@ body.vrfirst #bvr{padding:26px;font-size:24px}
 <div id="deskhelp">🥊 Clic sx/dx diretti · Q/E ganci · Z/C montanti · 1-6 numeri<br>Spazio abbassati · Shift guardia · WASD muoviti · Esc pausa · M menu</div>
 <div id="cap"></div><div id="err"></div><div id="brand">G77 Boxe VR · by Simone Gamba</div>
 <script>
+/* G77: tieni premuto B o Y per un secondo = esci dalla VR (uguale in tutte le app) */
+(()=>{const x=navigator.xr;if(!x||!x.requestSession)return;const R=x.requestSession.bind(x);
+ const f=async(m,o)=>{const s=await R(m,o);let t0=0,off=false;s.addEventListener("end",()=>{off=true});
+  const loop=t=>{if(off)return;let on=false;for(const i of s.inputSources||[]){const b=i.gamepad&&i.gamepad.buttons&&i.gamepad.buttons[5];if(b&&b.pressed)on=true}
+   if(!on)t0=0;else if(!t0)t0=t;else if(t-t0>1000){off=true;s.end();return}s.requestAnimationFrame(loop)};
+  s.requestAnimationFrame(loop);return s};
+ try{x.requestSession=f}catch(e){}if(x.requestSession!==f)try{Object.defineProperty(x,"requestSession",{value:f,configurable:true})}catch(e){}})();
+</script>
+<script>
 'use strict';
 /* ================= G77 Boxe VR — motore 3D (WebGL2 + WebXR) ================= */
 const PI = Math.PI, TAU = PI * 2;

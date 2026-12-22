@@ -1,0 +1,18 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.g77.mondovr'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.g77.mondovr'
+        minSdk 29
+        targetSdk 34
+        versionCode 21
+        versionName '2.1'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}

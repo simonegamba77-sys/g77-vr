@@ -1,0 +1,29 @@
+name: G77 - sfondi 360
+on:
+  push:
+    paths: ['sorgenti/sfondi/elenco.txt', '.github/workflows/sfondi.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sfondi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scarica e riduce le foto (Poly Haven CC0, NASA pubblico dominio)
+        run: |
+          sudo apt-get install -y -q imagemagick >/dev/null
+          mkdir -p sfondi
+          CM=$(command -v magick || command -v convert)
+          while read -r id url; do
+            case "$id" in ''|\#*) continue;; esac
+            [ -f "sfondi/$id.jpg" ] && continue
+            [ -z "$url" ] && url="https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/$id.jpg"
+            if curl -sfL --retry 2 -m 120 -A "Mozilla/5.0 G77-VR" -o /tmp/x "$url"; then
+              $CM -limit memory 3GiB -limit disk 8GiB -limit area 1GP /tmp/x -resize '4096x2048>' -strip -interlace none -quality 80 "sfondi/$id.jpg" && echo "OK $id" || echo "ERRORE $id"
+            else echo "MANCA $id"; fi
+          done < sorgenti/sfondi/elenco.txt
+          ls -la sfondi; du -sh sfondi
+          git config user.name "Claude"; git config user.email "noreply@anthropic.com"
+          git add sfondi; git commit -m "Sfondi a 360 gradi" || exit 0
+          git pull --rebase origin main; git push origin HEAD:main

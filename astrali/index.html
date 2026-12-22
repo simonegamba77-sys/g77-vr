@@ -635,6 +635,7 @@ const SESS=[
    .x(600).bell().w(5);return b.arr}}
 ];
 
+const inA=n=>{const m=n.match(/^(il |lo |la |l'|gli |i |le )(.*)$/i);if(!m)return "in "+n;return {"il ":"nel ","lo ":"nello ","la ":"nella ","l'":"nell'","gli ":"negli ","i ":"nei ","le ":"nelle "}[m[1].toLowerCase()]+m[2]};
 function timeTrip(o,era){
   const d=o.dest; const past=era==="past";
   const b=B(o.len);
@@ -648,7 +649,7 @@ function timeTrip(o,era){
    .s("Sempre più veloce… sempre più lontano…",8)
    .s("Ora la luce rallenta. Davanti a te si apre un'uscita luminosa. Attraversala.",6)
    .ph(past?"Il passato":"Il futuro",past?35:195,0.25).hz(4.5,40)
-   .s("Benvenuto in "+d.name+".",4)
+   .s("Benvenuto "+inA(d.name)+".",4)
    .s(d.view,12).s(d.sound,10).s(d.smell,10)
    .s(d.meet,12).s(d.detail,8).x(100)
    .s(d.gift,20)
@@ -794,7 +795,7 @@ const VOICE={
   /* voce registrata: funziona anche nel visore, dove il browser non sa parlare */
   async inclusa(text,ctl){const G=window.G77Voce;if(!G||(SET.voice&&SET.voice[0]!=="@"&&this.voices.some(v=>v.name===SET.voice))||SET.voice==="@tel")return false;
     const d=SET.voice==="@nicola"?"nicola":"sara";let t=text;
-    if(!await G.ha(d,t)){t=text.replace(/^Il viaggio di oggi è: viaggio nel .*/s,"Il viaggio di oggi ti porta nel luogo che hai scelto.").replace(/^Sopra l'ingresso brilla una scritta: .*/s,"Sopra l'ingresso brilla il nome del luogo che hai scelto.").replace(/^Benvenuto in .*/s,"Benvenuto nel luogo che hai scelto.").replace(/^Esci dal tunnel e ti trovi in .*/s,"Esci dal tunnel e ti trovi nel luogo che hai scelto. Lascia che le immagini arrivino da sole, senza sforzo.");if(!await G.ha(d,t))return false}
+    if(!await G.ha(d,t)){t=text.replace(/^Il viaggio di oggi è: viaggio nel .*/s,"Il viaggio di oggi ti porta nel luogo che hai scelto.").replace(/^Sopra l'ingresso brilla una scritta: .*/s,"Sopra l'ingresso brilla il nome del luogo che hai scelto.").replace(/^Benvenuto (in|ne[a-z]+)[ '].*/s,"Benvenuto nel luogo che hai scelto.").replace(/^Esci dal tunnel e ti trovi in .*/s,"Esci dal tunnel e ti trovi nel luogo che hai scelto. Lascia che le immagini arrivino da sole, senza sforzo.");if(!await G.ha(d,t))return false}
     this.inc=true;ctl.onStop=()=>G.ferma();const ok=await G.parla(d,t,{vol:SET.vv,vel:SET.rate/.85});this.inc=false;return ok},
   async speak(text,ctl){
     const est=Math.max(1.5,text.split(/\s+/).length/(2.4*SET.rate))+1;

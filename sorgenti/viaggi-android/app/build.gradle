@@ -1,0 +1,18 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.g77.viaggivr'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.g77.viaggivr'
+        minSdk 29
+        targetSdk 34
+        versionCode 20
+        versionName '2.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}

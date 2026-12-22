@@ -1,0 +1,15 @@
+CARTELLA IMMAGINI (opzionale)
+
+Puoi mettere qui le tue foto panoramiche 360 gradi (formato equirettangolare 2:1, JPG).
+Il nome del file deve essere uguale a quello del paesaggio che vuoi sostituire:
+
+  mossy_forest.jpg          Foresta di muschio
+  misty_pines.jpg           Pineta nella nebbia
+  blouberg_sunrise_2.jpg    Alba sul mare
+  blue_grotto.jpg           Grotta azzurra
+  qwantani_dusk_2.jpg       Tramonto in collina
+  dikhololo_night.jpg       Notte stellata
+  snowy_forest_path_01.jpg  Bosco innevato
+
+Se il file non c'e', l'app usa la foto gratuita (CC0) di Poly Haven da internet.
+Con il Quest puoi anche scattare/scaricare foto 360 e caricarle qui su GitHub.

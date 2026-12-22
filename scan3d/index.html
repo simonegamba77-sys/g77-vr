@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>G77 Scan 3D</title>
+<link rel="icon" type="image/png" href="g77-192.png">
+<link rel="apple-touch-icon" href="g77-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1c1c1e">
+<style>
+:root{--bg:#1c1c1e;--card:#2c2c2e;--card2:#3a3a3c;--line:#48484a;--txt:#f5f5f7;--sub:#a1a1a6;--blue:#0a84ff;--green:#30d158;--red:#ff453a;--orange:#ff9f0a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit}
+/* Splash */
+#splash{position:fixed;inset:0;z-index:100;background:#000;display:flex;align-items:center;justify-content:center;transition:opacity .7s ease}
+#splash.out{opacity:0;pointer-events:none}
+.sp-in{text-align:center;animation:spIn 1.1s cubic-bezier(.2,.8,.2,1) both}
+.sp-in img{width:120px;height:120px;border-radius:27px;box-shadow:0 20px 60px rgba(10,132,255,.25)}
+.sp-title{margin-top:22px;font-size:30px;font-weight:600;letter-spacing:-.5px}
+.sp-by{margin-top:8px;font-size:15px;color:var(--sub);letter-spacing:.3px;opacity:0;animation:fadeIn .9s .6s ease forwards}
+@keyframes spIn{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
+@keyframes fadeIn{to{opacity:1}}
+/* Barra del titolo */
+.bar{position:sticky;top:0;z-index:20;height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;background:rgba(28,28,30,.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--line)}
+.bar-ic{width:28px;height:28px;border-radius:7px}
+.bar-t{font-weight:600;font-size:15px}
+.bar-s{margin-left:auto;font-size:12px;color:var(--sub)}
+main{max-width:980px;margin:0 auto;padding:18px 16px 60px;display:grid;gap:16px}
+.card{background:var(--card);border-radius:16px;padding:18px 20px;border:1px solid #38383a}
+.card h1{margin:0 0 6px;font-size:26px;letter-spacing:-.4px}
+.card h2{margin:0 0 12px;font-size:17px}
+.card p{margin:6px 0;color:var(--sub);line-height:1.45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:10px;padding:9px 16px;background:var(--card2);color:var(--txt);cursor:pointer;font-size:14px;font-weight:500;text-decoration:none;transition:filter .15s,transform .1s}
+.btn:hover{filter:brightness(1.15)}.btn:active{transform:scale(.97)}
+.btn.blue{background:var(--blue)}.btn.red{background:#5a2522;color:#ffb3ad}.btn.green{background:#1f4d2c;color:#b8f5c8}
+.btn.big{font-size:18px;padding:15px 28px;border-radius:14px;margin-top:12px}
+.btn:disabled{opacity:.4;cursor:default;filter:none}
+.note{margin-top:10px;font-size:13px;color:var(--sub)}
+.note.ok{color:var(--green)}.note.warn{color:var(--orange)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 18px}
+.field{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--sub)}
+.field select{background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px}
+.chk{display:flex;gap:9px;align-items:center;font-size:14px;color:var(--txt);cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--blue)}
+.arch-item{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #3a3a3c}
+.arch-item:first-child{border-top:0}
+.arch-info{flex:1;min-width:0}
+.arch-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arch-meta{font-size:12px;color:var(--sub);margin-top:2px}
+.arch-btns{display:flex;gap:6px;flex-wrap:wrap}
+.arch-btns .btn{padding:7px 11px;font-size:13px}
+.empty{color:var(--sub);font-size:14px}
+ol.steps{margin:6px 0 0;padding-left:20px;color:var(--sub);line-height:1.6;font-size:14px}
+/* Visualizzatore */
+#viewer{position:fixed;inset:48px 0 0 0;display:flex;flex-direction:column;background:#111}
+#viewer[hidden]{display:none}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.vbar .btn{padding:7px 12px;font-size:13px}
+.vname{font-weight:600;margin:0 8px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vsep{width:1px;height:24px;background:var(--line);margin:0 4px}
+.vbar .chk{font-size:13px}
+.vbar input[type=range]{width:110px;accent-color:var(--blue)}
+#stage{flex:1;position:relative;min-height:0}
+#stage canvas{display:block;width:100%;height:100%}
+#vinfo{position:absolute;left:12px;bottom:12px;font-size:12px;color:var(--sub);background:rgba(28,28,30,.8);padding:8px 11px;border-radius:9px;pointer-events:none;line-height:1.5}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(30px);background:rgba(44,44,46,.97);border:1px solid var(--line);padding:11px 18px;border-radius:12px;font-size:14px;opacity:0;transition:.3s;z-index:90;pointer-events:none;max-width:90vw}
+#toast.show{opacity:1;transform:translateX(-50%)}
+#busy{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:95;font-size:16px}
+#busy.show{display:flex}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="splash"><div class="sp-in"><img src="g77-512.png" alt=""><div class="sp-title">G77 Scan 3D</div><div class="sp-by">by Simone Gamba</div></div></div>
+
+<header class="bar"><img class="bar-ic" src="g77-192.png" alt="G77"><div class="bar-t">G77 Scan 3D</div><div class="bar-s" id="barStatus">v1.0</div></header>
+
+<main id="home">
+  <section class="card">
+    <h1>Scansiona una stanza in 3D</h1>
+    <p>Indossa il Meta Quest 3S, premi <b>Avvia scansione</b> e cammina lentamente guardando pareti, pavimento e mobili. L'app unisce la mesh della stanza del visore con i sensori di profondità e costruisce il modello 3D, che puoi salvare in un file GLB, OBJ, STL o PLY.</p>
+    <button id="btnScan" class="btn blue big" disabled>Avvia scansione</button>
+    <div id="xrSupport" class="note">Controllo il supporto WebXR…</div>
+  </section>
+
+  <section class="card">
+    <h2>Impostazioni scansione</h2>
+    <div class="grid">
+      <label class="field">Dettaglio (dimensione voxel)
+        <select id="setVoxel"><option value="0.02">Alto – 2 cm</option><option value="0.03">Medio – 3 cm</option><option value="0.05">Leggero – 5 cm</option></select></label>
+      <label class="field">Distanza massima dei sensori
+        <select id="setDist"><option value="2.5">2,5 m (più preciso)</option><option value="3.5">3,5 m</option><option value="5">5 m (stanze grandi)</option></select></label>
+      <label class="chk"><input type="checkbox" id="setMesh"> Usa la mesh della stanza del Quest</label>
+      <label class="chk"><input type="checkbox" id="setPlanes"> Pareti, pavimento e mobili (piani)</label>
+      <label class="chk"><input type="checkbox" id="setDepth"> Scansione dal vivo con sensori di profondità</label>
+      <label class="chk"><input type="checkbox" id="setAutoDl"> Scarica subito il file GLB a fine scansione</label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Archivio scansioni</h2>
+    <div id="archive"><div class="empty">Caricamento…</div></div>
+  </section>
+
+  <section class="card">
+    <h2>Apri un file 3D</h2>
+    <p>Apri un modello salvato (anche copiato dal visore al PC): GLB, GLTF, OBJ, PLY, STL.</p>
+    <input type="file" id="fileIn" accept=".glb,.gltf,.obj,.ply,.stl" hidden>
+    <label for="fileIn" class="btn">Scegli file…</label>
+  </section>
+
+  <section class="card">
+    <h2>Consigli per una buona scansione</h2>
+    <ol class="steps">
+      <li>Se il Quest non ha ancora la stanza salvata, nel visore premi <b>Scansiona stanza</b> sul pannello (apre la configurazione dello spazio di Meta).</li>
+      <li>Accetta il permesso per i <b>dati dello spazio</b> quando il browser lo chiede.</li>
+      <li>Muovi la testa piano: con movimenti veloci l'app scarta i dati per non creare rumore.</li>
+      <li>Stai a 0,5 – 3 m dalle superfici. Luce buona = profondità migliore.</li>
+      <li>Premi <b>Salva</b> sul pannello: la scansione va nell'archivio e da qui la scarichi nel formato che vuoi (STL per la stampante 3D).</li>
+    </ol>
+  </section>
+</main>
+
+<section id="viewer" hidden>
+  <div class="vbar">
+    <button class="btn" id="vBack">‹ Indietro</button>
+    <span class="vname" id="vName"></span>
+    <span class="vsep"></span>
+    <label class="chk"><input type="checkbox" id="tMesh" checked>Mesh</label>
+    <label class="chk"><input type="checkbox" id="tPlanes" checked>Piani</label>
+    <label class="chk"><input type="checkbox" id="tPoints" checked>Punti</label>
+    <label class="chk"><input type="checkbox" id="tVox">Superficie</label>
+    <label class="chk"><input type="checkbox" id="tWire">Fil di ferro</label>
+    <label class="chk" title="Taglia il soffitto per guardare dentro">Taglio <input type="range" id="tClip" min="0" max="100" value="100"></label>
+    <span class="vsep"></span>
+    <button class="btn blue" data-exp="glb">GLB</button>
+    <button class="btn" data-exp="obj">OBJ</button>
+    <button class="btn" data-exp="stl">STL</button>
+    <button class="btn" data-exp="ply">PLY</button>
+    <span class="vsep"></span>
+    <button class="btn" id="vXR">Guarda nel visore</button>
+    <button class="btn" id="vRename">Rinomina</button>
+    <button class="btn red" id="vDelete">Elimina</button>
+  </div>
+  <div id="stage"><div id="vinfo"></div></div>
+</section>
+
+<div id="toast"></div>
+<div id="busy"><div id="busyTxt">Elaborazione…</div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+
+const $ = s => document.querySelector(s);
+const fmt = n => n.toLocaleString('it-IT');
+
+/* ---------- Splash ---------- */
+setTimeout(() => $('#splash').classList.add('out'), 2300);
+setTimeout(() => $('#splash').remove(), 3100);
+
+/* ---------- Toast / attesa ---------- */
+let toastT;
+function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+function busy(on, txt) { $('#busy').classList.toggle('show', on); if (txt) $('#busyTxt').textContent = txt; }
+const nextFrame = () => new Promise(r => setTimeout(r, 30));
+
+/* ---------- Impostazioni ---------- */
+const DEF = { voxel: 0.03, maxDist: 3.5, useMesh: true, usePlanes: true, useDepth: true, autoDl: false };
+let S = { ...DEF };
+try { Object.assign(S, JSON.parse(localStorage.getItem('g77scan3d.settings') || '{}')); } catch (e) {}
+function saveSettings() { try { localStorage.setItem('g77scan3d.settings', JSON.stringify(S)); } catch (e) {} }
+const bindSel = (id, k) => { const el = $(id); el.value = String(S[k]); if (el.value === '') el.selectedIndex = 1; el.onchange = () => { S[k] = parseFloat(el.value); saveSettings(); }; };
+const bindChk = (id, k) => { const el = $(id); el.checked = !!S[k]; el.onchange = () => { S[k] = el.checked; saveSettings(); }; };
+bindSel('#setVoxel', 'voxel'); bindSel('#setDist', 'maxDist');
+bindChk('#setMesh', 'useMesh'); bindChk('#setPlanes', 'usePlanes'); bindChk('#setDepth', 'useDepth'); bindChk('#setAutoDl', 'autoDl');
+
+/* ---------- Archivio (IndexedDB) ---------- */
+const DB = {
+  db: null,
+  open() {
+    if (this.db) return Promise.resolve(this.db);
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('g77scan3d', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('scans', { keyPath: 'id' });
+      r.onsuccess = () => { this.db = r.result; res(this.db); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  async tx(mode, fn) {
+    const db = await this.open();
+    return new Promise((res, rej) => {
+      const t = db.transaction('scans', mode); const st = t.objectStore('scans');
+      const rq = fn(st); t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error);
+    });
+  },
+  put(o) { return this.tx('readwrite', s => s.put(o)); },
+  get(id) { return this.tx('readonly', s => s.get(id)); },
+  del(id) { return this.tx('readwrite', s => s.delete(id)); },
+  all() { return this.tx('readonly', s => s.getAll()); }
+};
+
+async function refreshArchive() {
+  const box = $('#archive');
+  let list = [];
+  try { list = await DB.all(); } catch (e) { box.innerHTML = '<div class="empty">Archivio non disponibile in questo browser.</div>'; return; }
+  list.sort((a, b) => b.date - a.date);
+  if (!list.length) { box.innerHTML = '<div class="empty">Nessuna scansione salvata. Le scansioni fatte col visore compaiono qui.</div>'; return; }
+  box.innerHTML = '';
+  for (const s of list) {
+    const d = new Date(s.date);
+    const el = document.createElement('div'); el.className = 'arch-item';
+    el.innerHTML = `<div class="arch-info"><div class="arch-name"></div><div class="arch-meta">${d.toLocaleDateString('it-IT')} ${d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} · ${fmt(s.stats.punti)} punti · ${s.stats.mesh} mesh · ${s.stats.piani} piani${s.stats.dim ? ' · ' + s.stats.dim : ''}</div></div>
+      <div class="arch-btns"><button class="btn blue" data-a="open">Apri</button><button class="btn" data-a="glb">GLB</button><button class="btn" data-a="stl">STL</button><button class="btn red" data-a="del">Elimina</button></div>`;
+    el.querySelector('.arch-name').textContent = s.name;
+    el.querySelectorAll('button').forEach(b => b.onclick = async () => {
+      const a = b.dataset.a;
+      if (a === 'del') { if (confirm(`Eliminare "${s.name}"?`)) { await DB.del(s.id); refreshArchive(); } return; }
+      const full = await DB.get(s.id);
+      openScan(full);
+      if (a === 'glb' || a === 'stl') doExport(a);
+    });
+    box.appendChild(el);
+  }
+}
+
+/* ---------- Renderer e scena ---------- */
+const stage = $('#stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x000000, 0);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+renderer.xr.setFoveation(0.5);
+// Niente occlusione automatica: i punti scansionati stanno SULLE superfici reali e verrebbero nascosti
+renderer.xr.hasDepthSensing = () => false;
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, 1, 0.02, 300);
+camera.position.set(4, 4, 5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.target.set(0, 1, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(4, 8, 3); scene.add(sun);
+const grid = new THREE.GridHelper(20, 40, 0x48484a, 0x2c2c2e); scene.add(grid);
+const viewRoot = new THREE.Group(); scene.add(viewRoot);
+const liveRoot = new THREE.Group(); scene.add(liveRoot);
+const VIEW_BG = new THREE.Color(0x111113);
+const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 100);
+
+new ResizeObserver(() => {
+  if (renderer.xr.isPresenting) return;
+  const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}).observe(stage);
+
+let mode = 'home'; // home | view | scan | xrview
+
+/* ---------- Colori ---------- */
+const LABEL_COL = { floor: 0x5e5ce6, ceiling: 0x8e8e93, wall: 0x64d2ff, table: 0xff9f0a, couch: 0xbf5af2, door_frame: 0xffd60a, window_frame: 0x66d4cf, bed: 0xff375f, screen: 0x30d158, lamp: 0xffd60a, plant: 0x32d74b, storage: 0xac8e68, other: 0xa1a1a6, 'global mesh': 0x0a84ff };
+const labelColor = l => LABEL_COL[(l || '').toLowerCase()] ?? 0x0a84ff;
+const LABEL_IT = { floor: 'pavimento', ceiling: 'soffitto', wall: 'parete', table: 'tavolo', couch: 'divano', door_frame: 'porta', window_frame: 'finestra', bed: 'letto', screen: 'schermo', lamp: 'lampada', plant: 'pianta', storage: 'mobile', other: 'oggetto' };
+function heightRGB(y, out, o) { // blu (pavimento) -> rosso (2,6 m)
+  const t = Math.min(1, Math.max(0, y / 2.6)); const h = (1 - t) * 0.66;
+  const c = _tmpC.setHSL(h, 0.85, 0.55);
+  out[o] = c.r * 255; out[o + 1] = c.g * 255; out[o + 2] = c.b * 255;
+}
+const _tmpC = new THREE.Color();
+
+/* =========================================================
+   SCANSIONE DAL VIVO (WebXR immersive-ar)
+   ========================================================= */
+const MAXV = 400000, MINHITS = 3;
+const L = { on: false, running: true, saved: false };
+function liveInit() {
+  liveClear();
+  L.vs = S.voxel; L.inv = 1 / L.vs; L.maxD = S.maxDist; L.minD = 0.25;
+  L.map = new Map(); L.n = 0; L.dn = 0;
+  L.sum = L.sum || new Float32Array(MAXV * 3); L.cnt = L.cnt || new Uint16Array(MAXV); L.disp = L.disp || new Int32Array(MAXV);
+  L.dpos = new Float32Array(MAXV * 3); L.dcol = new Uint8Array(MAXV * 3);
+  const g = new THREE.BufferGeometry();
+  L.posAttr = new THREE.BufferAttribute(L.dpos, 3).setUsage(THREE.DynamicDrawUsage);
+  L.colAttr = new THREE.BufferAttribute(L.dcol, 3, true).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('position', L.posAttr); g.setAttribute('color', L.colAttr); g.setDrawRange(0, 0);
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
+  L.points = new THREE.Points(g, new THREE.PointsMaterial({ size: L.vs * 0.6, vertexColors: true, sizeAttenuation: true }));
+  L.points.frustumCulled = false; liveRoot.add(L.points);
+  L.meshG = new THREE.Group(); L.planeG = new THREE.Group(); liveRoot.add(L.meshG, L.planeG);
+  L.meshes = new Map(); L.planes = new Map();
+  L.frame = 0; L.depthState = S.useDepth ? 'attesa' : 'spenta'; L.running = true; L.saved = false; L.meshVisible = true;
+  L.lastQ = new THREE.Quaternion(); L.hasLastQ = false; L.skipped = 0;
+}
+function liveClear() {
+  liveRoot.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  liveRoot.clear();
+}
+function liveResetPoints() {
+  L.map.clear(); L.n = 0; L.dn = 0; L.points.geometry.setDrawRange(0, 0); L.saved = false;
+}
+function addVoxel(x, y, z) {
+  const ix = Math.floor(x * L.inv), iy = Math.floor(y * L.inv), iz = Math.floor(z * L.inv);
+  if (ix < -1023 || ix > 1023 || iy < -1023 || iy > 1023 || iz < -1023 || iz > 1023) return;
+  const key = ((ix + 1024) * 2048 + (iy + 1024)) * 2048 + (iz + 1024);
+  let i = L.map.get(key);
+  if (i === undefined) {
+    if (L.n >= MAXV) return;
+    i = L.n++; L.map.set(key, i);
+    L.sum[i * 3] = x; L.sum[i * 3 + 1] = y; L.sum[i * 3 + 2] = z; L.cnt[i] = 1; L.disp[i] = -1; return;
+  }
+  const c = L.cnt[i]; if (c >= 1000) return;
+  L.sum[i * 3] += x; L.sum[i * 3 + 1] += y; L.sum[i * 3 + 2] += z; L.cnt[i] = c + 1;
+  if (c + 1 === MINHITS && L.disp[i] < 0) { // il voxel e' confermato: lo mostro
+    const d = L.dn++; L.disp[i] = d; const k = c + 1;
+    const px = L.sum[i * 3] / k, py = L.sum[i * 3 + 1] / k, pz = L.sum[i * 3 + 2] / k;
+    L.dpos[d * 3] = px; L.dpos[d * 3 + 1] = py; L.dpos[d * 3 + 2] = pz;
+    heightRGB(py, L.dcol, d * 3);
+  }
+}
+function flushPoints(from) {
+  const n = L.dn - from; if (n <= 0) return;
+  L.posAttr.clearUpdateRanges(); L.colAttr.clearUpdateRanges();
+  L.posAttr.addUpdateRange(from * 3, n * 3); L.colAttr.addUpdateRange(from * 3, n * 3);
+  L.posAttr.needsUpdate = true; L.colAttr.needsUpdate = true;
+  L.points.geometry.setDrawRange(0, L.dn);
+}
+
+/* --- Lettura della profondità (Depth API del Quest, percorso GPU) --- */
+const DW = 112, DH = 112;
+const depthRT = new THREE.WebGLRenderTarget(DW, DH, { depthBuffer: false });
+const depthBuf = new Uint8Array(DW * DH * 4);
+const depthTex = new THREE.Texture();
+const depthMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: { depthTex: { value: depthTex }, uvXform: { value: new THREE.Matrix4() } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `precision highp float; precision highp sampler2DArray;
+    uniform sampler2DArray depthTex; uniform mat4 uvXform; varying vec2 vUv;
+    void main(){
+      vec2 duv = (uvXform * vec4(vUv, 0.0, 1.0)).xy;
+      ivec2 sz = textureSize(depthTex, 0).xy;
+      ivec2 p = clamp(ivec2(duv * vec2(sz)), ivec2(0), sz - 1);
+      float d = clamp(texelFetch(depthTex, ivec3(p, 0), 0).r, 0.0, 1.0);
+      float v = floor(d * 16777215.0 + 0.5);
+      float r = floor(v / 65536.0); float g = floor((v - r * 65536.0) / 256.0); float b = v - r * 65536.0 - g * 256.0;
+      gl_FragColor = vec4(r, g, b, 255.0) / 255.0;
+    }`,
+  depthTest: false, depthWrite: false
+});
+const dScene = new THREE.Scene(); const dQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), depthMat); dQuad.frustumCulled = false; dScene.add(dQuad);
+const dCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const _M = new THREE.Matrix4(), _v = new THREE.Vector3(), _q = new THREE.Quaternion();
+
+function captureDepth(frame, ref) {
+  const binding = renderer.xr.getBinding && renderer.xr.getBinding();
+  if (!binding || !binding.getDepthInformation) { L.depthState = 'non disponibile'; return; }
+  const pose = frame.getViewerPose(ref); if (!pose) return;
+  const view = pose.views[0];
+  // scarto i fotogrammi con la testa che gira veloce (dati mossi)
+  const o = view.transform.orientation; _q.set(o.x, o.y, o.z, o.w);
+  if (L.hasLastQ) { const ang = 2 * Math.acos(Math.min(1, Math.abs(_q.dot(L.lastQ)))); L.lastQ.copy(_q); if (ang > 0.12) { L.depthState = 'troppo veloce'; return; } }
+  else { L.lastQ.copy(_q); L.hasLastQ = true; }
+  let info = null;
+  try { info = binding.getDepthInformation(view); } catch (e) { L.depthState = 'non disponibile'; return; }
+  if (!info || info.isValid === false || !info.texture) { L.depthState = 'attesa'; return; }
+  renderer.properties.get(depthTex).__webglTexture = info.texture;
+  if (info.normDepthBufferFromNormView) depthMat.uniforms.uvXform.value.fromArray(info.normDepthBufferFromNormView.matrix);
+  const prevRT = renderer.getRenderTarget(); renderer.xr.enabled = false;
+  renderer.setRenderTarget(depthRT); renderer.render(dScene, dCam);
+  renderer.setRenderTarget(prevRT); renderer.xr.enabled = true;
+  renderer.readRenderTargetPixels(depthRT, 0, 0, DW, DH, depthBuf);
+  L.depthState = 'attiva';
+
+  const rs = renderer.xr.getSession().renderState;
+  const near = info.depthNear ?? rs.depthNear, far = info.depthFar ?? rs.depthFar;
+  const P = info.projectionMatrix || view.projectionMatrix;
+  const T = info.transform || view.transform;
+  _M.fromArray(T.matrix); const e = _M.elements;
+  const a = P[0], b = P[5], c = P[8], f = P[9];
+  const finiteFar = isFinite(far) && far > near;
+  const from = L.dn;
+  for (let j = 0; j < DH; j++) {
+    const ny = (j + 0.5) / DH * 2 - 1;
+    for (let i = 0; i < DW; i++) {
+      const k = (j * DW + i) * 4;
+      const d = (depthBuf[k] * 65536 + depthBuf[k + 1] * 256 + depthBuf[k + 2]) / 16777215;
+      if (d <= 0.0001 || d >= 0.9999) continue;
+      const z = d * 2 - 1;
+      const D = finiteFar ? (2 * near * far) / ((far + near) - z * (far - near)) : (2 * near) / (1 - z);
+      if (!(D > L.minD && D < L.maxD)) continue;
+      const nx = (i + 0.5) / DW * 2 - 1;
+      const xe = D * (nx + c) / a, ye = D * (ny + f) / b, ze = -D;
+      addVoxel(e[0] * xe + e[4] * ye + e[8] * ze + e[12], e[1] * xe + e[5] * ye + e[9] * ze + e[13], e[2] * xe + e[6] * ye + e[10] * ze + e[14]);
+    }
+  }
+  flushPoints(from);
+  if (L.dn > from) L.saved = false;
+}
+
+/* --- Mesh e piani della stanza (dalla configurazione spazio del Quest) --- */
+function updateRoom(frame, ref) {
+  const meshes = frame.detectedMeshes;
+  if (meshes) {
+    const seen = new Set();
+    meshes.forEach(m => {
+      seen.add(m);
+      let ent = L.meshes.get(m);
+      if (!ent || ent.t !== m.lastChangedTime) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.vertices), 3));
+        g.setIndex(new THREE.BufferAttribute(new Uint32Array(m.indices), 1));
+        if (!ent) {
+          const obj = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: labelColor(m.semanticLabel), wireframe: true, transparent: true, opacity: 0.3 }));
+          obj.matrixAutoUpdate = false; L.meshG.add(obj); ent = { obj, label: m.semanticLabel || 'global mesh' }; L.meshes.set(m, ent);
+        } else { ent.obj.geometry.dispose(); ent.obj.geometry = g; }
+        ent.t = m.lastChangedTime; L.saved = false;
+      }
+      const p = frame.getPose(m.meshSpace, ref);
+      if (p) { ent.obj.matrix.fromArray(p.transform.matrix); ent.obj.matrixWorldNeedsUpdate = true; }
+    });
+    for (const [m, ent] of L.meshes) if (!seen.has(m)) { L.meshG.remove(ent.obj); ent.obj.geometry.dispose(); L.meshes.delete(m); }
+  }
+  const planes = frame.detectedPlanes;
+  if (planes) {
+    const seen = new Set();
+    planes.forEach(pl => {
+      seen.add(pl);
+      let ent = L.planes.get(pl);
+      if (!ent || ent.t !== pl.lastChangedTime) {
+        const g = planeGeometry(pl.polygon);
+        if (!g) return;
+        if (!ent) {
+          const obj = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: labelColor(pl.semanticLabel), transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+          obj.matrixAutoUpdate = false; L.planeG.add(obj); ent = { obj, label: pl.semanticLabel || 'other' }; L.planes.set(pl, ent);
+        } else { ent.obj.geometry.dispose(); ent.obj.geometry = g; }
+        ent.t = pl.lastChangedTime; L.saved = false;
+      }
+      const p = frame.getPose(pl.planeSpace, ref);
+      if (p) { ent.obj.matrix.fromArray(p.transform.matrix); ent.obj.matrixWorldNeedsUpdate = true; }
+    });
+    for (const [pl, ent] of L.planes) if (!seen.has(pl)) { L.planeG.remove(ent.obj); ent.obj.geometry.dispose(); L.planes.delete(pl); }
+  }
+}
+function planeGeometry(poly) {
+  if (!poly || poly.length < 3) return null;
+  const pts = poly.map(p => new THREE.Vector2(p.x, p.z));
+  const tris = THREE.ShapeUtils.triangulateShape(pts, []);
+  const pos = new Float32Array(poly.length * 3);
+  poly.forEach((p, i) => { pos[i * 3] = p.x; pos[i * 3 + 1] = 0; pos[i * 3 + 2] = p.z; });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(tris.flat()); return g;
+}
+
+/* --- Istantanea della scansione -> dati salvabili --- */
+function bakeEntries(map) {
+  const out = [];
+  for (const ent of map.values()) {
+    const g = ent.obj.geometry; const src = g.attributes.position.array;
+    const pos = new Float32Array(src.length); _M.copy(ent.obj.matrix);
+    for (let i = 0; i < src.length; i += 3) { _v.set(src[i], src[i + 1], src[i + 2]).applyMatrix4(_M); pos[i] = _v.x; pos[i + 1] = _v.y; pos[i + 2] = _v.z; }
+    out.push({ label: ent.label, pos, idx: new Uint32Array(g.index.array) });
+  }
+  return out;
+}
+function snapshot() {
+  const d = new Date();
+  const data = {
+    id: d.getTime().toString(36) + Math.random().toString(36).slice(2, 6),
+    name: 'Scansione ' + d.toLocaleDateString('it-IT') + ' ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }),
+    date: d.getTime(), voxel: L.vs,
+    meshes: bakeEntries(L.meshes), planes: bakeEntries(L.planes),
+    points: { pos: L.dpos.slice(0, L.dn * 3), col: L.dcol.slice(0, L.dn * 3) }
+  };
+  data.stats = statsOf(data); return data;
+}
+function statsOf(data) {
+  const box = new THREE.Box3();
+  const add = arr => { for (let i = 0; i < arr.length; i += 3) box.expandByPoint(_v.set(arr[i], arr[i + 1], arr[i + 2])); };
+  data.meshes.forEach(m => add(m.pos)); data.planes.forEach(m => add(m.pos)); add(data.points.pos);
+  const sz = box.isEmpty() ? null : box.getSize(new THREE.Vector3());
+  return { punti: data.points.pos.length / 3, mesh: data.meshes.length, piani: data.planes.length, dim: sz ? `${sz.x.toFixed(1)} × ${sz.y.toFixed(1)} × ${sz.z.toFixed(1)} m` : '' };
+}
+async function saveLive() {
+  if (!L.dn && !L.meshes.size && !L.planes.size) { panelMsg('Niente da salvare: inquadra la stanza'); return null; }
+  const data = snapshot();
+  try { await DB.put(data); L.saved = true; L.lastSaved = data; panelMsg('Salvata ✓ ' + fmt(data.stats.punti) + ' punti'); return data; }
+  catch (e) { panelMsg('Errore di salvataggio'); console.error(e); return null; }
+}
+
+/* =========================================================
+   PANNELLO DI COMANDO NEL VISORE
+   ========================================================= */
+const PW = 0.36, PH = 0.235, CW = 720, CH = 470;
+const pCanvas = document.createElement('canvas'); pCanvas.width = CW; pCanvas.height = CH;
+const pCtx = pCanvas.getContext('2d');
+const pTex = new THREE.CanvasTexture(pCanvas); pTex.colorSpace = THREE.SRGBColorSpace; pTex.anisotropy = 4;
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ map: pTex, transparent: true, depthTest: false }));
+panel.renderOrder = 999; panel.visible = false; scene.add(panel);
+const iconImg = new Image(); iconImg.src = 'g77-192.png'; iconImg.onload = () => drawPanel();
+let pButtons = [], pHover = -1, pMsg = '', pMsgT = 0;
+function panelMsg(m) { pMsg = m; pMsgT = performance.now(); drawPanel(); }
+function rr(x, y, w, h, r) { pCtx.beginPath(); pCtx.roundRect(x, y, w, h, r); }
+function panelButtons() {
+  if (mode === 'scan') return [
+    { id: 'run', t: L.running ? 'Pausa' : 'Riprendi', c: L.running ? '#3a3a3c' : '#0a84ff' },
+    { id: 'save', t: 'Salva', c: '#1f6f3a' },
+    { id: 'mesh', t: L.meshVisible ? 'Nascondi mesh' : 'Mostra mesh', c: '#3a3a3c' },
+    { id: 'room', t: 'Scansiona stanza', c: '#3a3a3c' },
+    { id: 'clear', t: 'Azzera punti', c: '#5a2522' },
+    { id: 'exit', t: 'Salva ed esci', c: '#0a84ff' }
+  ];
+  return [
+    { id: 'scale', t: XV.mini ? 'Grandezza 1:1' : 'Miniatura', c: '#0a84ff' },
+    { id: 'rot', t: 'Ruota 15°', c: '#3a3a3c' },
+    { id: 'up', t: 'Su', c: '#3a3a3c' },
+    { id: 'down', t: 'Giù', c: '#3a3a3c' },
+    { id: 'bg', t: XV.dark ? 'Vedi la stanza' : 'Sfondo scuro', c: '#3a3a3c' },
+    { id: 'exit', t: 'Esci', c: '#5a2522' }
+  ];
+}
+function drawPanel() {
+  const c = pCtx; c.clearRect(0, 0, CW, CH);
+  rr(4, 4, CW - 8, CH - 8, 34); c.fillStyle = 'rgba(28,28,30,0.93)'; c.fill(); c.strokeStyle = '#48484a'; c.lineWidth = 3; c.stroke();
+  if (iconImg.complete && iconImg.naturalWidth) c.drawImage(iconImg, 26, 22, 52, 52);
+  c.fillStyle = '#f5f5f7'; c.font = '600 30px -apple-system,Segoe UI,Roboto,sans-serif'; c.fillText('G77 Scan 3D', 92, 58);
+  c.font = '22px -apple-system,Segoe UI,Roboto,sans-serif'; c.fillStyle = '#a1a1a6';
+  let l1 = '', l2 = '';
+  if (mode === 'scan') {
+    l1 = `Punti: ${fmt(L.dn)}   Mesh: ${L.meshes.size}   Piani: ${L.planes.size}`;
+    l2 = 'Profondità: ' + (!S.useDepth ? 'spenta' : !L.running ? 'in pausa' : L.depthState) + (L.saved ? '   · salvata' : '');
+  } else { l1 = XV.name || ''; l2 = 'Grilletto o pizzico sui pulsanti'; }
+  c.fillText(l1, 30, 112); c.fillText(l2, 30, 144);
+  if (pMsg && performance.now() - pMsgT < 3500) { c.fillStyle = '#30d158'; c.fillText(pMsg, 30, 176); }
+  pButtons = panelButtons();
+  const bw = 210, bh = 100, gx = 22, x0 = (CW - (bw * 3 + gx * 2)) / 2, y0 = 200;
+  pButtons.forEach((b, i) => {
+    const x = x0 + (i % 3) * (bw + gx), y = y0 + Math.floor(i / 3) * (bh + 22);
+    b.r = [x, y, bw, bh];
+    rr(x, y, bw, bh, 22); c.fillStyle = b.c; c.fill();
+    if (i === pHover) { c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.stroke(); }
+    c.fillStyle = '#ffffff'; c.font = '600 25px -apple-system,Segoe UI,Roboto,sans-serif';
+    const tw = c.measureText(b.t).width; c.fillText(b.t, x + (bw - tw) / 2, y + bh / 2 + 9);
+  });
+  pTex.needsUpdate = true;
+}
+function buttonAt(uv) {
+  const px = uv.x * CW, py = (1 - uv.y) * CH;
+  return pButtons.findIndex(b => b.r && px >= b.r[0] && px <= b.r[0] + b.r[2] && py >= b.r[1] && py <= b.r[1] + b.r[3]);
+}
+
+/* Controller e mani: raggio + selezione */
+const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
+const ctrls = [0, 1].map(i => {
+  const c = renderer.xr.getController(i);
+  const line = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0x0a84ff, transparent: true, opacity: 0.8 }));
+  line.scale.z = 2; c.add(line); c.userData.line = line;
+  c.addEventListener('select', () => onSelect(c));
+  scene.add(c); return c;
+});
+const raycaster = new THREE.Raycaster();
+function rayHit(c) {
+  raycaster.setFromXRController(c);
+  const h = raycaster.intersectObject(panel, false)[0];
+  c.userData.line.scale.z = h ? h.distance : 2;
+  return h ? buttonAt(h.uv) : -1;
+}
+function onSelect(c) {
+  if (!panel.visible) return;
+  const i = rayHit(c); if (i < 0) return;
+  const id = pButtons[i].id;
+  if (mode === 'scan') {
+    if (id === 'run') { L.running = !L.running; }
+    else if (id === 'save') saveLive();
+    else if (id === 'mesh') { L.meshVisible = !L.meshVisible; L.meshG.visible = L.meshVisible; L.planeG.visible = L.meshVisible; }
+    else if (id === 'room') {
+      const s = renderer.xr.getSession();
+      if (s && s.initiateRoomCapture) s.initiateRoomCapture().then(() => panelMsg('Configurazione spazio avviata')).catch(() => panelMsg('Già configurata o non permessa'));
+      else panelMsg('Non supportato: usa Impostazioni > Spazio fisico');
+    }
+    else if (id === 'clear') { liveResetPoints(); panelMsg('Punti azzerati'); }
+    else if (id === 'exit') { saveLive().then(() => renderer.xr.getSession()?.end()); return; }
+  } else if (mode === 'xrview') {
+    if (id === 'scale') { XV.mini = !XV.mini; placeXRView(); }
+    else if (id === 'rot') { XV.rot += Math.PI / 12; placeXRView(); }
+    else if (id === 'up') { XV.dy += 0.1; placeXRView(); }
+    else if (id === 'down') { XV.dy -= 0.1; placeXRView(); }
+    else if (id === 'bg') { XV.dark = !XV.dark; scene.background = XV.dark ? VIEW_BG : null; }
+    else if (id === 'exit') { renderer.xr.getSession()?.end(); return; }
+  }
+  drawPanel();
+}
+
+/* Il pannello segue la testa quando esce dalla vista */
+const _hp = new THREE.Vector3(), _hf = new THREE.Vector3(), _tp = new THREE.Vector3(), _toP = new THREE.Vector3();
+let panelFollow = true;
+function updatePanel() {
+  const xc = renderer.xr.getCamera();
+  xc.getWorldPosition(_hp); xc.getWorldDirection(_hf); _hf.y = 0; if (_hf.lengthSq() < 1e-4) _hf.set(0, 0, -1); _hf.normalize();
+  _toP.copy(panel.position).sub(_hp); _toP.y = 0;
+  const ang = _toP.lengthSq() > 1e-4 ? _toP.normalize().angleTo(_hf) : Math.PI;
+  if (ang > 0.75 || !panel.userData.placed) panelFollow = true;
+  if (panelFollow) {
+    _tp.copy(_hp).addScaledVector(_hf, 0.55); _tp.y = _hp.y - 0.17;
+    if (!panel.userData.placed) { panel.position.copy(_tp); panel.userData.placed = true; }
+    else panel.position.lerp(_tp, 0.08);
+    if (panel.position.distanceTo(_tp) < 0.01) panelFollow = false;
+  }
+  panel.lookAt(_hp.x, _hp.y, _hp.z);
+}
+
+/* =========================================================
+   CICLO PRINCIPALE
+   ========================================================= */
+let uiTick = 0;
+renderer.setAnimationLoop((t, frame) => {
+  if (renderer.xr.isPresenting && frame) {
+    const ref = renderer.xr.getReferenceSpace();
+    if (mode === 'scan') {
+      L.frame++;
+      if (L.frame % 10 === 0) updateRoom(frame, ref);
+      if (S.useDepth && L.running && L.frame % 6 === 0) captureDepth(frame, ref);
+    }
+    updatePanel();
+    let hov = -1; for (const c of ctrls) { const h = rayHit(c); if (h >= 0) hov = h; }
+    if (hov !== pHover || ++uiTick % 20 === 0) { pHover = hov; drawPanel(); }
+  } else {
+    if (mode !== 'view') return;
+    controls.update();
+  }
+  renderer.render(scene, camera);
+});
+
+/* =========================================================
+   AVVIO SESSIONI NEL VISORE
+   ========================================================= */
+let arSupported = false;
+async function checkXR() {
+  const el = $('#xrSupport'), btn = $('#btnScan');
+  if (!navigator.xr) { el.className = 'note warn'; el.textContent = 'WebXR non disponibile qui. Apri questa pagina con il browser del Meta Quest 3S (serve https). Sul PC puoi aprire e convertire le scansioni.'; return; }
+  try { arSupported = await navigator.xr.isSessionSupported('immersive-ar'); } catch (e) { arSupported = false; }
+  if (arSupported) { el.className = 'note ok'; el.textContent = 'Visore pronto per la realtà mista.'; btn.disabled = false; $('#barStatus').textContent = 'Visore pronto'; }
+  else { el.className = 'note warn'; el.textContent = 'Realtà mista non supportata su questo dispositivo. Usa il browser del Meta Quest 3S.'; }
+}
+
+function onXREnd() {
+  panel.visible = false; panel.userData.placed = false;
+  if (mode === 'scan') {
+    const pending = (!L.saved && (L.dn || L.meshes.size || L.planes.size)) ? saveLive() : Promise.resolve(L.lastSaved || null);
+    pending.then(data => {
+      liveClear();
+      refreshArchive();
+      if (data) { openScan(data); toast('Scansione salvata nell\'archivio'); if (S.autoDl) doExport('glb'); }
+      else showHome();
+    });
+  } else if (mode === 'xrview') {
+    viewRoot.position.set(0, 0, 0); viewRoot.scale.setScalar(1); viewRoot.rotation.set(0, 0, 0);
+    mode = 'view'; enterViewStyle();
+  }
+}
+
+$('#btnScan').onclick = () => {
+  if (!arSupported) return;
+  const opt = ['hand-tracking'];
+  if (S.useMesh) opt.push('mesh-detection');
+  if (S.usePlanes) opt.push('plane-detection');
+  const init = { requiredFeatures: ['local-floor'], optionalFeatures: opt };
+  if (S.useDepth) { opt.push('depth-sensing'); init.depthSensing = { usagePreference: ['gpu-optimized'], dataFormatPreference: ['float32', 'luminance-alpha'] }; }
+  navigator.xr.requestSession('immersive-ar', init).then(startScan).catch(err => {
+    console.error(err); toast('Impossibile avviare la scansione: ' + (err.message || err), 5000);
+  });
+};
+async function startScan(session) {
+  mode = 'scan';
+  liveInit();
+  viewRoot.visible = false; grid.visible = false; scene.background = null; renderer.clippingPlanes = [];
+  liveRoot.visible = true; panel.visible = true;
+  session.addEventListener('end', onXREnd, { once: true });
+  await renderer.xr.setSession(session);
+  if (S.useDepth && !(session.enabledFeatures || []).includes('depth-sensing')) L.depthState = 'non concessa';
+  drawPanel();
+}
+
+/* Visione della scansione nel visore */
+const XV = { mini: false, dark: false, rot: 0, dy: 0, name: '' };
+function placeXRView() {
+  viewRoot.position.set(0, 0, 0); viewRoot.rotation.set(0, 0, 0); viewRoot.scale.setScalar(1); viewRoot.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(viewRoot);
+  viewRoot.rotation.y = XV.rot;
+  if (!XV.mini || b.isEmpty()) { viewRoot.position.y = XV.dy; return; }
+  const s = 1 / 12; viewRoot.scale.setScalar(s);
+  const c = b.getCenter(new THREE.Vector3());
+  // miniatura davanti all'utente, all'altezza di un tavolo
+  const xc = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
+  xc.getWorldPosition(_hp); xc.getWorldDirection(_hf); _hf.y = 0; if (_hf.lengthSq() < 1e-4) _hf.set(0, 0, -1); _hf.normalize();
+  const local = new THREE.Vector3(c.x, 0, c.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), XV.rot).multiplyScalar(s);
+  viewRoot.position.set(_hp.x + _hf.x * 0.7 - local.x, 0.95 + XV.dy - b.min.y * s, _hp.z + _hf.z * 0.7 - local.z);
+}
+$('#vXR').onclick = () => {
+  if (!arSupported) { toast('Apri l\'app nel browser del Meta Quest 3S per vederla nel visore'); return; }
+  navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] }).then(async session => {
+    mode = 'xrview'; Object.assign(XV, { mini: true, dark: false, rot: 0, dy: 0, name: cur.name });
+    grid.visible = false; scene.background = null; renderer.clippingPlanes = []; viewRoot.visible = true; panel.visible = true;
+    session.addEventListener('end', onXREnd, { once: true });
+    await renderer.xr.setSession(session);
+    setTimeout(placeXRView, 300); drawPanel();
+  }).catch(e => toast('Errore: ' + (e.message || e), 5000));
+};
+
+/* =========================================================
+   VISUALIZZATORE 2D
+   ========================================================= */
+const cur = { data: null, name: '', group: null, vox: null, loaded: false };
+function showHome() { mode = 'home'; $('#viewer').hidden = true; $('#home').hidden = false; refreshArchive(); }
+function enterViewStyle() {
+  scene.background = VIEW_BG; grid.visible = true; viewRoot.visible = true; liveRoot.visible = false;
+  applyClip();
+}
+$('#vBack').onclick = showHome;
+
+function disposeTree(o) { o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) [].concat(x.material).forEach(m => { m.map?.dispose(); m.dispose(); }); }); }
+function setViewContent(group, name, data) {
+  viewRoot.children.forEach(disposeTree); viewRoot.clear();
+  if (cur.vox) { disposeTree(cur.vox); cur.vox = null; }
+  cur.group = group; cur.name = name; cur.data = data || null; cur.loaded = !data;
+  viewRoot.add(group);
+  $('#home').hidden = true; $('#viewer').hidden = false; $('#vName').textContent = name;
+  $('#vRename').disabled = $('#vDelete').disabled = !data;
+  $('#tVox').checked = false; $('#tClip').value = 100;
+  mode = 'view'; enterViewStyle(); applyToggles();
+  requestAnimationFrame(fitView);
+  const pts = countPoints(group), tris = countTris(group);
+  const b = new THREE.Box3().setFromObject(group); const sz = b.isEmpty() ? null : b.getSize(new THREE.Vector3());
+  $('#vinfo').innerHTML = `${fmt(pts)} punti · ${fmt(tris)} triangoli${sz ? `<br>Dimensioni: ${sz.x.toFixed(2)} × ${sz.y.toFixed(2)} × ${sz.z.toFixed(2)} m` : ''}<br>Trascina per ruotare · rotella per zoom · tasto destro per spostare`;
+}
+function countPoints(g) { let n = 0; g.traverse(o => { if (o.isPoints) n += o.geometry.attributes.position.count; }); return n; }
+function countTris(g) { let n = 0; g.traverse(o => { if (o.isMesh) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return Math.round(n); }
+function fitView() {
+  const b = new THREE.Box3().setFromObject(viewRoot); if (b.isEmpty()) return;
+  const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length() || 1;
+  controls.target.copy(c); camera.position.copy(c).add(new THREE.Vector3(0.6, 0.75, 0.9).multiplyScalar(s * 0.9));
+  camera.near = s / 500; camera.far = s * 20; camera.updateProjectionMatrix(); controls.update();
+  grid.position.y = Math.min(0, b.min.y);
+}
+
+function buildGroup(data) {
+  const g = new THREE.Group(); g.name = data.name;
+  const mg = new THREE.Group(); mg.name = 'Mesh stanza'; mg.userData.kind = 'mesh';
+  for (const m of data.meshes) {
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); geo.setIndex(new THREE.BufferAttribute(m.idx, 1)); geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xd8d8de, roughness: 0.9, side: THREE.DoubleSide, flatShading: true }));
+    mesh.name = 'mesh_' + (m.label || 'stanza').replace(/\s+/g, '_'); mg.add(mesh);
+  }
+  const pg = new THREE.Group(); pg.name = 'Piani'; pg.userData.kind = 'planes';
+  for (const p of data.planes) {
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); geo.setIndex(new THREE.BufferAttribute(p.idx, 1)); geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: labelColor(p.label), transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+    mesh.name = 'piano_' + (LABEL_IT[p.label] || p.label || 'piano'); pg.add(mesh);
+  }
+  g.add(mg, pg);
+  if (data.points.pos.length) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(data.points.pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(data.points.col, 3, true));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: (data.voxel || 0.03) * 0.9, vertexColors: true }));
+    pts.name = 'Nuvola di punti'; pts.userData.kind = 'points'; g.add(pts);
+  }
+  return g;
+}
+function openScan(data) { setViewContent(buildGroup(data), data.name, data); }
+
+/* Superficie a cubetti dai punti (mesh chiusa, adatta alla stampa 3D) */
+const FACES = (() => {
+  const F = [
+    { n: [1, 0, 0], c: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] }, { n: [-1, 0, 0], c: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
+    { n: [0, 1, 0], c: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] }, { n: [0, -1, 0], c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
+    { n: [0, 0, 1], c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] }, { n: [0, 0, -1], c: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] }
+  ];
+  for (const f of F) { // verifica del verso (normali verso l'esterno)
+    const [a, b, c] = f.c.map(v => new THREE.Vector3(...v));
+    if (b.clone().sub(a).cross(c.clone().sub(a)).dot(new THREE.Vector3(...f.n)) < 0) f.c.reverse();
+  }
+  return F;
+})();
+function voxelSurface(points, vs) {
+  const pos = points.geometry.attributes.position.array, colA = points.geometry.attributes.color;
+  const n = pos.length / 3, inv = 1 / vs, set = new Map();
+  const K = (x, y, z) => ((x + 1024) * 2048 + (y + 1024)) * 2048 + (z + 1024);
+  const ix = new Int16Array(n), iy = new Int16Array(n), iz = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    ix[i] = Math.max(-1023, Math.min(1023, Math.floor(pos[i * 3] * inv))); iy[i] = Math.max(-1023, Math.min(1023, Math.floor(pos[i * 3 + 1] * inv))); iz[i] = Math.max(-1023, Math.min(1023, Math.floor(pos[i * 3 + 2] * inv)));
+    set.set(K(ix[i], iy[i], iz[i]), i);
+  }
+  let faces = 0; const keys = [...set.entries()];
+  for (const [k, i] of keys) for (const f of FACES) if (!set.has(K(ix[i] + f.n[0], iy[i] + f.n[1], iz[i] + f.n[2]))) faces++;
+  const P = new Float32Array(faces * 12), N = new Float32Array(faces * 12), C = new Float32Array(faces * 12), I = new Uint32Array(faces * 6);
+  let q = 0;
+  for (const [k, i] of keys) {
+    const r = colA ? colA.getX(i) : 0.8, g = colA ? colA.getY(i) : 0.8, b = colA ? colA.getZ(i) : 0.8;
+    for (const f of FACES) {
+      if (set.has(K(ix[i] + f.n[0], iy[i] + f.n[1], iz[i] + f.n[2]))) continue;
+      for (let v = 0; v < 4; v++) {
+        const o = (q * 4 + v) * 3, cc = f.c[v];
+        P[o] = (ix[i] + cc[0]) * vs; P[o + 1] = (iy[i] + cc[1]) * vs; P[o + 2] = (iz[i] + cc[2]) * vs;
+        N[o] = f.n[0]; N[o + 1] = f.n[1]; N[o + 2] = f.n[2]; C[o] = r; C[o + 1] = g; C[o + 2] = b;
+      }
+      const vb = q * 4, io = q * 6; I[io] = vb; I[io + 1] = vb + 1; I[io + 2] = vb + 2; I[io + 3] = vb; I[io + 4] = vb + 2; I[io + 5] = vb + 3; q++;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); geo.setIndex(new THREE.BufferAttribute(I, 1));
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+  m.name = 'Superficie voxel'; m.userData.kind = 'vox'; return m;
+}
+function ensureVox() {
+  if (cur.vox) return cur.vox;
+  let pts = null; cur.group.traverse(o => { if (o.isPoints && !pts) pts = o; });
+  if (!pts) return null;
+  let vs = cur.data?.voxel;
+  if (!vs) { // file esterno: stima della dimensione del voxel
+    const b = new THREE.Box3().setFromObject(pts); vs = Math.max(0.01, b.getSize(new THREE.Vector3()).length() / 400);
+  }
+  pts.updateWorldMatrix(true, false);
+  cur.vox = voxelSurface(pts, vs); cur.vox.applyMatrix4(pts.matrixWorld); viewRoot.add(cur.vox); return cur.vox;
+}
+
+/* Interruttori del visualizzatore */
+function applyToggles() {
+  const show = { mesh: $('#tMesh').checked, planes: $('#tPlanes').checked, points: $('#tPoints').checked, vox: $('#tVox').checked };
+  const wire = $('#tWire').checked;
+  viewRoot.traverse(o => {
+    const k = o.userData.kind; if (k) o.visible = show[k];
+    if (o.isMesh) [].concat(o.material).forEach(m => { if ('wireframe' in m) m.wireframe = wire; });
+  });
+}
+['#tMesh', '#tPlanes', '#tPoints', '#tWire'].forEach(id => $(id).onchange = applyToggles);
+$('#tVox').onchange = async () => {
+  if ($('#tVox').checked && !cur.vox) {
+    busy(true, 'Creo la superficie…'); await nextFrame();
+    const v = ensureVox(); busy(false);
+    if (!v) { toast('Nessuna nuvola di punti in questo modello'); $('#tVox').checked = false; }
+  }
+  applyToggles();
+};
+function applyClip() {
+  const v = +$('#tClip').value;
+  if (v >= 100 || mode !== 'view') { renderer.clippingPlanes = []; return; }
+  const b = new THREE.Box3().setFromObject(viewRoot); if (b.isEmpty()) return;
+  clipPlane.constant = b.min.y + (b.max.y - b.min.y) * v / 100; renderer.clippingPlanes = [clipPlane];
+}
+$('#tClip').oninput = applyClip;
+
+$('#vRename').onclick = async () => {
+  if (!cur.data) return;
+  const n = prompt('Nuovo nome della scansione:', cur.data.name); if (!n) return;
+  cur.data.name = n.trim().slice(0, 80) || cur.data.name; cur.name = cur.data.name; $('#vName').textContent = cur.name;
+  await DB.put(cur.data); toast('Rinominata');
+};
+$('#vDelete').onclick = async () => {
+  if (!cur.data || !confirm(`Eliminare "${cur.data.name}"?`)) return;
+  await DB.del(cur.data.id); showHome();
+};
+
+/* =========================================================
+   ESPORTAZIONE FILE
+   ========================================================= */
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+}
+const safeName = s => (s || 'scansione').replace(/[^\p{L}\p{N} _.-]+/gu, '_').replace(/\s+/g, '_').slice(0, 60);
+function visibleObjects(pred) { const out = []; viewRoot.updateMatrixWorld(true); viewRoot.traverseVisible(o => { if (pred(o)) out.push(o); }); return out; }
+function exportGroup(forPrint) {
+  const g = new THREE.Group(); g.name = cur.name;
+  for (const o of visibleObjects(o => o.isMesh || o.isPoints)) {
+    if (forPrint && !o.isMesh) continue;
+    if (forPrint && (o.userData.kind === 'planes' || o.parent?.userData.kind === 'planes')) continue;
+    const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld);
+    const ca = geo.attributes.color;
+    if (ca && ca.normalized) { // colori in float per la massima compatibilità
+      const f = new Float32Array(ca.count * 3); for (let i = 0; i < ca.count; i++) { f[i * 3] = ca.getX(i); f[i * 3 + 1] = ca.getY(i); f[i * 3 + 2] = ca.getZ(i); }
+      geo.setAttribute('color', new THREE.BufferAttribute(f, 3));
+    }
+    const src = [].concat(o.material)[0];
+    let obj;
+    if (o.isPoints) obj = new THREE.Points(geo, new THREE.PointsMaterial({ size: src.size, vertexColors: !!geo.attributes.color }));
+    else obj = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: src.color ? src.color.clone() : 0xcccccc, vertexColors: !!geo.attributes.color, transparent: src.transparent, opacity: src.opacity, side: THREE.DoubleSide, roughness: 0.9 }));
+    obj.name = o.name || o.parent?.name || 'oggetto'; g.add(obj);
+  }
+  return g;
+}
+function writePLY(points) {
+  let n = 0; points.forEach(p => n += p.geometry.attributes.position.count);
+  const header = `ply\nformat binary_little_endian 1.0\ncomment G77 Scan 3D by Simone Gamba\nelement vertex ${n}\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n`;
+  const hb = new TextEncoder().encode(header);
+  const buf = new ArrayBuffer(hb.length + n * 15); new Uint8Array(buf).set(hb);
+  const dv = new DataView(buf); let o = hb.length;
+  for (const p of points) {
+    p.updateWorldMatrix(true, false);
+    const pa = p.geometry.attributes.position, ca = p.geometry.attributes.color;
+    for (let i = 0; i < pa.count; i++) {
+      _v.fromBufferAttribute(pa, i).applyMatrix4(p.matrixWorld);
+      dv.setFloat32(o, _v.x, true); dv.setFloat32(o + 4, _v.y, true); dv.setFloat32(o + 8, _v.z, true);
+      dv.setUint8(o + 12, ca ? Math.round(ca.getX(i) * 255) : 200); dv.setUint8(o + 13, ca ? Math.round(ca.getY(i) * 255) : 200); dv.setUint8(o + 14, ca ? Math.round(ca.getZ(i) * 255) : 200);
+      o += 15;
+    }
+  }
+  return new Blob([buf], { type: 'application/octet-stream' });
+}
+async function doExport(kind) {
+  if (!cur.group) return;
+  busy(true, 'Creo il file ' + kind.toUpperCase() + '…'); await nextFrame();
+  const base = safeName(cur.name);
+  try {
+    if (kind === 'glb') {
+      const g = exportGroup(false);
+      if (!g.children.length) throw new Error('niente di visibile da esportare');
+      const out = await new GLTFExporter().parseAsync(g, { binary: true });
+      download(new Blob([out], { type: 'model/gltf-binary' }), base + '.glb');
+    } else if (kind === 'obj') {
+      const g = exportGroup(false);
+      download(new Blob(['# G77 Scan 3D by Simone Gamba\n' + new OBJExporter().parse(g)], { type: 'text/plain' }), base + '.obj');
+    } else if (kind === 'stl') {
+      let g = exportGroup(true);
+      if (!g.children.length || (!$('#tMesh').checked && !$('#tVox').checked)) { // per la stampa serve una superficie: uso i voxel
+        const v = ensureVox(); if (v) { $('#tVox').checked = true; applyToggles(); g = exportGroup(true); }
+      }
+      if (!g.children.length) throw new Error('nessuna superficie da stampare');
+      download(new Blob([new STLExporter().parse(g, { binary: true })], { type: 'model/stl' }), base + '.stl');
+    } else if (kind === 'ply') {
+      const pts = visibleObjects(o => o.isPoints);
+      if (!pts.length) throw new Error('nessuna nuvola di punti visibile');
+      download(writePLY(pts), base + '.ply');
+    }
+    toast('File ' + kind.toUpperCase() + ' salvato (cartella Download)');
+  } catch (e) { console.error(e); toast('Esportazione non riuscita: ' + (e.message || e), 5000); }
+  busy(false);
+}
+document.querySelectorAll('[data-exp]').forEach(b => b.onclick = () => doExport(b.dataset.exp));
+
+/* =========================================================
+   APERTURA DI FILE 3D
+   ========================================================= */
+$('#fileIn').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const ext = f.name.split('.').pop().toLowerCase();
+  busy(true, 'Apro ' + f.name + '…');
+  try {
+    const buf = await f.arrayBuffer(); let obj;
+    if (ext === 'glb' || ext === 'gltf') obj = (await new GLTFLoader().parseAsync(ext === 'gltf' ? new TextDecoder().decode(buf) : buf, '')).scene;
+    else if (ext === 'obj') obj = new OBJLoader().parse(new TextDecoder().decode(buf));
+    else if (ext === 'ply') {
+      const geo = new PLYLoader().parse(buf);
+      obj = geo.index ? new THREE.Mesh((geo.computeVertexNormals(), geo), new THREE.MeshStandardMaterial({ vertexColors: !!geo.attributes.color, color: geo.attributes.color ? 0xffffff : 0xcccccc, side: THREE.DoubleSide }))
+        : new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.025, vertexColors: !!geo.attributes.color }));
+    } else if (ext === 'stl') {
+      const geo = new STLLoader().parse(buf); geo.computeVertexNormals();
+      obj = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xd8d8de, roughness: 0.85 }));
+    } else throw new Error('formato non supportato');
+    obj.traverse(o => {
+      if (o.isPoints) o.userData.kind = 'points';
+      else if (o.isMesh && !o.userData.kind) o.userData.kind = /piano/i.test(o.name) ? 'planes' : 'mesh';
+    });
+    const g = new THREE.Group(); g.add(obj);
+    setViewContent(g, f.name);
+  } catch (err) { console.error(err); toast('Impossibile aprire il file: ' + (err.message || err), 5000); }
+  busy(false);
+};
+
+/* ---------- Avvio ---------- */
+checkXR();
+refreshArchive();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

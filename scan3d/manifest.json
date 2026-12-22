@@ -1,0 +1,14 @@
+{
+  "name": "G77 Scan 3D",
+  "short_name": "G77 Scan 3D",
+  "description": "Scansione 3D di stanze con Meta Quest 3S - by Simone Gamba",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1c1c1e",
+  "theme_color": "#1c1c1e",
+  "icons": [
+    { "src": "g77-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "g77-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

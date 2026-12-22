@@ -1,0 +1,16 @@
+CARTELLA AUDIO (opzionale) - la tua voce, come in G77 Mind
+
+om.mp3                  -> il tuo canto OM (es. il tuo "OM Chanting 432 Hz"): usato nella sessione "OM e protezione" al posto dell'OM sintetizzato.
+
+voce_<sessione>.mp3     -> la tua voce registrata per una sessione: se c'e', viene usata al posto della voce sintetica.
+  voce_libera.mp3        Meditazione libera
+  voce_respiro.mp3       Respirazione 4-2-6
+  voce_corpo.mp3         Scansione del corpo
+  voce_autoipnosi.mp3    Autoipnosi
+  voce_obe.mp3           Viaggio fuori dal corpo
+  voce_kundalini.mp3     Kundalini e chakra
+  voce_riprogramma.mp3   Riprogrammazione mentale
+  voce_mantra.mp3        OM e protezione
+  voce_sogno.mp3         Induzione al sogno
+
+Puoi riusare gli MP3 che hai gia' fatto per G77 Mind: rinominali e mettili qui.

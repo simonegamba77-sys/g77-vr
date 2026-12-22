@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>G77 Visioni</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1c1c1e">
+<style>
+  :root{--bg:#1c1c1e;--line:#3a3a3c;--txt:#f5f5f7;--sub:#98989d;--acc:#0a84ff}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Inter,Roboto,sans-serif}
+  canvas{display:block;touch-action:none}
+  .g77{width:84px;height:84px;border-radius:19px;background:var(--bg);border:1px solid var(--line);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+  .g77 b{font-size:30px;font-weight:700;letter-spacing:-.5px}
+  .g77 small{font-size:9px;color:var(--sub);margin-top:6px;letter-spacing:1px;font-weight:600}
+  #splash{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:30;transition:opacity 1s ease}
+  #splash .g77{width:120px;height:120px;border-radius:27px;animation:pop 1.2s cubic-bezier(.2,.8,.2,1) both}
+  #splash .g77 b{font-size:44px} #splash .g77 small{font-size:13px;margin-top:8px}
+  #splash h1{font-weight:600;font-size:34px;margin:26px 0 6px;letter-spacing:-.5px;animation:up 1.2s .25s both}
+  #splash p{margin:0;color:var(--sub);font-size:17px;animation:up 1.2s .5s both}
+  @keyframes pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+  @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  #topbar{position:fixed;top:0;left:0;right:0;height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;
+    background:rgba(28,28,30,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    border-bottom:1px solid rgba(255,255,255,.06);z-index:10;font-size:14px;font-weight:600}
+  #topbar img{width:24px;height:24px;border-radius:6px}
+  #topbar span{color:var(--sub);font-weight:400}
+  #warn{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;background:rgba(0,0,0,.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  #warn .box{max-width:580px;margin:20px;background:rgba(28,28,30,.95);border:1px solid var(--line);border-radius:22px;padding:28px}
+  #warn h2{margin:0 0 12px;font-size:22px;font-weight:600}
+  #warn ul{padding-left:20px;color:#d1d1d6;line-height:1.5;font-size:15px}
+  button.pri{background:var(--acc);color:#fff;border:0;border-radius:12px;padding:12px 22px;font-size:16px;font-weight:600;cursor:pointer}
+  button.pri:disabled{background:#3a3a3c;color:#8e8e93;cursor:default}
+  #hud{position:fixed;left:0;right:0;bottom:22px;display:flex;flex-direction:column;align-items:center;gap:10px;z-index:10;pointer-events:none}
+  #hud button{pointer-events:auto}
+  #hint{font-size:13px;color:var(--sub);background:rgba(28,28,30,.7);padding:6px 12px;border-radius:999px}
+  .hidden{display:none!important}
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+
+<div id="splash">
+  <div class="g77"><b>G77</b><small>VISIONI</small></div>
+  <h1>G77 Visioni</h1>
+  <p>by Simone Gamba</p>
+</div>
+
+<div id="topbar"><img src="icon-192.png" alt="G77"> G77 Visioni <span>· Meditazione immersiva 2.0</span></div>
+
+<div id="warn" class="hidden">
+  <div class="box">
+    <h2>Prima di iniziare</h2>
+    <ul>
+      <li>Siediti comodo oppure resta in un'area libera da ostacoli. Per il viaggio fuori dal corpo e l'autoipnosi è meglio stare seduti o sdraiati.</li>
+      <li>Usa le cuffie: i battiti binaurali funzionano solo con un suono diverso per ogni orecchio.</li>
+      <li>La "pulsazione luminosa" è spenta di base. Se soffri di epilessia o sei sensibile alla luce, non attivarla.</li>
+      <li>Non usare l'app alla guida o mentre fai altro. Non sostituisce cure mediche o psicologiche.</li>
+      <li>Se senti nausea o disagio, togli il visore e fai una pausa.</li>
+    </ul>
+    <button class="pri" id="okBtn">Ho capito</button>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <button class="pri" id="vrBtn" disabled>Controllo VR…</button>
+  <div id="hint">Trascina per guardarti intorno · clicca i pulsanti nel pannello</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* =================================================================== *
+ *  G77 Visioni 2.0 — meditazione immersiva per Meta Quest (WebXR)     *
+ *  Paesaggi 360° + sessioni G77 Mind · by Simone Gamba                *
+ * =================================================================== */
+
+// ---------------- AMBIENTI ----------------
+// Foto 360° CC0 da Poly Haven (polyhaven.com). Se metti un file img/<id>.jpg
+// accanto a index.html, viene usato quello al posto della foto online.
+const PH = id => `https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/${id}.jpg`;
+const AMB = [
+  { id:'mossy_forest',         name:'Foresta di muschio',  fb:6, snd:'forest', p:0xd8ffb0, sw:['#2f5d2a','#9cc47a'] },
+  { id:'misty_pines',          name:'Pineta nella nebbia', fb:6, snd:'pines',  p:0xffffff, sw:['#5b6b66','#c9d3cf'] },
+  { id:'blouberg_sunrise_2',   name:'Alba sul mare',       fb:1, snd:'sea',    p:0xffd9a0, sw:['#2b4f86','#ffb27a'] },
+  { id:'blue_grotto',          name:'Grotta azzurra',      fb:3, snd:'grotto', p:0x9fe8ff, sw:['#0f3d57','#4fc3e6'] },
+  { id:'qwantani_dusk_2',      name:'Tramonto in collina', fb:1, snd:'dusk',   p:0xffc890, sw:['#4b3a6b','#f0a36b'] },
+  { id:'dikhololo_night',      name:'Notte stellata',      fb:7, snd:'night',  p:0xbfd0ff, sw:['#05070f','#2c3a66'] },
+  { id:'snowy_forest_path_01', name:'Bosco innevato',      fb:6, snd:'snow',   p:0xffffff, sw:['#8a97a6','#eef3f8'] },
+  { id:'g_oceano',  name:'Oceano al tramonto', proc:1, snd:'sea',   p:0xffc890, sw:['#1c2a5c','#ff9b6a'] },
+  { id:'g_mandala', name:'Geometrie di luce',  proc:0, snd:'none',  p:0xb388ff, sw:['#2a1050','#b388ff'] },
+  { id:'g_nebula',  name:'Nebulose',           proc:3, snd:'space', p:0x9fc6ff, sw:['#120826','#6a3fb0'] },
+  { id:'g_aurora',  name:'Aurora boreale',     proc:4, snd:'snow',  p:0xa0ffd0, sw:['#04101e','#28d89a'] },
+  { id:'g_tempio',  name:'Tempio di luce',     proc:2, snd:'none',  p:0xffd28a, sw:['#3a1a08','#e0a060'] },
+];
+
+// ---------------- SESSIONI (G77 Mind) ----------------
+const CLOSE = 'Torna lentamente. Muovi le dita delle mani e dei piedi, e fai un respiro profondo.';
+const DONE = 'Sessione completata. Grazie per esserti preso questo tempo.';
+const CHAKRA = [
+  ['Muladhara','della radice','rossa','LAM',396,0xff3b30,'alla base della colonna'],
+  ['Svadhisthana','sacrale','arancione','VAM',417,0xff9500,"sotto l'ombelico"],
+  ['Manipura','del plesso solare','gialla','RAM',528,0xffd60a,'allo stomaco'],
+  ['Anahata','del cuore','verde','YAM',639,0x34c759,'al centro del petto'],
+  ['Vishuddha','della gola','azzurra','HAM',741,0x5ac8fa,'alla gola'],
+  ['Ajna','del terzo occhio','indaco','OM',852,0x5856d6,'tra le sopracciglia'],
+  ['Sahasrara','della corona','viola e bianca','silenzio',963,0xbf5af2,'sulla sommità della testa'],
+];
+const SESS = [
+  { id:'libera', name:'Meditazione libera', sub:'Natura, silenzio e campane', beat:10, carrier:200, chord:[98,146.8,196,246.9],
+    lines:['Lascia che il paesaggio ti accolga. Non devi fare nulla.','Ascolta i suoni intorno a te, uno alla volta.',
+      'Quando la mente si distrae, torna con gentilezza al respiro.','Senti il peso del corpo, sostenuto e al sicuro.','Resta semplicemente presente.'] },
+  { id:'respiro', name:'Respirazione 4-2-6', sub:'Segui la sfera di luce', beat:8, carrier:190, chord:[98,146.8,196,246.9], breath:true,
+    lines:['Segui la sfera: si espande quando inspiri, si ritira quando espiri.',"Lascia che l'espirazione sia più lunga dell'inspirazione.",
+      'Ogni espirazione porta via un po\' di tensione.','Il respiro rallenta da solo. Non devi forzare nulla.',
+      "Senti l'aria fresca entrare, e quella calda uscire.",'Ancora qualche respiro, con calma.'] },
+  { id:'corpo', name:'Scansione del corpo', sub:'Rilassamento dai piedi alla testa', beat:6, carrier:180, chord:[87.3,130.8,174.6,220],
+    lines:['Chiudi gli occhi se vuoi, oppure tieni lo sguardo morbido sul paesaggio.',"Porta l'attenzione ai piedi. Senti il contatto con il pavimento.",
+      'Sali alle caviglie e ai polpacci. Lascia andare ogni tensione.','Le ginocchia e le cosce diventano pesanti e rilassate.',
+      'Senti il bacino e la parte bassa della schiena, sostenuti e al sicuro.','La pancia si alza e si abbassa con il respiro.',
+      'Il petto si apre. Il cuore batte con il suo ritmo tranquillo.','Rilassa le spalle, lasciale scendere lontano dalle orecchie.',
+      'Le braccia, le mani, le dita: calde e pesanti.','Il collo si allunga, la gola è morbida.','Rilassa la mascella, le guance, gli occhi.',
+      'La fronte si distende. Tutta la testa è leggera.','Ora senti il corpo intero, come un unico campo di calma.'] },
+  { id:'autoipnosi', name:'Autoipnosi', sub:'Induzione, discesa e suggestioni', beat:5, carrier:180, chord:[82.4,123.5,164.8,207.7],
+    lines:['Mettiti comodo. Fai tre respiri lenti e profondi.','Fissa la luce davanti a te. Le palpebre diventano pesanti.',
+      'Ad ogni respiro il corpo si rilassa sempre di più.','Ora conterò da dieci a uno. Ad ogni numero scendi più in profondità.',
+      'Dieci… nove… otto… sempre più rilassato.','Sette… sei… cinque… la mente è calma e ricettiva.',
+      'Quattro… tre… due… uno. Sei in uno stato di profondo rilassamento.','Ripeti dentro di te: sono calmo, sono sicuro di me, sono in pace.',
+      'Ogni giorno mi sento meglio, più forte e più sereno.','Il mio corpo è sano, la mia mente è limpida, il mio cuore è leggero.',
+      'Queste parole restano dentro di te e lavorano anche quando non ci pensi.',
+      'Tra poco conterò da uno a cinque e tornerai sveglio, riposato e pieno di energia.'],
+    close:"Uno… due… tre… l'energia ritorna. Quattro… cinque. Apri gli occhi, sveglio e sereno." },
+  { id:'obe', name:'Viaggio fuori dal corpo', sub:'Corpo addormentato, mente sveglia', beat:4, carrier:170, chord:[73.4,110,146.8,185],
+    lines:['Siediti o sdraiati in modo che il corpo possa restare immobile.','Rilassa ogni muscolo. Il corpo diventa pesante come pietra.',
+      'Lascia che il corpo si addormenti, mentre la mente resta sveglia e attenta.',
+      'Potresti sentire formicolii o vibrazioni. È normale. Accoglili senza paura.',
+      'Immagina un secondo corpo, leggero, fatto di luce, dentro il tuo corpo fisico.',
+      'Visualizza una corda che pende sopra di te. Afferrala con le mani di luce.',
+      "Tira la corda, una mano dopo l'altra. Senti il corpo di luce sollevarsi.",
+      'Ora immagina di fluttuare in alto, leggero e libero.','Guarda il paesaggio intorno a te, come se lo vedessi dall\'alto.',
+      'Sei al sicuro. Puoi tornare nel corpo in qualsiasi momento, solo con il pensiero.','Esplora con calma. Lascia che le immagini arrivino.'],
+    close:'Ora torna lentamente nel tuo corpo. Senti il peso, il respiro, le mani e i piedi.' },
+  { id:'kundalini', name:'Kundalini e chakra', sub:'Risalita dei 7 chakra con i bija', beat:7, carrier:0, chord:[65.4,98,130.8,196], chakra:true, lines:[] },
+  { id:'riprogramma', name:'Riprogrammazione mentale', sub:'Lasciar andare, nuove convinzioni', beat:6, carrier:200, chord:[87.3,130.8,174.6,220],
+    lines:['Respira profondamente e lascia andare la giornata.','Immagina una lavagna davanti a te, con scritte le vecchie convinzioni che ti limitano.',
+      'Prendi un panno di luce e cancellale, una a una.','Ripensa a un momento del passato che ti pesa. Guardalo da lontano, come un film.',
+      'Il film diventa piccolo, in bianco e nero, e si allontana.',"Di' al te stesso di allora: hai fatto del tuo meglio. Ti perdono.",
+      'Ora, sulla lavagna pulita, scrivi le nuove frasi.','Io merito il bene. Io ho fiducia in me. Io scelgo la calma.',
+      'Senti queste parole diventare vere nel corpo, come calore nel petto.','Ogni volta che respiri, la nuova programmazione si rafforza.'] },
+  { id:'mantra', name:'OM e protezione', sub:'Canto OM e luce protettiva', beat:7, carrier:136.1, chord:[68.05,102,136.1,204.2], om:true,
+    lines:["Siediti con la schiena dritta. Ascolta il suono dell'OM.",'Lascia che la vibrazione riempia il petto, la gola e la testa.',
+      "Se vuoi, canta insieme all'OM, con la tua voce.",'Immagina una sfera di luce bianca e dorata che ti avvolge.',
+      'Questa luce ti protegge. Nulla di negativo può attraversarla.','Ripeti dentro di te: sono protetto, sono guidato, sono in pace.',
+      'La luce si espande alla tua casa e alle persone che ami.',"Ringrazia per tutto ciò che di buono c'è nella tua vita."] },
+  { id:'sogno', name:'Induzione al sogno', sub:'Verso il sonno e i sogni lucidi', beat:3, carrier:160, chord:[73.4,110,146.8,185],
+    lines:["Lasciati andare. Non c'è nessun posto dove devi essere.",'Ogni cosa intorno a te rallenta, e anche tu rallenti.',
+      'Immagina di galleggiare, sospeso nel silenzio.',"Ogni respiro ti porta un po' più in profondità.",
+      'Le immagini arrivano da sole. Lasciale nascere senza giudicarle.','Il confine tra veglia e sogno diventa morbido.',
+      'Stanotte, quando dormirai, ricorderai i tuoi sogni.','Ripeti dentro di te: questo è un sogno, e io sono sveglio dentro il sogno.',
+      'Fluttua. Resta. Lasciati portare.'] },
+];
+const DURS = [5,10,15,20,30];
+const BEATS = [ {n:'Auto'},{n:'OFF',v:0},{n:'Delta 2 Hz',v:2},{n:'Theta 5 Hz',v:5},{n:'Alfa 10 Hz',v:10},{n:'Beta 15 Hz',v:15},{n:'Gamma 40 Hz',v:40} ];
+const TONES = [0,432,528,396,417,639,741,852,963,174];
+
+// ---------------- IMPOSTAZIONI ----------------
+const S = { ses:0, amb:0, dur:10, beat:0, tone:0, voice:true, vis:false, pulse:false, vol:0.7 };
+try { Object.assign(S, JSON.parse(localStorage.getItem('g77visioni2')||'{}')); } catch(e){}
+if (!DURS.includes(S.dur)) S.dur=10;
+function save(){ try{ localStorage.setItem('g77visioni2', JSON.stringify(S)); }catch(e){} }
+const beatOf = s => BEATS[S.beat].n==='Auto' ? s.beat : BEATS[S.beat].v;
+
+// ---------------- AUDIO ----------------
+const audio = {
+  ctx:null, master:null, noiseBuf:null, amb:null, ses:null,
+  init(){
+    if (this.ctx){ if(this.ctx.state!=='running') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const ctx = this.ctx = new AC();
+    const comp = ctx.createDynamicsCompressor();
+    this.master = ctx.createGain(); this.master.gain.value=S.vol;
+    this.master.connect(comp); comp.connect(ctx.destination);
+    const len=ctx.sampleRate*8, buf=ctx.createBuffer(2,len,ctx.sampleRate);
+    for (let ch=0;ch<2;ch++){ const d=buf.getChannelData(ch); let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+      for (let i=0;i<len;i++){ const w=Math.random()*2-1;
+        b0=.99886*b0+w*.0555179; b1=.99332*b1+w*.0750759; b2=.969*b2+w*.153852; b3=.8665*b3+w*.3104856;
+        b4=.55*b4+w*.5329522; b5=-.7616*b5-w*.016834; d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11; b6=w*.115926; } }
+    this.noiseBuf=buf;
+  },
+  setVol(v){ if(this.master) this.master.gain.setTargetAtTime(v,this.ctx.currentTime,.1); if(omEl) omEl.volume=Math.min(1,v); if(voiceEl) voiceEl.volume=Math.min(1,v+.2); },
+  group(level,att=3){ const g=this.ctx.createGain(); g.gain.value=0; g.connect(this.master);
+    g.gain.linearRampToValueAtTime(level,this.ctx.currentTime+att); return { out:g, nodes:[], timers:[] }; },
+  kill(G){ if(!G) return; const t=this.ctx.currentTime;
+    G.out.gain.cancelScheduledValues(t); G.out.gain.setValueAtTime(G.out.gain.value,t); G.out.gain.linearRampToValueAtTime(0,t+2.5);
+    G.timers.forEach(x=>{ clearInterval(x); clearTimeout(x); });
+    setTimeout(()=>{ G.nodes.forEach(n=>{ try{n.stop();}catch(e){} }); G.out.disconnect(); },3000); },
+  osc(G,f,type='sine'){ const o=this.ctx.createOscillator(); o.type=type; o.frequency.value=f; o.start(); G.nodes.push(o); return o; },
+  noise(G,dest,{type='lowpass',f=600,q=.7,gain=.1}={}){ const ctx=this.ctx;
+    const s=ctx.createBufferSource(); s.buffer=this.noiseBuf; s.loop=true; s.loopStart=Math.random()*4;
+    const fl=ctx.createBiquadFilter(); fl.type=type; fl.frequency.value=f; fl.Q.value=q;
+    const g=ctx.createGain(); g.gain.value=gain; s.connect(fl); fl.connect(g); g.connect(dest); s.start(); G.nodes.push(s); return {fl,g}; },
+  lfo(G,param,f,amt){ const o=this.osc(G,f); const g=this.ctx.createGain(); g.gain.value=amt; o.connect(g); g.connect(param); },
+  // ---- suoni della natura ----
+  startAmbient(kind){
+    if (!this.ctx) return; this.kill(this.amb); const G=this.amb=this.group(1,4), ctx=this.ctx, out=G.out;
+    const R=(a,b)=>a+Math.random()*(b-a);
+    const every=(fn,a,b)=>{ const go=()=>{ fn(); G.timers.push(setTimeout(go,R(a,b)*1000)); }; G.timers.push(setTimeout(go,R(a,b)*1000)); };
+    const wind=(lvl,f)=>{ const n=this.noise(G,out,{type:'bandpass',f,q:.6,gain:lvl}); this.lfo(G,n.g.gain,.05,lvl*.7); this.lfo(G,n.fl.frequency,.03,f*.4); };
+    const bird=(lvl)=>{ const t=ctx.currentTime, n=2+(Math.random()*4|0), base=R(2200,4200), pan=ctx.createStereoPanner(); pan.pan.value=R(-.9,.9); pan.connect(out);
+      for(let i=0;i<n;i++){ const o=ctx.createOscillator(), g=ctx.createGain(), s=t+i*R(.09,.16);
+        o.frequency.setValueAtTime(base,s); o.frequency.exponentialRampToValueAtTime(base*R(1.2,1.6),s+.07);
+        g.gain.setValueAtTime(0,s); g.gain.linearRampToValueAtTime(lvl,s+.01); g.gain.exponentialRampToValueAtTime(.0001,s+.09);
+        o.connect(g); g.connect(pan); o.start(s); o.stop(s+.1); } };
+    const cricket=(lvl)=>{ const t=ctx.currentTime, f=R(4300,4900), pan=ctx.createStereoPanner(); pan.pan.value=R(-.8,.8); pan.connect(out);
+      for(let i=0;i<3;i++){ const o=ctx.createOscillator(), g=ctx.createGain(), s=t+i*.06; o.frequency.value=f;
+        g.gain.setValueAtTime(0,s); g.gain.linearRampToValueAtTime(lvl,s+.005); g.gain.linearRampToValueAtTime(0,s+.04);
+        o.connect(g); g.connect(pan); o.start(s); o.stop(s+.05); } };
+    const drip=(lvl)=>{ const t=ctx.currentTime, o=ctx.createOscillator(), g=ctx.createGain(), pan=ctx.createStereoPanner(); pan.pan.value=R(-.8,.8);
+      const f=R(900,1600); o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(f*.5,t+.12);
+      g.gain.setValueAtTime(lvl,t); g.gain.exponentialRampToValueAtTime(.0001,t+.2); o.connect(g); g.connect(pan); pan.connect(out); o.start(t); o.stop(t+.25); };
+    switch(kind){
+      case 'forest': wind(.05,500); every(()=>bird(.035),1.2,5); every(()=>bird(.02),3,9); break;
+      case 'pines':  wind(.09,420); every(()=>bird(.025),3,10); break;
+      case 'sea': { const n=this.noise(G,out,{f:650,gain:.2}); this.lfo(G,n.g.gain,.085,.17); this.lfo(G,n.fl.frequency,.085,320);
+        const n2=this.noise(G,out,{type:'highpass',f:2500,gain:.02}); this.lfo(G,n2.g.gain,.085,.018); break; }
+      case 'grotto': this.noise(G,out,{type:'bandpass',f:1300,q:.5,gain:.08}); this.noise(G,out,{f:300,gain:.06}); every(()=>drip(.05),.6,3.5); break;
+      case 'dusk':  wind(.04,450); every(()=>cricket(.012),.9,2.2); break;
+      case 'night': every(()=>cricket(.018),.5,1.4); every(()=>cricket(.01),.7,1.8); wind(.02,350); break;
+      case 'snow':  wind(.12,380); break;
+      case 'space': { const o=this.osc(G,55); const g=ctx.createGain(); g.gain.value=.03; o.connect(g); g.connect(out); this.lfo(G,g.gain,.07,.02); break; }
+    }
+  },
+  // ---- strato della sessione: tappeto + binaurali + tono ----
+  startSession(cfg,level=1){
+    if (!this.ctx) return; this.kill(this.ses); const G=this.ses=this.group(level,4), ctx=this.ctx;
+    const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=700; const pad=ctx.createGain(); pad.gain.value=.05;
+    lp.connect(pad); pad.connect(G.out); this.lfo(G,pad.gain,.05,.02);
+    cfg.chord.forEach((f,i)=>[['sine',1,.5],['triangle',1.004,.18]].forEach(([type,m,gv])=>{
+      const o=this.osc(G,f*m,type), g=ctx.createGain(); g.gain.value=gv; const pn=ctx.createStereoPanner(); pn.pan.value=(i%2?.35:-.35)*(type==='sine'?1:-1);
+      o.connect(g); g.connect(pn); pn.connect(lp); }));
+    // binaurali
+    const beat = cfg.menu ? 0 : beatOf(cfg);
+    let carrier = TONES[S.tone] || cfg.carrier || 200; if (carrier>300) carrier/=2;
+    G.bin=ctx.createGain(); G.bin.gain.value = beat ? .07 : 0; G.bin.connect(G.out);
+    G.binL=this.osc(G,carrier); G.binR=this.osc(G,carrier+(beat||0));
+    [[G.binL,-1],[G.binR,1]].forEach(([o,p])=>{ const pn=ctx.createStereoPanner(); pn.pan.value=p; o.connect(pn); pn.connect(G.bin); });
+    G.beat=beat;
+    // tono puro (432, 528, chakra…)
+    G.toneG=ctx.createGain(); G.toneG.gain.value=0; G.toneG.connect(G.out); G.tone=this.osc(G,432); G.tone.connect(G.toneG);
+    if (!cfg.menu && TONES[S.tone]) this.setTone(TONES[S.tone]);
+    if (cfg.om && !cfg.menu) this.synthOM(G);
+  },
+  setTone(f){ const G=this.ses; if(!G) return; const t=this.ctx.currentTime;
+    if (!f){ G.toneG.gain.setTargetAtTime(0,t,.5); return; }
+    G.tone.frequency.setTargetAtTime(f,t,.3); G.toneG.gain.setTargetAtTime(.03,t,.8);
+    let c=f; while(c>300) c/=2; G.binL.frequency.setTargetAtTime(c,t,.3); G.binR.frequency.setTargetAtTime(c+(G.beat||0),t,.3); },
+  // OM sintetizzato (usato se manca audio/om.mp3)
+  synthOM(G){
+    const ctx=this.ctx, src=this.osc(G,136.1,'sawtooth'); this.lfo(G,src.frequency,5,.6);
+    const og=ctx.createGain(); og.gain.value=0; og.connect(G.out);
+    const f1=ctx.createBiquadFilter(); f1.type='bandpass'; f1.Q.value=6; f1.frequency.value=550;
+    const f2=ctx.createBiquadFilter(); f2.type='bandpass'; f2.Q.value=8; f2.frequency.value=900;
+    const m=ctx.createBiquadFilter(); m.type='lowpass'; m.frequency.value=280; m.Q.value=2;
+    const gO=ctx.createGain(), gM=ctx.createGain(), g2=ctx.createGain(); g2.gain.value=.5;
+    src.connect(f1); src.connect(f2); src.connect(m); f1.connect(gO); f2.connect(g2); g2.connect(gO); m.connect(gM); gO.connect(og); gM.connect(og);
+    const cycle=()=>{ if(omEl && !omEl.paused){ og.gain.setTargetAtTime(0,ctx.currentTime,.2); return; }
+      const t=ctx.currentTime+.05;
+      og.gain.cancelScheduledValues(t); og.gain.setValueAtTime(0,t); og.gain.linearRampToValueAtTime(.16,t+1); og.gain.setValueAtTime(.16,t+7); og.gain.linearRampToValueAtTime(0,t+8.4);
+      gO.gain.setValueAtTime(1,t); gO.gain.linearRampToValueAtTime(1,t+4); gO.gain.linearRampToValueAtTime(0,t+5.5);
+      gM.gain.setValueAtTime(0,t); gM.gain.linearRampToValueAtTime(0,t+4); gM.gain.linearRampToValueAtTime(3,t+5.5);
+      f1.frequency.setValueAtTime(650,t); f1.frequency.linearRampToValueAtTime(420,t+4);
+      f2.frequency.setValueAtTime(1050,t); f2.frequency.linearRampToValueAtTime(800,t+4); };
+    cycle(); G.timers.push(setInterval(cycle,9500));
+  },
+  setBeatLive(){ const G=this.ses; if(!G||!sess) return; const b=beatOf(sess.s); G.beat=b; const t=this.ctx.currentTime;
+    G.bin.gain.setTargetAtTime(b?.07:0,t,.3); G.binR.frequency.setTargetAtTime(G.binL.frequency.value+(b||0),t,.3); },
+  bowl(f=196,amp=.22){ if(!this.ctx) return; const ctx=this.ctx, t=ctx.currentTime+.02;
+    [[1,1,9],[2.71,.45,6],[5.15,.2,4],[8.43,.08,2.5]].forEach(([r,g,dec])=>[0,1.8].forEach((det,k)=>{
+      const o=ctx.createOscillator(); o.frequency.value=f*r+det; const e=ctx.createGain(); e.gain.setValueAtTime(0,t);
+      e.gain.linearRampToValueAtTime(amp*g*(k?.6:1),t+.015); e.gain.exponentialRampToValueAtTime(.0001,t+dec);
+      o.connect(e); e.connect(this.master); o.start(t); o.stop(t+dec+.1); })); },
+  tick(){ if(!this.ctx) return; const ctx=this.ctx,t=ctx.currentTime, o=ctx.createOscillator(), e=ctx.createGain(); o.frequency.value=880;
+    e.gain.setValueAtTime(.05,t); e.gain.exponentialRampToValueAtTime(.0001,t+.12); o.connect(e); e.connect(this.master); o.start(t); o.stop(t+.15); }
+};
+const MENU_CFG = { menu:true, chord:[65.4,98,130.8,164.8] };
+
+// File audio personali (opzionali): audio/om.mp3 e audio/voce_<sessione>.mp3
+let omEl=null, voiceEl=null;
+function tryAudio(url){ return new Promise(res=>{ const a=new Audio(); let done=false;
+  const fin=v=>{ if(!done){ done=true; res(v); } };
+  a.addEventListener('canplay',()=>fin(a),{once:true}); a.addEventListener('error',()=>fin(null),{once:true});
+  setTimeout(()=>fin(null),4000); a.preload='auto'; a.src=url; a.load(); }); }
+function stopFiles(){ [omEl,voiceEl].forEach(a=>{ if(a){ try{ a.pause(); }catch(e){} } }); omEl=null; voiceEl=null; }
+
+// ---------------- VOCE GUIDA ----------------
+let itVoice=null;
+function pickVoice(){ if(!('speechSynthesis' in window)) return; const v=speechSynthesis.getVoices(); itVoice=v.find(x=>/^it/i.test(x.lang))||null; }
+if ('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }
+function speak(text){
+  if (!S.voice || voiceEl || !('speechSynthesis' in window)) return;
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text.replace(/…/g,', '));
+    u.lang='it-IT'; if(itVoice) u.voice=itVoice; u.rate=.8; u.pitch=.9; u.volume=Math.min(1,S.vol+.2); speechSynthesis.speak(u); }catch(e){}
+}
+function stopSpeak(){ try{ speechSynthesis.cancel(); }catch(e){} }
+
+// ---------------- THREE.JS ----------------
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.xr.enabled=true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(1);
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,200); camera.position.set(0,1.6,0);
+let yaw=0, pitch=0;
+
+const FRAG = `
+precision highp float;
+uniform float uTime,uScene,uBreath,uPulse,uFade,uAlpha;
+varying vec3 vDir;
+float hash(vec3 p){ p=fract(p*.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float noise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
+  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ float v=0., a=.5; for(int i=0;i<4;i++){ v+=a*noise(p); p*=2.03; a*=.5; } return v; }
+vec3 hsv(float h,float s,float v){ vec3 k=clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.); return v*mix(vec3(1),k,s); }
+float stars(vec3 d){ vec3 p=d*170.; vec3 i=floor(p); float h=hash(i); vec3 f=fract(p)-.5;
+  return smoothstep(.986,1.,h)*smoothstep(.5,.05,length(f))*(.6+.4*sin(uTime*1.5+h*60.)); }
+vec3 mandala(vec3 d){
+  float r=acos(clamp(-d.z,-1.,1.)); float a=atan(d.y,d.x); float lr=log(r+.05); float t=uTime*.15;
+  float spiral=sin(12.*a+18.*lr-t*4.), tunnel=sin(22.*lr-t*5.), petals=sin(8.*a+sin(10.*lr-t*2.)*2.), lattice=sin(10.*a)*sin(18.*lr-t*3.);
+  float w1=.5+.5*sin(t*.7), w2=.5+.5*sin(t*.5+2.), w3=.5+.5*sin(t*.33+4.);
+  float p=mix(mix(spiral,tunnel,w1),mix(lattice,petals,w3),w2*.7);
+  float band=smoothstep(.0,.95,p), line=smoothstep(.12,0.,abs(p-.35));
+  float h=fract(.68+.1*sin(t)+lr*.12+band*.06);
+  vec3 col=hsv(h,.65,1.)*(.12+.55*band)+hsv(h+.15,.4,1.)*line*.5;
+  col+=vec3(1.,.9,1.)*smoothstep(.5,0.,r)*.25*(.6+.4*uBreath);
+  col*=smoothstep(3.14,1.3,r)*.75+.25;
+  return col*(.8+.3*uBreath);
+}
+vec3 ocean(vec3 d){
+  float y=d.y; vec3 sun=normalize(vec3(0.,.07,-1.)); float sd=max(dot(d,sun),0.);
+  vec3 c=mix(vec3(.98,.55,.35),vec3(.1,.13,.34),smoothstep(0.,.55,y));
+  c+=vec3(1.,.72,.42)*pow(sd,90.)*1.6+vec3(1.,.5,.3)*pow(sd,6.)*.35;
+  if(y<0.){ vec2 uv=d.xz/max(-y,.03); float w=fbm(vec3(uv*.5,uTime*.22));
+    vec3 water=mix(vec3(.04,.06,.14),vec3(.17,.19,.34),w);
+    vec3 rd=reflect(d,normalize(vec3((w-.5)*.18,1.,(w-.5)*.18)));
+    water+=vec3(1.,.6,.35)*pow(max(dot(rd,sun),0.),40.)*.9;
+    float hz=smoothstep(-.22,0.,y); c=mix(water,vec3(.85,.48,.34)*.75,hz*hz*.7); }
+  return c;
+}
+vec3 temple(vec3 d){
+  float y=d.y; vec3 c=mix(vec3(.16,.07,.03),vec3(.52,.3,.14),smoothstep(-.6,.6,y)); float a=atan(d.x,-d.z);
+  c+=vec3(1.,.8,.5)*pow(.5+.5*sin(a*9.+sin(uTime*.1)*2.),6.)*smoothstep(0.,1.,y)*.15;
+  c+=vec3(1.,.85,.6)*pow(max(y,0.),8.)*.6; c+=vec3(.6,.4,.2)*fbm(d*3.+uTime*.03)*.15;
+  return c*(.85+.18*uBreath);
+}
+vec3 dream(vec3 d){
+  vec3 p=d*2.+vec3(0.,0.,uTime*.02); float n=fbm(p+fbm(p*1.5+uTime*.01));
+  vec3 c=mix(vec3(.02,.01,.06),vec3(.33,.11,.48),smoothstep(.35,.8,n));
+  c=mix(c,vec3(.1,.33,.6),smoothstep(.6,.95,fbm(p*2.3-3.))*.6); return c+vec3(stars(d));
+}
+vec3 aurora(vec3 d){
+  float y=d.y; vec3 c=mix(vec3(.01,.02,.05),vec3(.02,.05,.12),smoothstep(-.1,.6,y));
+  if(y>0.){ c+=vec3(stars(d))*smoothstep(0.,.2,y);
+    vec2 uv=d.xz/(y+.6)*1.6; float band=0.;
+    for(int i=0;i<3;i++){ float fi=float(i); float n=fbm(vec3(uv*.55+fi*3.,uTime*.04+fi)); band+=smoothstep(.09,0.,abs(n-.5))*(1.-fi*.25); }
+    float curtain=.55+.45*noise(vec3(atan(d.x,-d.z)*40.,uTime*.3,0.));
+    vec3 ac=mix(vec3(.1,1.,.55),vec3(.6,.25,.95),smoothstep(.15,.75,y));
+    c+=ac*band*curtain*.55*smoothstep(0.,.15,y)*smoothstep(.95,.5,y);
+  } else { float s=fbm(vec3(d.xz/max(-y,.05)*2.,1.)); c=mix(vec3(.08,.1,.15),vec3(.03,.04,.06),smoothstep(0.,-.5,y))+s*.03; }
+  return c;
+}
+vec3 menuSky(vec3 d){ vec3 c=mix(vec3(.02,.02,.035),vec3(.07,.07,.11),smoothstep(-.5,.8,d.y)); c+=vec3(stars(d))*.7; c+=vec3(.22,.15,.38)*fbm(d*2.+uTime*.02)*.25; return c; }
+vec3 forest(vec3 d){
+  float y=d.y, a=atan(d.x,-d.z);
+  vec3 c=mix(vec3(.5,.62,.55),vec3(.78,.86,.82),smoothstep(0.,.6,y));
+  float tr=0.; for(int i=0;i<3;i++){ float fi=float(i); float n=noise(vec3(a*(9.+fi*6.),fi*7.,0.)); tr=max(tr,smoothstep(.7,.73,n)*(1.-fi*.3)); }
+  c=mix(c,vec3(.07,.09,.06),tr*smoothstep(.95,.0,y));
+  c=mix(c,vec3(.09,.2,.09),smoothstep(.3,.9,y)*smoothstep(.4,.7,fbm(d*6.+vec3(0.,0.,uTime*.01))));
+  c+=vec3(1.,.95,.7)*pow(.5+.5*sin(a*5.+uTime*.05),8.)*smoothstep(.0,.6,y)*.15;
+  if(y<0.) c=mix(vec3(.07,.13,.05),vec3(.2,.3,.14),fbm(d*20.));
+  return c;
+}
+vec3 night(vec3 d){ vec3 c=mix(vec3(.01,.015,.04),vec3(.03,.05,.12),smoothstep(-.1,.7,d.y));
+  if(d.y>0.){ c+=vec3(stars(d))*1.2; c+=vec3(.25,.22,.35)*pow(fbm(d*3.),3.)*.6*smoothstep(0.,.4,d.y); } else c=vec3(.02,.025,.03); return c; }
+void main(){
+  vec3 d=normalize(vDir); vec3 col;
+  if(uScene<.5) col=mandala(d); else if(uScene<1.5) col=ocean(d); else if(uScene<2.5) col=temple(d);
+  else if(uScene<3.5) col=dream(d); else if(uScene<4.5) col=aurora(d); else if(uScene<5.5) col=menuSky(d);
+  else if(uScene<6.5) col=forest(d); else col=night(d);
+  gl_FragColor=vec4(col*uFade*(1.+uPulse)*uAlpha,1.);
+}`;
+const VERT = `varying vec3 vDir; void main(){ vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
+
+// Cielo procedurale
+const skyU = { uTime:{value:0}, uScene:{value:5}, uBreath:{value:0}, uPulse:{value:0}, uFade:{value:0}, uAlpha:{value:1} };
+const sky = new THREE.Mesh(new THREE.SphereGeometry(60,48,32), new THREE.ShaderMaterial({ uniforms:skyU, side:THREE.BackSide, depthWrite:false, vertexShader:VERT, fragmentShader:FRAG }));
+sky.renderOrder=-10; scene.add(sky);
+
+// Foto 360°
+const panoGeo = new THREE.SphereGeometry(58,64,40); panoGeo.scale(-1,1,1);
+const panoMat = new THREE.MeshBasicMaterial({ color:0x000000, depthWrite:false });
+const pano = new THREE.Mesh(panoGeo,panoMat); pano.renderOrder=-9; pano.visible=false; scene.add(pano);
+
+// "Visioni" sovrapposte alla foto (forme geometriche additive)
+const visU = { uTime:skyU.uTime, uScene:{value:0}, uBreath:skyU.uBreath, uPulse:{value:0}, uFade:{value:0}, uAlpha:{value:.38} };
+const vis = new THREE.Mesh(new THREE.SphereGeometry(55,48,32), new THREE.ShaderMaterial({ uniforms:visU, side:THREE.BackSide, depthWrite:false, transparent:true, blending:THREE.AdditiveBlending, vertexShader:VERT, fragmentShader:FRAG }));
+vis.renderOrder=-8; vis.visible=false; scene.add(vis);
+
+const stage=new THREE.Group(); scene.add(stage);
+
+function softDot(){ const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d');
+  const r=g.createRadialGradient(32,32,0,32,32,32); r.addColorStop(0,'rgba(255,255,255,1)'); r.addColorStop(.3,'rgba(255,255,255,.5)'); r.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=r; g.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); }
+const DOT=softDot();
+const PN=600, pPos=new Float32Array(PN*3), pVel=new Float32Array(PN);
+for (let i=0;i<PN;i++){ const r=2.5+Math.random()*14, th=Math.random()*Math.PI*2;
+  pPos[i*3]=Math.cos(th)*r; pPos[i*3+1]=Math.random()*12-2; pPos[i*3+2]=Math.sin(th)*r; pVel[i]=.05+Math.random()*.12; }
+const pGeo=new THREE.BufferGeometry(); pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+const pMat=new THREE.PointsMaterial({ size:.07, map:DOT, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, color:0xffffff, opacity:.5 });
+const particles=new THREE.Points(pGeo,pMat); stage.add(particles);
+
+const orbMat=new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.85 });
+const orb=new THREE.Mesh(new THREE.SphereGeometry(.18,32,24),orbMat);
+const glowMat=new THREE.SpriteMaterial({ map:DOT, color:0xffffff, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, opacity:.8 });
+const glow=new THREE.Sprite(glowMat); glow.scale.set(1.6,1.6,1); orb.add(glow);
+orb.position.set(0,1.75,-3.2); orb.visible=false; stage.add(orb);
+let orbY=1.75;
+
+// ---------------- PANNELLI ----------------
+function rr(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+const FONT='-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Inter,Roboto,sans-serif';
+function makePanel(wM,cw,ch){
+  const canvas=document.createElement('canvas'); canvas.width=cw; canvas.height=ch;
+  const tex=new THREE.CanvasTexture(canvas); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=8;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(wM,wM*ch/cw),new THREE.MeshBasicMaterial({ map:tex, transparent:true, depthWrite:false })); mesh.renderOrder=10;
+  return { canvas, ctx:canvas.getContext('2d'), tex, mesh, cw, ch, buttons:[], hover:null };
+}
+function wrap(c,text,maxW){ const words=text.split(' '), lines=[]; let l='';
+  for (const w of words){ const t=l?l+' '+w:w; if(c.measureText(t).width>maxW && l){ lines.push(l); l=w; } else l=t; } if(l) lines.push(l); return lines; }
+function drawIcon(c,x,y,s){
+  c.fillStyle='#1c1c1e'; rr(c,x,y,s,s,s*.22); c.fill(); c.strokeStyle='#3a3a3c'; c.lineWidth=2; c.stroke();
+  c.fillStyle='#fff'; c.textAlign='center'; c.textBaseline='middle'; c.font=`700 ${s*.36}px ${FONT}`; c.fillText('G77',x+s/2,y+s*.47);
+  c.fillStyle='#98989d'; c.font=`600 ${s*.105}px ${FONT}`; c.fillText('VISIONI',x+s/2,y+s*.74);
+}
+function btn(P,id,x,y,w,h,label,{on=false,accent=null,size=26,weight=600}={}){
+  const c=P.ctx, hov=P.hover===id; P.buttons.push({id,x,y,w,h});
+  c.fillStyle = on ? (accent||'#0a84ff') : (hov?'rgba(255,255,255,.17)':'rgba(255,255,255,.07)');
+  rr(c,x,y,w,h,Math.min(16,h/2)); c.fill();
+  if (hov && on){ c.strokeStyle='rgba(255,255,255,.7)'; c.lineWidth=3; c.stroke(); }
+  c.fillStyle=on?'#fff':'#e5e5ea'; c.textAlign='center'; c.textBaseline='middle'; c.font=`${weight} ${size}px ${FONT}`; c.fillText(label,x+w/2,y+h/2+1);
+}
+function label(c,t,x,y){ c.textAlign='left'; c.textBaseline='alphabetic'; c.fillStyle='#98989d'; c.font=`600 22px ${FONT}`; c.fillText(t,x,y); }
+
+const menu=makePanel(1.95,1400,1060); menu.mesh.position.set(0,1.42,-2.3); stage.add(menu.mesh);
+let ambStatus='';
+function drawMenu(){
+  const P=menu, c=P.ctx; P.buttons=[]; c.clearRect(0,0,P.cw,P.ch);
+  c.fillStyle='rgba(28,28,30,.84)'; rr(c,0,0,P.cw,P.ch,44); c.fill(); c.strokeStyle='rgba(255,255,255,.08)'; c.lineWidth=2; c.stroke();
+  drawIcon(c,40,26,92);
+  c.textAlign='left'; c.textBaseline='alphabetic'; c.fillStyle='#fff'; c.font=`600 48px ${FONT}`; c.fillText('G77 Visioni',150,76);
+  c.fillStyle='#98989d'; c.font=`400 23px ${FONT}`; c.fillText('Meditazione immersiva · by Simone Gamba',152,110);
+  label(c,'DURATA',700,52);
+  DURS.forEach((d,i)=>btn(P,'d'+d,700+i*132,64,120,52,d+' min',{on:S.dur===d,size:24}));
+  // Sessioni
+  label(c,'SESSIONE',40,166);
+  SESS.forEach((s,i)=>{ const col=i%3,row=(i/3|0), x=40+col*447, y=180+row*102, w=427, h=90, id='s'+i, on=S.ses===i, hov=P.hover===id;
+    P.buttons.push({id,x,y,w,h});
+    c.fillStyle = on ? '#0a84ff' : (hov?'rgba(255,255,255,.16)':'rgba(255,255,255,.06)'); rr(c,x,y,w,h,18); c.fill();
+    c.textAlign='left'; c.fillStyle='#fff'; c.font=`600 27px ${FONT}`; c.fillText(s.name,x+20,y+38);
+    c.fillStyle=on?'rgba(255,255,255,.85)':'#98989d'; c.font=`400 20px ${FONT}`; c.fillText(s.sub,x+20,y+70); });
+  // Ambienti
+  label(c,'AMBIENTE',40,520); c.textAlign='right'; c.fillStyle='#ffd60a'; c.font=`500 20px ${FONT}`; c.fillText(ambStatus,1360,520);
+  AMB.forEach((a,i)=>{ const col=i%4,row=(i/4|0), x=40+col*333, y=534+row*86, w=320, h=76, id='a'+i, on=S.amb===i, hov=P.hover===id;
+    P.buttons.push({id,x,y,w,h});
+    c.fillStyle = hov&&!on ? 'rgba(255,255,255,.16)':'rgba(255,255,255,.06)'; rr(c,x,y,w,h,16); c.fill();
+    const g=c.createLinearGradient(x+12,y+12,x+64,y+64); g.addColorStop(0,a.sw[0]); g.addColorStop(1,a.sw[1]);
+    c.fillStyle=g; rr(c,x+12,y+12,52,52,12); c.fill();
+    if (on){ c.strokeStyle='#0a84ff'; c.lineWidth=4; rr(c,x+2,y+2,w-4,h-4,15); c.stroke(); }
+    c.textAlign='left'; c.textBaseline='middle'; c.fillStyle='#fff'; c.font=`600 23px ${FONT}`; c.fillText(a.name,x+78,y+30);
+    c.fillStyle='#8e8e93'; c.font=`400 17px ${FONT}`; c.fillText(a.proc===undefined?'Foto 360°':'Visione generata',x+78,y+56); c.textBaseline='alphabetic'; });
+  // Opzioni
+  label(c,'FREQUENZE E OPZIONI',40,826);
+  btn(P,'beat',40,840,250,60,'Binaurali: '+BEATS[S.beat].n,{on:BEATS[S.beat].n!=='OFF',size:22});
+  btn(P,'tone',302,840,220,60,'Tono: '+(TONES[S.tone]?TONES[S.tone]+' Hz':'OFF'),{on:!!TONES[S.tone],accent:'#5e5ce6',size:22});
+  btn(P,'voice',534,840,170,60,'Voce '+(S.voice?'ON':'OFF'),{on:S.voice,size:22});
+  btn(P,'vis',716,840,190,60,'Visioni '+(S.vis?'ON':'OFF'),{on:S.vis,accent:'#bf5af2',size:22});
+  btn(P,'pulse',918,840,210,60,'Pulsazione '+(S.pulse?'ON':'OFF'),{on:S.pulse,accent:'#ff9f0a',size:22});
+  btn(P,'vol-',1144,840,56,60,'−',{size:32});
+  c.textAlign='center'; c.fillStyle='#e5e5ea'; c.font=`600 22px ${FONT}`; c.textBaseline='middle'; c.fillText(Math.round(S.vol*100)+'%',1250,871); c.textBaseline='alphabetic';
+  btn(P,'vol+',1302,840,56,60,'+',{size:32});
+  btn(P,'start',420,930,560,96,'Inizia  ▶',{on:true,accent:'#30a46c',size:40,weight:700});
+  c.textAlign='left'; c.fillStyle='#636366'; c.font=`400 18px ${FONT}`; c.fillText('Cuffie consigliate',40,990); c.fillText('Impugnatura = ricentra',40,1016);
+  c.textAlign='right'; c.fillText('Foto 360°: Poly Haven (CC0)',1360,1016);
+  P.tex.needsUpdate=true;
+}
+
+const textP=makePanel(2.0,1600,480); textP.mesh.position.set(0,1.05,-2.5); textP.mesh.visible=false; stage.add(textP.mesh);
+let textKey='';
+function drawText(main,sub,timer,big=false){
+  const key=main+'|'+sub+'|'+timer+'|'+big; if(key===textKey) return; textKey=key;
+  const P=textP, c=P.ctx; c.clearRect(0,0,P.cw,P.ch);
+  c.fillStyle='rgba(20,20,22,.55)'; rr(c,0,0,P.cw,P.ch,60); c.fill();
+  c.textAlign='center'; c.textBaseline='middle'; c.fillStyle='#fff'; c.font=`${big?600:500} ${big?92:54}px ${FONT}`;
+  const lines=wrap(c,main,P.cw-160).slice(0,3), lh=big?100:66, y0=P.ch/2-10-(lines.length-1)*lh/2;
+  lines.forEach((l,i)=>c.fillText(l,P.cw/2,y0+i*lh));
+  if (sub){ c.fillStyle='rgba(255,255,255,.65)'; c.font=`400 32px ${FONT}`; const sl=wrap(c,sub,P.cw-160).slice(0,2);
+    sl.forEach((l,i)=>c.fillText(l,P.cw/2,P.ch-(sl.length===2?80:56)+i*38)); }
+  if (timer){ c.textAlign='right'; c.fillStyle='rgba(255,255,255,.5)'; c.font=`600 28px ${FONT}`; c.fillText(timer,P.cw-44,46); }
+  P.tex.needsUpdate=true;
+}
+const endP=makePanel(.5,500,140); endP.mesh.position.set(0,.62,-1.7); endP.mesh.rotation.x=-.55; endP.mesh.visible=false; stage.add(endP.mesh);
+function drawEnd(){ const P=endP,c=P.ctx; P.buttons=[]; c.clearRect(0,0,P.cw,P.ch); btn(P,'end',10,10,480,120,'■  Termina',{size:42}); P.tex.needsUpdate=true; }
+
+// ---------------- DISSOLVENZE ----------------
+// env = paesaggio, ui = pannelli
+const F = { env:{v:0,t:1,cb:null}, ui:{v:0,t:1,cb:null} };
+function fadeOut(k,cb){ F[k].t=0; F[k].cb=cb; }
+function stepFades(dt){
+  for (const k in F){ const f=F[k], sp=dt*1.2;
+    f.v = f.v<f.t ? Math.min(f.t,f.v+sp) : Math.max(f.t,f.v-sp);
+    if (f.v<=0 && f.cb){ const cb=f.cb; f.cb=null; const r=cb(); if(r&&r.then) r.then(()=>{ if(!f.cb) f.t=1; }); else if(!f.cb) f.t=1; } }
+}
+
+// ---------------- PAESAGGI ----------------
+const texCache=new Map(); let ambToken=0;
+function loadImg(url){ return new Promise(res=>{ const img=new Image(); img.crossOrigin='anonymous';
+  img.onload=()=>res(img); img.onerror=()=>res(null); img.src=url; }); }
+async function loadPano(a){
+  if (texCache.has(a.id)) return texCache.get(a.id);
+  let img = await loadImg(`img/${a.id}.jpg`); if (!img) img = await loadImg(PH(a.id)); if (!img) return null;
+  const W=Math.min(4096,img.naturalWidth), cv=document.createElement('canvas'); cv.width=W; cv.height=W/2;
+  try { cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height); } catch(e){ return null; }
+  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4;
+  texCache.set(a.id,t);
+  while (texCache.size>2){ const k=texCache.keys().next().value; if(k===a.id) break; const old=texCache.get(k); texCache.delete(k); if(panoMat.map!==old) old.dispose(); else { texCache.set(k,old); break; } }
+  return t;
+}
+let curAmb=null;
+async function applyAmbient(){
+  const a=AMB[S.amb], tok=++ambToken; curAmb=a;
+  audio.startAmbient(a.snd);
+  setColor(sess&&sess.chakraColor!=null?sess.chakraColor:a.p);
+  if (a.proc!==undefined){ pano.visible=false; skyU.uScene.value=a.proc; ambStatus=''; drawMenu(); return; }
+  ambStatus='Caricamento paesaggio…'; drawMenu();
+  const t=await loadPano(a); if (tok!==ambToken) return;
+  if (t){ panoMat.map=t; panoMat.needsUpdate=true; pano.visible=true; ambStatus=''; }
+  else { pano.visible=false; skyU.uScene.value=a.fb; ambStatus='Foto non disponibile: versione generata'; }
+  drawMenu();
+}
+function chooseAmbient(i){ S.amb=i; save(); drawMenu(); fadeOut('env',applyAmbient); }
+
+// ---------------- INTERAZIONE ----------------
+const ray=new THREE.Raycaster(), tmpM=new THREE.Matrix4(), panels=[menu,endP];
+function pick(origin,dir){
+  ray.ray.origin.copy(origin); ray.ray.direction.copy(dir); let best=null;
+  for (const P of panels){ if(!P.mesh.visible) continue; const h=ray.intersectObject(P.mesh,false)[0]; if(!h||!h.uv) continue;
+    if (best && best.distance<h.distance) continue; const px=h.uv.x*P.cw, py=(1-h.uv.y)*P.ch;
+    const b=P.buttons.find(b=>px>=b.x&&px<=b.x+b.w&&py>=b.y&&py<=b.y+b.h); best={P,id:b?b.id:null,distance:h.distance}; }
+  return best;
+}
+function setHover(hits){ for (const P of panels){ const h=hits.find(x=>x&&x.P===P), id=h?h.id:null; if(P.hover!==id){ P.hover=id; P===menu?drawMenu():drawEnd(); } } }
+function press(id,src){
+  if (!id) return; audio.init();
+  if (mode!=='menu' && id!=='end') return;
+  if (/^s\d+$/.test(id)) S.ses=+id.slice(1);
+  else if (/^a\d+$/.test(id)) { const i=+id.slice(1); if(i!==S.amb){ audio.tick(); chooseAmbient(i); return; } }
+  else if (/^d\d+$/.test(id)) S.dur=+id.slice(1);
+  if (id==='beat') S.beat=(S.beat+1)%BEATS.length;
+  if (id==='tone') S.tone=(S.tone+1)%TONES.length;
+  if (id==='voice'){ S.voice=!S.voice; if(!S.voice) stopSpeak(); }
+  if (id==='vis') S.vis=!S.vis;
+  if (id==='pulse') S.pulse=!S.pulse;
+  if (id==='vol-'){ S.vol=Math.max(0,Math.round((S.vol-.1)*10)/10); audio.setVol(S.vol); }
+  if (id==='vol+'){ S.vol=Math.min(1,Math.round((S.vol+.1)*10)/10); audio.setVol(S.vol); }
+  audio.tick();
+  try{ src?.gamepad?.hapticActuators?.[0]?.pulse(.25,25); }catch(e){}
+  save();
+  if (id==='start'){ startSession(); return; }
+  if (id==='end'){ backToMenu(); return; }
+  drawMenu();
+}
+const ctrls=[];
+for (let i=0;i<2;i++){
+  const c=renderer.xr.getController(i);
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.5}));
+  line.scale.z=3; c.add(line);
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(.012,12,8),new THREE.MeshBasicMaterial({color:0xffffff})); c.add(tip);
+  c.userData={line,tip,src:null,hit:null};
+  c.addEventListener('connected',e=>{ c.userData.src=e.data; line.visible=e.data.targetRayMode!=='gaze'; });
+  c.addEventListener('disconnected',()=>{ c.userData.src=null; });
+  c.addEventListener('selectstart',()=>{ audio.init(); const h=c.userData.hit; if(h) press(h.id,c.userData.src); });
+  c.addEventListener('squeezestart',()=>{ needRecenter=true; });
+  scene.add(c); ctrls.push(c);
+}
+const mouse=new THREE.Vector2(), md={down:false,x:0,y:0,moved:0}; let mouseIn=false; const cv=renderer.domElement;
+cv.addEventListener('pointerdown',e=>{ md.down=true; md.x=e.clientX; md.y=e.clientY; md.moved=0; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove',e=>{ mouseIn=true; mouse.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+  if (md.down){ const dx=e.clientX-md.x, dy=e.clientY-md.y; md.moved+=Math.abs(dx)+Math.abs(dy); md.x=e.clientX; md.y=e.clientY;
+    yaw-=dx*.004; pitch=Math.max(-1.3,Math.min(1.3,pitch-dy*.004)); } });
+cv.addEventListener('pointerup',e=>{ md.down=false; if(md.moved<8){ mouse.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1); const h=mousePick(); if(h) press(h.id); } });
+cv.addEventListener('pointerleave',()=>{ mouseIn=false; });
+cv.addEventListener('wheel',e=>{ camera.fov=Math.max(40,Math.min(90,camera.fov+e.deltaY*.03)); camera.updateProjectionMatrix(); },{passive:true});
+function mousePick(){ ray.setFromCamera(mouse,camera); return pick(ray.ray.origin.clone(),ray.ray.direction.clone()); }
+addEventListener('keydown',e=>{ if(e.key==='Escape' && mode==='session') backToMenu(); });
+
+// ---------------- STATI ----------------
+let mode='menu', sess=null, needRecenter=false, splashUntil=0;
+function setColor(hex){ pMat.color.setHex(hex); orbMat.color.setHex(hex); glowMat.color.setHex(hex); }
+
+function showMenu(){
+  mode='menu'; sess=null; stopSpeak(); stopFiles(); orbY=1.75;
+  menu.mesh.visible=true; textP.mesh.visible=false; endP.mesh.visible=false; orb.visible=false;
+  if (curAmb) setColor(curAmb.p);
+  drawMenu(); audio.startSession(MENU_CFG,.7);
+}
+function startSession(){
+  const s=SESS[S.ses];
+  fadeOut('ui', ()=>{
+    menu.mesh.visible=false; textP.mesh.visible=true; endP.mesh.visible=true; orb.visible=true; textKey=''; drawEnd();
+    sess={ s, dur:S.dur*60, t:0, line:-1, main:s.name, nextBowl:90, closing:false, ended:false, endAt:0, lastPhase:'', stage:-1, half:false, chakraColor:null };
+    mode='session';
+    audio.startSession(s); audio.bowl(196);
+    drawText(s.name,'Preparazione…','',true);
+    loadPersonalAudio(s);
+  });
+}
+async function loadPersonalAudio(s){
+    // file audio personali (la tua voce e il tuo OM)
+    if (s.om){ const a=await tryAudio('audio/om.mp3'); if(a && sess && sess.s===s){ omEl=a; a.loop=true; a.volume=Math.min(1,S.vol); a.play().catch(()=>{ omEl=null; }); } }
+    const v=await tryAudio(`audio/voce_${s.id}.mp3`); if(v && sess && sess.s===s){ voiceEl=v; v.volume=Math.min(1,S.vol+.2); v.play().catch(()=>{ voiceEl=null; }); }
+    if (!voiceEl) speak(s.name+'. Mettiti comodo.');
+}
+function backToMenu(){ if(mode!=='session') return; mode='leaving'; stopSpeak(); stopFiles(); fadeOut('ui',showMenu); }
+
+function breathAt(t){ const c=t%12, e=x=>.5-.5*Math.cos(Math.PI*x);
+  if (c<4) return {b:e(c/4),ph:'Inspira',n:Math.ceil(4-c)}; if (c<6) return {b:1,ph:'Trattieni',n:Math.ceil(6-c)};
+  return {b:1-e((c-6)/6),ph:'Espira',n:Math.ceil(12-c)}; }
+const mmss=s=>{ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+
+function updateSession(dt){
+  const X=sess; X.t+=dt; const s=X.s, rem=X.dur-X.t, br=breathAt(X.t); skyU.uBreath.value=br.b;
+  let big=false, main=X.main, sub=s.name;
+  if (s.chakra){
+    const span=Math.max(20,(X.dur-45)/7), st=Math.min(6,Math.floor((X.t-15)/span));
+    if (X.t<15 && X.line<0){ X.line=0; X.main="Siediti con la schiena dritta. L'energia salirà lungo la colonna, un chakra alla volta."; speak(X.main); }
+    if (X.t>=15 && st!==X.stage && !X.closing){
+      X.stage=st; X.half=false; const k=CHAKRA[st];
+      X.chakraColor=k[5]; setColor(k[5]); audio.setTone(k[4]); orbY=.95+st*.26;
+      X.main=`Porta l'attenzione ${k[6]}. Visualizza una luce ${k[2]} che gira lentamente.`; speak(X.main); audio.bowl(k[4]/2,.12);
+    }
+    if (X.stage>=0 && !X.half && X.t>15+span*(X.stage+.45) && !X.closing){ X.half=true; const k=CHAKRA[X.stage];
+      X.main = k[3]==='silenzio' ? "Resta nel silenzio. La luce si apre verso l'alto, come un fiore." : `Ripeti mentalmente il mantra: ${k[3]}.`; speak(X.main); }
+    if (X.stage>=0 && !X.closing){ const k=CHAKRA[X.stage]; main=`${k[0]} · ${k[3]==='silenzio'?'∞':k[3]}`; sub=`Chakra ${k[1]} · ${k[4]} Hz — ${X.main}`; big=true; }
+  } else {
+    const L=s.lines, gap=Math.max(15,(X.dur*.86-10)/L.length), idx=Math.floor((X.t-10)/gap);
+    if (!X.closing && X.t>=10 && idx>X.line && idx<L.length){ X.line=idx; X.main=L[idx]; if(!(s.breath && X.t<40)) speak(L[idx]); }
+    main=X.main;
+  }
+  if (!X.closing && rem<=28){ X.closing=true; X.main=s.close||CLOSE; speak(X.main); }
+  if (X.closing){ main=X.main; sub=s.name; big=false; }
+  if (X.t>=X.nextBowl && rem>35){ audio.bowl(196,.14); X.nextBowl+=90; }
+  if (!X.ended && rem<=0){ X.ended=true; X.endAt=X.t+9; X.main=DONE; main=DONE; audio.bowl(196); setTimeout(()=>audio.bowl(392,.15),2600); speak(DONE); }
+  if (X.ended){ main=DONE; sub=''; if (X.t>=X.endAt){ backToMenu(); return; } }
+  const timer=X.ended?'':mmss(rem);
+  if (s.breath && !X.closing && !X.ended){ if(br.ph!==X.lastPhase){ X.lastPhase=br.ph; if(X.t<40) speak(br.ph); }
+    drawText(br.ph+'  '+br.n, X.line>=0?X.main:s.name, timer, true); }
+  else drawText(main,sub,timer,big);
+  orb.scale.setScalar(.75+.75*br.b); glowMat.opacity=.35+.5*br.b;
+}
+
+// ---------------- RICENTRA ----------------
+const v3=new THREE.Vector3(), d3=new THREE.Vector3();
+function recenter(){ const cam=renderer.xr.getCamera(); cam.getWorldPosition(v3); cam.getWorldDirection(d3);
+  stage.position.set(v3.x,v3.y-1.6,v3.z); stage.rotation.y=Math.atan2(-d3.x,-d3.z); }
+
+// ---------------- LOOP ----------------
+const clock=new THREE.Clock(); let T=0;
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),.1); T+=dt; const xr=renderer.xr.isPresenting;
+  if (needRecenter && xr){ recenter(); needRecenter=false; }
+  if (!xr) camera.rotation.set(pitch,yaw,0,'YXZ');
+  stepFades(dt);
+  const fe=F.env.v, fu=F.ui.v;
+  const pulse=(S.pulse && mode==='session') ? .05*Math.sin(T*Math.PI*2*.75) : 0;
+  skyU.uFade.value=fe; skyU.uTime.value=T; skyU.uPulse.value=pulse;
+  const pc=fe*(1+pulse); panoMat.color.setRGB(pc,pc,pc);
+  const usePhoto=pano.visible; vis.visible = S.vis && usePhoto; visU.uFade.value=fe; visU.uPulse.value=pulse;
+  sky.visible = !usePhoto || fe<1;
+  [menu,textP,endP].forEach(P=>P.mesh.material.opacity=fu);
+  pMat.opacity=.5*fe; orbMat.opacity=.85*fu;
+  if (mode==='vrsplash' && T>splashUntil){ textP.mesh.visible=false; showMenu(); }
+  if (mode==='session') updateSession(dt); else if (mode==='menu') skyU.uBreath.value=breathAt(T).b;
+  orb.position.y += (orbY-orb.position.y)*Math.min(1,dt*.8);
+  const arr=pGeo.attributes.position.array;
+  for (let i=0;i<PN;i++){ arr[i*3+1]+=pVel[i]*dt*.3; if(arr[i*3+1]>10) arr[i*3+1]=-2; }
+  pGeo.attributes.position.needsUpdate=true; particles.rotation.y+=dt*.008;
+  const cam=xr?renderer.xr.getCamera():camera; cam.getWorldPosition(sky.position); pano.position.copy(sky.position); vis.position.copy(sky.position);
+  const hits=[];
+  if (xr){ for (const c of ctrls){ const ud=c.userData; if(!ud.src){ ud.hit=null; continue; }
+      tmpM.identity().extractRotation(c.matrixWorld); const o=new THREE.Vector3().setFromMatrixPosition(c.matrixWorld), d=new THREE.Vector3(0,0,-1).applyMatrix4(tmpM);
+      const h=pick(o,d); ud.hit=h; hits.push(h); ud.line.scale.z=h?h.distance:3; ud.tip.position.set(0,0,h?-h.distance:-3); ud.tip.visible=!!h; } }
+  else if (mouseIn && !md.down){ const h=mousePick(); hits.push(h); cv.style.cursor=h&&h.id?'pointer':'grab'; }
+  setHover(hits);
+  renderer.render(scene,camera);
+});
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+// ---------------- WEBXR ----------------
+const vrBtn=document.getElementById('vrBtn'); let xrSession=null;
+async function setupVR(){
+  if (!navigator.xr){ vrBtn.textContent=window.isSecureContext?'VR non disponibile su questo dispositivo':'Serve HTTPS per la VR'; return; }
+  let ok=false; try{ ok=await navigator.xr.isSessionSupported('immersive-vr'); }catch(e){}
+  if (!ok){ vrBtn.textContent='VR non disponibile su questo dispositivo'; return; }
+  vrBtn.disabled=false; vrBtn.textContent='Entra in VR';
+  vrBtn.onclick=async ()=>{
+    audio.init(); if (xrSession){ xrSession.end(); return; }
+    try{
+      const s=await navigator.xr.requestSession('immersive-vr',{ optionalFeatures:['local-floor','bounded-floor','hand-tracking'] });
+      xrSession=s; await renderer.xr.setSession(s); vrBtn.textContent='Esci dalla VR'; needRecenter=true;
+      if (mode==='menu'){ mode='vrsplash'; splashUntil=T+3.2; menu.mesh.visible=false; textP.mesh.visible=true; textKey=''; drawText('G77 Visioni','by Simone Gamba','',true); }
+      s.addEventListener('end',()=>{ xrSession=null; vrBtn.textContent='Entra in VR'; camera.position.set(0,1.6,0); stage.position.set(0,0,0); stage.rotation.y=0; if(mode==='vrsplash') showMenu(); });
+    }catch(err){ console.warn(err); vrBtn.textContent='Impossibile avviare la VR'; setTimeout(()=>vrBtn.textContent='Entra in VR',2500); }
+  };
+}
+
+// ---------------- AVVIO ----------------
+drawMenu(); drawEnd(); showMenu(); applyAmbient();
+setTimeout(()=>{ const sp=document.getElementById('splash'); sp.style.opacity=0; setTimeout(()=>sp.remove(),1000);
+  document.getElementById('warn').classList.remove('hidden'); },2600);
+document.getElementById('okBtn').onclick=()=>{
+  document.getElementById('warn').classList.add('hidden'); document.getElementById('hud').classList.remove('hidden');
+  audio.init(); audio.startSession(MENU_CFG,.7); audio.startAmbient(AMB[S.amb].snd);
+};
+setupVR();
+</script>
+</body>
+</html>

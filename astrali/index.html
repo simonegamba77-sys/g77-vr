@@ -199,7 +199,7 @@ h3.grp{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--tx
         <div class="row"><label>Mostra il testo</label><input type="checkbox" id="setText" style="width:20px;height:20px"></div>
         <div class="row"><label>Oscura lo schermo</label><input type="checkbox" id="setDim" style="width:20px;height:20px"></div>
       </div>
-      <div class="note">G77 Viaggi Astrali 2.0 · by Simone Gamba</div>
+      <div class="note">G77 Viaggi Astrali 2.1 · by Simone Gamba</div>
     </section>
 
   </div></main>
@@ -1044,21 +1044,30 @@ const CAL=["secluded_beach","lakeside_dawn","mossy_forest","misty_pines","monbac
  PAS=["egitto","roma","medioevo","firenze","venezia","vichinghi","grecia","veliero","parigi","west"],FUT=["verde2050","futuro2100","marte","futuro2500","stazione3000","sottomarina"],
  DM={egitto:"egitto",roma:"roma",medioevo:"medioevo",rinascimento:"firenze",venezia:"venezia",dinosauri:"dinosauri",anni80:"anni80",origine:"bigbang",y2100:"futuro2100",y2500:"futuro2500",y3000:"stazione3000",futuro10:"verde2050"};
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
-let ALLS=catalogo(),mondi=[],plan=null,rot=null,rotT=0,curS=null;
+let ALLS=catalogo(),mondi=[],plan=null,rot=null,rotT=0,curS=null,forz=null;
 const bg=()=>{try{return localStorage.getItem("g77va_bg")||"auto"}catch(e){return "auto"}},setBg=v=>{try{localStorage.setItem("g77va_bg",v)}catch(e){}};
-function mostra(id){curS=id;const f=bg();const s=id==="tunnel"?null:(f!=="auto"&&info(f)?f:id);mondi.forEach(m=>{m.tunT=id==="tunnel"?1:0;m.show(s)})}
+/* forz: scenario scelto da chi viaggia ("auto" = segue la voce; vuoto = vale quello delle impostazioni) */
+const fisso=()=>{const f=forz||bg();return f!=="auto"&&info(f)?f:null};
+function mostra(id){curS=id;const f=id?fisso():null,t=id==="tunnel"&&!f;mondi.forEach(m=>{m.tunT=t?1:0;m.show(t?null:f||id)})}
+function scegli(id){forz=id;if(P.playing&&curS)mostra(curS)}
+function vicino(k){const o=info(fisso()||curS)||ALLS[0],L=ALLS.filter(x=>x.cat===o.cat),i=L.findIndex(x=>x.id===o.id);scegli(L[(i+k+L.length)%L.length].id)}
 /* la voce porta con se' lo scenario giusto */
-window.G77onStart=(s,o)=>{rot=null;const k=Object.keys(DEST).find(k=>DEST[k]===o.dest);plan={a:rnd(CAL),b:rnd(DEEP),c:rnd(CAL),dest:DM[k]||(s.needDest==="future"?rnd(FUT):rnd(PAS)),pas:rnd(PAS),fut:rnd(FUT),id:s.id,own:false};mostra(plan.a)};
+window.G77onStart=(s,o)=>{rot=null;forz=o.scen||null;const k=Object.keys(DEST).find(k=>DEST[k]===o.dest);plan={a:rnd(CAL),b:rnd(DEEP),c:rnd(CAL),dest:DM[k]||(s.needDest==="future"?rnd(FUT):rnd(PAS)),pas:rnd(PAS),fut:rnd(FUT),id:s.id,own:false};mostra(plan.a)};
 window.G77onStep=it=>{if(!plan)return;
  if(it.scene){rot=null;plan.own=true;if(Array.isArray(it.scene)){rot=it.scene;rotT=0;mostra(rot[0])}else mostra(it.scene);return}
  if(it.phase){rot=null;const p=it.phase;
   if(/tunnel/i.test(p))mostra("tunnel");else if(p==="Il passato"||p==="Il futuro")mostra(plan.dest);else if(p==="Rilassamento")mostra(plan.c===plan.a?"lakes":plan.c);else if(p==="Discesa")mostra(plan.b);else if(p==="Protezione")mostra("paradiso");else if(p==="Mente sveglia"||p==="Intenzione")mostra("rogland_clear_night");else if(p==="Vibrazioni")mostra("aurora");else if(p==="La corda"||p==="Corpo di luce")mostra(plan.b);else if(p==="Libero"||p==="Esplorazione"){rot=COS;rotT=0;mostra(COS[0])}else if(p==="Volo")mostra("tetti");
   else if(p==="La scala")mostra("corridoio");else if(p==="Vita passata")mostra(plan.pas);else if(p==="Vita futura")mostra(plan.fut);else if(p==="Integrazione")mostra("paradiso");else if(p==="La linea del tempo")mostra("toscana");else if(p==="Il ricordo")mostra("girasoli");else if(p==="Sonno")mostra("dikhololo_night");else if(p==="Riposo"){rot=[plan.a,"lakeside","aurora","paradiso"];rotT=0;mostra(plan.a)}else if(p==="Rientro")mostra(plan.a);else if(p==="Sessione libera"){rot=ALLS.filter(o=>o.cat!=="Epoche").map(o=>o.id).sort(()=>Math.random()-.5);rotT=0;mostra(rot[0])}return}
  if(it.say&&!plan.own){const t=it.say;if(/sopra la casa|soffitto come se/i.test(t))mostra("tetti");else if(/sopra le nuvole|sali in alto e guarda/i.test(t))mostra("nuvole");else if(/Le stelle si avvicinano|sospeso nel silenzio/i.test(t))mostra("terra");else if(/giorno felice/i.test(t))mostra("ciliegi");else if(/abbraccia il te bambino/i.test(t))mostra("girasoli");else if(/risali la scala/i.test(t))mostra("corridoio")}};
-window.G77onEnd=()=>{plan=null;rot=null;mostra(null)};
+window.G77onEnd=()=>{plan=null;rot=null;mostra(null);forz=null;const x=$("#scPick");if(x)x.remove()};
 function giro(dt){if(rot&&P.playing&&!P.paused){rotT+=dt;if(rotT>42){rotT=0;const i=(rot.indexOf(curS)+1)%rot.length;mostra(rot[i])}}}
 /* scelta dello sfondo nella finestra */
 const sel=$("#mBg");if(sel){sel.innerHTML='<option value="auto">Automatico: segue il viaggio</option>'+CATS.map(k=>`<optgroup label="${k}">`+ALLS.filter(o=>o.cat===k).map(o=>`<option value="${o.id}">${o.nome}</option>`).join("")+"</optgroup>").join("");sel.value=bg();sel.onchange=()=>setBg(sel.value)}
+/* scelta dello scenario durante il viaggio, su telefono e PC */
+{const b=document.createElement("button");b.className="round";b.id="pScen";b.title="Scegli lo scenario";b.textContent="🏞";$("#pStop").after(b);
+ b.onclick=()=>{const v=$("#scPick");if(v){v.remove();return}const f=fisso(),e=document.createElement("div");e.id="scPick";e.innerHTML='<div class="sph"><b>Scegli lo scenario</b><button class="btn g" data-x>Chiudi</button></div><button class="btn'+(f?" g":"")+'" data-s="auto">Automatico: segue la voce</button>'+CATS.map(k=>`<h3>${k}</h3><div class="spg">`+ALLS.filter(o=>o.cat===k).map(o=>`<button data-s="${o.id}" class="spc${f===o.id?" on":""}"><img loading="lazy" alt="" src="${mini(o.id)}"><span>${o.nome}</span></button>`).join("")+"</div>").join("");
+  e.onclick=q=>{const t=q.target.closest("button");if(!t)return;if(t.dataset.s)scegli(t.dataset.s);e.remove()};$("#player").appendChild(e)};
+ const c=document.createElement("style");c.textContent="#scPick{position:absolute;inset:0;z-index:5;overflow:auto;background:rgba(14,13,24,.96);padding:18px;padding-top:max(18px,env(safe-area-inset-top))}#scPick .sph{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:20px}#scPick h3{margin:18px 0 8px;font-size:17px}#scPick .spg{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}#scPick .spc{position:relative;height:92px;border:2px solid rgba(255,255,255,.15);border-radius:14px;overflow:hidden;padding:0;background:#24222e;cursor:pointer}#scPick .spc.on{border-color:#30d158}#scPick img{width:100%;height:100%;object-fit:cover;display:block}#scPick span{position:absolute;left:0;right:0;bottom:0;padding:16px 6px 6px;font-size:13px;font-weight:700;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.85))}";document.head.appendChild(c)}
 /* ---- sfondo 3D anche fuori dalla VR ---- */
 const F={on:false};
 function finestra(){if(F.r)return;const cv=document.createElement("canvas");cv.id="cv3";cv.style.cssText="position:absolute;inset:0;width:100%;height:100%;touch-action:none";$("#cv").after(cv);$("#cv").style.display="none";
@@ -1082,7 +1091,7 @@ function build(){
   const W=1500,H=1000,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d"),tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
   const pan=new T.Mesh(new T.PlaneGeometry(1.95,1.3),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,depthTest:false}));pan.renderOrder=20;scene.add(pan);
   const FN='-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
-  let btns=[],hov=null,page="menu",sess=null,opt=null,place=true,first=true,dirty=true,last="",activeT=0,xs=null,splash=0,msg="",cat=0,gp=0,look=null,lookT=0,vocePr=false;
+  let btns=[],hov=null,page="menu",sess=null,opt=null,place=true,first=true,dirty=true,last="",activeT=0,xs=null,splash=0,msg="",cat=0,gp=0,look=null,lookT=0,vocePr=false,pick=null;
   const TH={},th=id=>{if(!TH[id]){const i=new Image();i.onload=()=>dirty=true;i.src=mini(id);TH[id]=i}return TH[id]};
   const rr=(x,y,w,h,r)=>{c.beginPath();c.roundRect(x,y,w,h,r)};
   const tx=(t,x,y,f,col,al)=>{c.font=f+" "+FN;c.fillStyle=col||"#f5f5f7";c.textAlign=al||"left";c.textBaseline="middle";c.fillText(t,x,y)};
@@ -1100,19 +1109,19 @@ function build(){
       const b=bg(),bi=info(b);bt("gal",46,152,900,96,"🏞  Paesaggi infiniti: "+ALLS.length+" scenari da esplorare",{bg:"#0a7d5a",hv:"#12b886",fs:34,w:800});bt("voce",700,34,434,88,"🔊 Voce: "+(SET.voice==="@nicola"?"Nicola":"Sara")+" · ascolta",{bg:"#4a3fc0",fs:28,w:700});bt("bgauto",962,152,492,96,bi?"Sfondo: "+(bi.nome.length>17?bi.nome.slice(0,16)+"…":bi.nome)+"  ✕":"Sfondo: segue la voce",{fs:28});
       SESS.forEach((s,i)=>{const x=46+(i%2)*712,y=264+(i>>1)*86;bt("s"+i,x,y,696,78,"",{r:20});tx(s.em,x+46,y+41,"400 40px","#fff","center");let f=29;c.font="700 "+f+"px "+FN;while(f>20&&(c.font="700 "+f+"px "+FN,c.measureText(s.title).width>480))f--;tx(s.title,x+88,y+40,"700 "+f+"px");tx(fmtMin(estimate(s.build(defaultOpts(s)))),x+676,y+40,"500 24px","#a99bff","right")});
       tx("Impugnatura = porta il pannello davanti agli occhi, anche da sdraiato",750,968,"400 21px","#77777d","center")}
-    else if(page==="gal"){bgp();tx("Paesaggi infiniti",46,62,"800 46px");bt("back",900,30,236,84,"← Menu",{fs:30});exitB(1150,30,304,84);CATS.forEach((k,i)=>{bt("c"+i,46+(i%5)*283,130+Math.floor(i/5)*72,274,62,k,{fs:25,sel:i===cat,r:18})});const L=cl(),n=9,m=Math.max(1,Math.ceil(L.length/n));if(gp>=m)gp=0;L.slice(gp*n,gp*n+n).forEach((o,i)=>card("g:"+o.id,o.id,46+(i%3)*474,288+Math.floor(i/3)*200,460,190,o.nome,bg()===o.id));if(m>1){bt("gp0",46,900,260,72,"◀ Prima",{fs:28});tx((gp+1)+" / "+m,750,936,"600 28px","#a1a1a6","center");bt("gp1",1194,900,260,72,"Dopo ▶",{fs:28})}}
+    else if(page==="gal"){bgp();tx(pick?"Scegli lo scenario":"Paesaggi infiniti",46,62,"800 46px");const sc=pick==="play"?fisso():pick?(opt.scen==="auto"?null:opt.scen):bg();if(pick)bt("pauto",520,30,366,84,(sc?"":"✓ ")+"Segue la voce",{fs:28,sel:!sc});bt("back",900,30,236,84,pick?"← Indietro":"← Menu",{fs:30});exitB(1150,30,304,84);CATS.forEach((k,i)=>{bt("c"+i,46+(i%5)*283,130+Math.floor(i/5)*72,274,62,k,{fs:25,sel:i===cat,r:18})});const L=cl(),n=9,m=Math.max(1,Math.ceil(L.length/n));if(gp>=m)gp=0;L.slice(gp*n,gp*n+n).forEach((o,i)=>card("g:"+o.id,o.id,46+(i%3)*474,288+Math.floor(i/3)*200,460,190,o.nome,sc===o.id));if(m>1){bt("gp0",46,900,260,72,"◀ Prima",{fs:28});tx((gp+1)+" / "+m,750,936,"600 28px","#a1a1a6","center");bt("gp1",1194,900,260,72,"Dopo ▶",{fs:28})}}
     else if(page==="look"){c.clearRect(0,0,W,H);btns=[];const o=info(look);if(lookT>0){rr(110,690,1280,262,54);c.fillStyle="rgba(14,12,24,.86)";c.fill();bt("lp",134,714,200,100,"◀",{fs:48});bt("ln",1166,714,200,100,"▶",{fs:48});tx(o.nome,750,748,"800 44px","#fff","center");tx(o.cat,750,798,"500 27px","#a99bff","center");bt("lbg",134,832,470,96,bg()===look?"✓ Sfondo dei viaggi":"Usa come sfondo dei viaggi",{fs:28,sel:bg()===look});bt("gal",620,832,270,96,"Galleria",{fs:30});bt("back",906,832,190,96,"Menu",{fs:30});exitB(1112,832,254,96)}}
     else if(page==="set"){bgp();tx(sess.em+"  "+sess.title,50,75,"800 48px");wrap(sess.desc,50,140,1400,36,"400 28px","#a1a1a6");let y=235;
       if(sess.needDest){tx("Destinazione",50,y,"600 28px","#a99bff");dests().forEach(([k,d],i)=>bt("d:"+k,50+(i%2)*705,y+30+(i>>1)*88,695,78,d.label,{fs:29,sel:opt.k===k}));y+=30+Math.ceil(dests().length/2)*88+30}
       if(sess.needFree){tx("Frequenza",50,y,"600 28px","#a99bff");[[10,"Alfa 10 Hz"],[7.83,"Schumann"],[6,"Theta 6 Hz"],[4,"Theta 4 Hz"],[2,"Delta 2 Hz"]].forEach(([v,t],i)=>bt("f:"+v,50+i*282,y+30,270,78,t,{fs:28,sel:opt.freeHz===v}));y+=140}
       tx("Durata",50,y,"600 28px","#a99bff");(sess.needFree?[[.5,"5 min"],[1,"10 min"],[2,"20 min"],[3,"30 min"]]:[[.5,"Breve"],[1,"Normale"],[1.8,"Lunga"]]).forEach(([v,t],i)=>bt("l:"+v,50+i*170,y+30,160,74,t,{fs:27,sel:opt.len===v}));
       tx("Suono",760,y,"600 28px","#a99bff");[["cosmo","Cosmo"],["oceano","Oceano"],["pioggia","Pioggia"],["vento","Vento"],["silenzio","Nessuno"]].forEach(([v,t],i)=>bt("a:"+v,760+i*139,y+30,131,74,t,{fs:24,sel:opt.amb===v}));
-      if(!sess.needDest)wrap(info(bg())?"Sfondo scelto: "+info(bg()).nome+". Per farlo cambiare con la voce, tocca «Sfondo» nel menu.":"Gli scenari cambiano da soli seguendo la voce.",50,y+170,1400,36,"400 27px","#8e8e93");
+      {const o=info(opt.scen);bt("pset",50,Math.min(762,y+124),1405,86,"🏞  Scenario: "+(o?o.nome:"automatico, segue la voce")+"  ·  tocca per scegliere",{bg:"#0a7d5a",hv:"#12b886",fs:32,w:700})}
       bt("back",50,860,280,100,"← Indietro",{fs:34});bt("go",360,860,740,100,"Inizia il viaggio  ·  circa "+fmtMin(estimate(sess.build(opt))),{bg:"#6e5cff",fs:36,w:800});exitB(1130,860,320,100)}
     else{c.clearRect(0,0,W,H);btns=[];const vis=P.paused||performance.now()-activeT<6000;
       if(SET.text){const t=$("#pText").textContent;if(t){c.font="400 50px "+FN;const n=Math.max(1,Math.ceil(c.measureText(t).width/1180)),h=n*66+70;rr(100,560-h/2,1300,h,60);c.fillStyle="rgba(8,7,20,.55)";c.fill();c.shadowColor="#000";c.shadowBlur=18;wrap(t,750,560,1200,66,"400 50px","#f4f1ff","center",true);c.shadowBlur=0}}
       if(vis){rr(330,300,840,110,40);c.fillStyle="rgba(8,7,20,.5)";c.fill();tx($("#pPhase").textContent,750,335,"700 34px","#b9adff","center");tx($("#pInfo").textContent,750,380,"400 26px","#d1d1d6","center");
-       bt("pause",140,800,300,112,P.paused?"▶ Riprendi":"❚❚ Pausa",{bg:"#4a3fc0",fs:34,w:700,r:38});bt("stop",460,800,280,112,"■ Termina",{bg:"#3a3a3c",fs:34,w:700,r:38});bt("cambia",760,800,300,112,"🏞 Scenario",{bg:"#0a7d5a",hv:"#12b886",fs:32,w:700,r:38});exitB(1080,800,290,112)}}
+       bt("pause",290,800,300,112,P.paused?"▶ Riprendi":"❚❚ Pausa",{bg:"#4a3fc0",fs:34,w:700,r:38});bt("stop",610,800,280,112,"■ Termina",{bg:"#3a3a3c",fs:34,w:700,r:38});exitB(910,800,300,112);{const o=info(fisso());bt("sp",290,922,150,74,"◀",{bg:"#0a7d5a",hv:"#12b886",fs:36,r:28});bt("cambia",454,922,592,74,"🏞 "+(o?o.nome:"Scegli lo scenario"),{bg:"#0a7d5a",hv:"#12b886",fs:29,w:700,r:28});bt("sn",1060,922,150,74,"▶",{bg:"#0a7d5a",hv:"#12b886",fs:36,r:28})}}}
     tex.needsUpdate=true}
   function guarda(id){look=id;page="look";lookT=9;place=true;M.tunT=0;M.show(id);if(!AE.ctx)AE.init();const s=info(id).snd;AE.setAmbient(s==="bosco"||s==="fiume"||s==="oceano"?"oceano":s==="vento"||s==="notte"?"vento":"cosmo");AE.bin.gain.value=SET.bv*.35;const L=cl(),i=L.findIndex(o=>o.id===id);M.preload(L[(i+1)%L.length].id)}
   function press(id,ev){
@@ -1120,19 +1129,21 @@ function build(){
     if(!id)return;lookT=9;
     if(id==="exit"){xs&&xs.end();return}
     if(id==="voce"){SET.voice=vocePr&&SET.voice!=="@nicola"?"@nicola":"@sara";vocePr=true;saveSet();msg="…";dirty=true;G77Voce.parla(SET.voice.slice(1),"Ciao, sono la tua guida. Respira profondamente e preparati al viaggio.",{vol:Math.max(.5,SET.vv)}).then(ok=>{msg=ok?"Tocca ancora per cambiare voce":"La voce non parte: controlla internet e il volume del visore";dirty=true})}
-    else if(id==="gal"){page="gal";M.show(null);place=true}
+    else if(id==="gal"){pick=null;page="gal";M.show(null);place=true}
+    else if(id==="cambia"||id==="pset"){pick=id==="pset"?"set":"play";const o=info(pick==="play"?(fisso()||curS):opt.scen);if(o){cat=Math.max(0,CATS.indexOf(o.cat));gp=Math.max(0,Math.floor(cl().indexOf(o)/9))}page="gal";place=true}
+    else if(id==="sp"||id==="sn")vicino(id==="sn"?1:-1);
+    else if(page==="gal"&&pick&&(id==="pauto"||id==="back"||id.startsWith("g:"))){if(id!=="back"){const n=id==="pauto"?"auto":id.slice(2);if(pick==="play")scegli(n);else{opt.scen=n;M.tunT=0;M.show(n==="auto"?null:n)}}page=pick==="play"?(P.playing?"play":"menu"):"set";pick=null;place=true;activeT=performance.now()}
     else if(/^c\d$/.test(id)&&page==="gal"){cat=+id.slice(1);gp=0}
     else if(id==="gp0"||id==="gp1"){const m=Math.ceil(cl().length/9);gp=(gp+(id==="gp1"?1:m-1))%m}
     else if(id.startsWith("g:"))guarda(id.slice(2));
     else if(id==="lp"||id==="ln"){const L=cl(),i=L.findIndex(o=>o.id===look);const p=place;guarda(L[(i+(id==="ln"?1:L.length-1))%L.length].id);place=p}
     else if(id==="lbg")setBg(bg()===look?"auto":look);
-    else if(id==="bgauto")info(bg())?setBg("auto"):(page="gal");
-    else if(id==="cambia"){const L=ALLS.filter(o=>o.cat!=="Epoche");rot=null;const n=rnd(L).id;curS=n;M.tunT=0;M.show(n)}
-    else if(/^s\d/.test(id)&&page==="menu"){sess=SESS[+id.slice(1)];const d=sess.needDest?Object.keys(DEST).find(k=>DEST[k].era===sess.needDest):null;opt={len:1,amb:SET.amb,freeHz:6,k:d,dest:d?DEST[d]:null};page="set"}
-    else if(id==="back"){if(page==="look"){M.show(null);place=true;AE.close()}page="menu"}
+    else if(id==="bgauto")info(bg())?setBg("auto"):(pick=null,page="gal");
+    else if(/^s\d/.test(id)&&page==="menu"){sess=SESS[+id.slice(1)];const d=sess.needDest?Object.keys(DEST).find(k=>DEST[k].era===sess.needDest):null;opt={len:1,amb:SET.amb,freeHz:6,k:d,dest:d?DEST[d]:null,scen:bg()};page="set"}
+    else if(id==="back"){if(page==="set")M.show(null);if(page==="look"){M.show(null);place=true;AE.close()}page="menu"}
     else if(id.startsWith("d:")){opt.k=id.slice(2);opt.dest=DEST[opt.k]}
     else if(id.startsWith("f:"))opt.freeHz=+id.slice(2);else if(id.startsWith("l:"))opt.len=+id.slice(2);else if(id.startsWith("a:"))opt.amb=id.slice(2);
-    else if(id==="go"){G77Voce.ferma();try{speechSynthesis.cancel()}catch(e){}msg="";page="play";place=true;activeT=performance.now();const go=()=>P.start(sess,opt).then(()=>{page="menu";msg="Viaggio concluso: uscendo dalla VR puoi scriverlo nel Diario";place=true;dirty=true});AE.ctx?AE.close().then(go):go()}
+    else if(id==="go"){G77Voce.ferma();try{speechSynthesis.cancel()}catch(e){}msg="";page="play";place=true;activeT=performance.now();const go=()=>P.start(sess,opt).then(()=>{page="menu";pick=null;msg="Viaggio concluso: uscendo dalla VR puoi scriverlo nel Diario";place=true;dirty=true});AE.ctx?AE.close().then(go):go()}
     else if(id==="pause")P.togglePause();else if(id==="stop")P.stop();
     hov=null;dirty=true;const h=ev&&ev.gamepad&&ev.gamepad.hapticActuators&&ev.gamepad.hapticActuators[0];if(h&&h.pulse)h.pulse(.3,25)}
   const ray=new T.Raycaster(),q=new T.Quaternion(),v=new T.Vector3(),f=new T.Vector3(),up=new T.Vector3(),ob=new T.Object3D(),ctr=[];
@@ -1151,14 +1162,14 @@ function build(){
       if(first||page==="splash"){ob.up.set(0,1,0);ob.position.copy(v);const g=f.clone();g.y=0;if(g.lengthSq()<.01)g.set(0,0,-1);g.normalize();ob.lookAt(v.clone().sub(g));M.g.quaternion.copy(ob.quaternion);first=false}place=false}
     let nh=null;for(const k of ctr){const u=k.userData;u.id=null;u.ln.visible=!!u.src&&!(page==="look"&&lookT<=0);if(!u.src)continue;ray.ray.origin.setFromMatrixPosition(k.matrixWorld);ray.ray.direction.set(0,0,-1).transformDirection(k.matrixWorld);const h=ray.intersectObject(pan,false)[0];u.ln.scale.z=h?h.distance:1.5;
       if(h){const x=h.uv.x*W,y=(1-h.uv.y)*H,b=btns.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);if(b){u.id=b.id;nh=b.id}}
-      const ax=u.src.gamepad&&u.src.gamepad.axes?(u.src.gamepad.axes[2]||0):0;if(Math.abs(ax)>.75&&Math.abs(u.ax)<=.75&&page==="look")press(ax>0?"ln":"lp",u.src);u.ax=ax}
+      const ax=u.src.gamepad&&u.src.gamepad.axes?(u.src.gamepad.axes[2]||0):0;if(Math.abs(ax)>.75&&Math.abs(u.ax)<=.75&&(page==="look"||page==="play"))press(page==="play"?(ax>0?"sn":"sp"):ax>0?"ln":"lp",u.src);u.ax=ax}
     if(nh!==hov){hov=nh;if(nh&&page==="play")activeT=performance.now();dirty=true}
     if(page==="play"){const a=performance.now()-activeT<6000,key=$("#pText").textContent+"|"+$("#pPhase").textContent+"|"+(a?$("#pInfo").textContent:"")+P.paused+a;if(key!==last){last=key;dirty=true}}
     if(dirty)draw();
     R.render(scene,cam)}
   return {scene,cam,R,pan,M,frame,draw,press,get page(){return page},
     async begin(s){xs=s;window.G77inVR=true;R.xr.setSession&&await R.xr.setSession(s);place=true;first=true;page="splash";splash=3;dirty=true;lt=0;R.setAnimationLoop(frame);
-      s.addEventListener("end",()=>{xs=null;window.G77inVR=false;R.setAnimationLoop(null);if(P.playing)P.stop();else if(AE.ctx)AE.close();M.show(null);page="menu"})},
+      s.addEventListener("end",()=>{xs=null;window.G77inVR=false;R.setAnimationLoop(null);if(P.playing)P.stop();else if(AE.ctx)AE.close();M.show(null);page="menu";pick=null})},
     test(p){if(p)page=p;dirty=true;draw();return cv.toDataURL("image/png")}};
 }
 </script>

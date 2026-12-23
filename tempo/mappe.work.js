@@ -1,5 +1,5 @@
 /* G77 Volo - by Simone Gamba. Lavora in disparte: scarica foto, rilievo ed edifici e prepara i pezzi di mondo, cosi' il visore non scatta. */
-import {Earcut} from "./earcut.js?v=a1";
+import {Earcut} from "./earcut.js?v=a2";
 const PI=Math.PI,N=24,V1=N+1;
 const cv=new OffscreenCanvas(256,256),cx=cv.getContext("2d",{willReadFrequently:true});
 const merc=y=>Math.atan(Math.sinh(PI*(1-2*y)));
@@ -24,10 +24,13 @@ const ecef=(la,lo,r,o,i)=>{const c=Math.cos(la);o[i]=r*c*Math.cos(lo);o[i+1]=r*M
 /* --- un tassello --- */
 async function tassello(m){const{B,z,x,y}=m,ab=new AbortController();vivi.set(m.id,ab);try{
  const q=quota(B,z,x,y);let bm=null,src=-1;
+ if(m.dis){bm=await dipinto(m);src=0}
  for(let i=0;i<m.u.length&&!bm;i++){const u=m.u[i];if(!u||!buono(u)&&i<m.u.length-1)continue;try{const b=await foto(u,ab.signal,i<m.u.length-1?7000:14000);
    if(m.ctrl&&i<m.u.length-1){cx.globalCompositeOperation="copy";cx.drawImage(b,0,0,16,16);const d=cx.getImageData(0,0,16,16).data;let w=0;for(let k=0;k<1024;k+=4){const s=d[k]+d[k+1]+d[k+2];if(s>756||s<6||d[k+3]<200)w++}if(w>20){b.close();throw"vuota"}}
    esito(u,1);bm=b;src=i}catch(e){if(ab.signal.aborted)throw"via";esito(u,0,e)}}
  if(!bm)throw"nofoto";
+ /* il satellite colora il mare aperto con una tinta piatta piu' chiara: la porto al colore del mare vero sotto costa */
+ if(m.mare&&src===0&&!m.dis){const c=new OffscreenCanvas(256,256),g=c.getContext("2d",{willReadFrequently:true});g.drawImage(bm,0,0);const I=g.getImageData(0,0,256,256),d=I.data;let n=0;for(let i=0;i<d.length;i+=4){const a=Math.abs(d[i]-17.5),b=Math.abs(d[i+1]-33),c=Math.abs(d[i+2]-57.5);const k=Math.min(1,Math.max(0,1.6-Math.max(a/4,b/4,c/5)*.8));if(k>0){d[i]-=9*k;d[i+1]-=10*k;d[i+2]-=12*k;n++}}if(n>200){g.putImageData(I,0,0);bm.close();bm=c.transferToImageBitmap()}}
  if(m.ombra){try{const o=await foto(m.ombra,ab.signal);const c=new OffscreenCanvas(256,256),g=c.getContext("2d");g.drawImage(bm,0,0,256,256);g.globalCompositeOperation="overlay";g.globalAlpha=m.of;g.drawImage(o,0,0,256,256);o.close();bm.close();bm=c.transferToImageBitmap()}catch(e){if(ab.signal.aborted)throw"via"}}
  const H=await q;if(ab.signal.aborted)throw"via";
  const h=new Float32Array(V1*V1);let mi=1e9,ma=-1e9;for(let j=0;j<V1;j++)for(let i=0;i<V1;i++){const e=H?H.s(i/N,j/N):0;h[j*V1+i]=e;if(e<mi)mi=e;if(e>ma)ma=e}
@@ -39,13 +42,25 @@ async function tassello(m){const{B,z,x,y}=m,ab=new AbortController();vivi.set(m.
 /* --- edifici: legge le mappe OpenStreetMap a pezzi (formato MVT) --- */
 function leggi(buf){const b=new Uint8Array(buf),dv=new DataView(buf),td=new TextDecoder();const vi=s=>{let r=0,m=1,c;do{c=b[s.p++];r+=(c&127)*m;m*=128}while(c>127);return r};
  const campi=(s,e,f)=>{const S={p:s};while(S.p<e){const t=vi(S),n=t>>>3,w=t&7;if(w===2){const l=vi(S);f(n,S.p,S.p+l,2);S.p+=l}else if(w===0)f(n,vi(S),0,0);else if(w===5){f(n,S.p,0,5);S.p+=4}else{f(n,S.p,0,1);S.p+=8}}};
- let L=null;campi(0,b.length,(n,s,e)=>{if(n!==3||L)return;let nome="";campi(s,e,(n,s,e,w)=>{if(n===1&&w===2)nome=td.decode(b.subarray(s,e))});if(nome==="building")L=[s,e]});if(!L)return{f:[],ext:4096};
- const K=[],V=[],F=[];let ext=4096;campi(L[0],L[1],(n,s,e,w)=>{if(n===3)K.push(td.decode(b.subarray(s,e)));else if(n===5)ext=s;else if(n===4){let v=null;campi(s,e,(n,s,e,w)=>{v=n===1?td.decode(b.subarray(s,e)):n===2?dv.getFloat32(s,true):n===3?dv.getFloat64(s,true):n===6?(s%2?-(s+1)/2:s/2):s});V.push(v)}else if(n===2)F.push([s,e])});
+ const O={};campi(0,b.length,(n,s,e)=>{if(n!==3)return;let nome="";campi(s,e,(n,s,e,w)=>{if(n===1&&w===2)nome=td.decode(b.subarray(s,e))});if(!STRATI.has(nome))return;
+ const K=[],V=[],F=[];let ext=4096;campi(s,e,(n,s,e,w)=>{if(n===3)K.push(td.decode(b.subarray(s,e)));else if(n===5)ext=s;else if(n===4){let v=null;campi(s,e,(n,s,e,w)=>{v=n===1?td.decode(b.subarray(s,e)):n===2?dv.getFloat32(s,true):n===3?dv.getFloat64(s,true):n===6?(s%2?-(s+1)/2:s/2):s});V.push(v)}else if(n===2)F.push([s,e])});
  const f=[];for(const[s,e]of F){let tg=[],g=null,ty=0;campi(s,e,(n,s,e,w)=>{if(n===2){const S={p:s};while(S.p<e)tg.push(vi(S))}else if(n===3)ty=s;else if(n===4){const S={p:s},R=[];let r=null,X=0,Y=0;const zz=()=>{const v=vi(S);return v%2?-(v+1)/2:v/2};while(S.p<e){const c=vi(S),op=c&7,k=c>>>3;if(op===7)continue;for(let i=0;i<k;i++){X+=zz();Y+=zz();if(op===1){r=[];R.push(r)}r.push(X,Y)}}g=R}});
-  if(ty!==3||!g)continue;const o={};for(let i=0;i<tg.length;i+=2)o[K[tg[i]]]=V[tg[i+1]];if(o.hide_3d)continue;f.push({g,h:o.render_height||0,b:o.render_min_height||0,c:o.colour})}return{f,ext}}
+  if(!g)continue;const o={};for(let i=0;i<tg.length;i+=2)o[K[tg[i]]]=V[tg[i+1]];f.push({g,ty,o})}O[nome]={f,ext}});return O}
+const STRATI=new Set(["building","transportation","water","waterway","landcover","park","landuse"]);
+const VC=new Map();function vett(u){let p=VC.get(u);if(p){VC.delete(u);VC.set(u,p);return p}p=prendi(u,15000).then(r=>r.arrayBuffer()).then(leggi);p.catch(()=>VC.delete(u));VC.set(u,p);if(VC.size>14)VC.delete(VC.keys().next().value);return p}
+/* da vicino, dove manca la foto aerea nitida: foto satellitare ingrandita con strade, acqua e verde veri disegnati sopra */
+const FC=new Map();function base14(u){let p=FC.get(u);if(!p){p=foto(u,null,14000);p.catch(()=>FC.delete(u));FC.set(u,p);if(FC.size>14){const k=FC.keys().next().value;FC.get(k).then(b=>b.close()).catch(()=>{});FC.delete(k)}}return p}
+let GR=null;const grana=()=>{if(GR)return GR;GR=new OffscreenCanvas(256,256);const g=GR.getContext("2d"),d=g.createImageData(256,256);for(let i=0;i<65536;i++){const v=128+(Math.random()-.5)*70;d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=v;d.data[i*4+3]=255}g.putImageData(d,0,0);return GR};
+const LAR={motorway:22,trunk:18,primary:14,secondary:12,tertiary:9.5,minor:7,service:4,track:3,path:2,rail:5,transit:4,pier:5};
+async function dipinto(m){const{z,x,y}=m,f=2**(z-14),X=Math.floor(x/f),Y=Math.floor(y/f),n=512,c=new OffscreenCanvas(n,n),g=c.getContext("2d");const[b,V]=await Promise.all([base14(m.dis.f),vett(m.dis.v).catch(()=>({}))]);const q=256/f,sx=(x-X*f)*q,sy=(y-Y*f)*q;g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";g.drawImage(b,sx,sy,q,q,0,0,n,n);
+ const la=merc((y+.5)/2**z),mpx=2*PI*6378137*Math.cos(la)/2**z/n;const via=(r,k)=>{for(let i=0;i<r.length;i+=2){const a=r[i]*k-(x-X*f)*n,b=r[i+1]*k-(y-Y*f)*n;i?g.lineTo(a,b):g.moveTo(a,b)}};
+ const pieno=(L,fl,st)=>{const S=V[L];if(!S)return;const k=n*f/S.ext;for(const e of S.f)if(e.ty===3&&fl(e.o)){g.beginPath();for(const r of e.g){via(r,k);g.closePath()}g.fillStyle=typeof st==="function"?st(e.o):st;g.fill("evenodd")}};
+ pieno("landcover",o=>o.class==="wood","rgba(18,38,14,.42)");pieno("landcover",o=>o.class==="grass","rgba(48,72,26,.4)");pieno("water",()=>1,"rgba(20,44,52,.82)");
+ pieno("building",()=>1,"rgba(30,24,20,.5)");const S=V.transportation;if(S){const k=n*f/S.ext;g.lineCap="round";g.lineJoin="round";for(const pass of[0,1])for(const e of S.f){const w=LAR[e.o.class];if(e.ty!==2||!w||e.o.brunnel==="tunnel")continue;g.beginPath();for(const r of e.g)via(r,k);const l=Math.max(.8,w/mpx);if(!pass){g.lineWidth=l+Math.max(1,3/mpx);g.strokeStyle="rgba(120,112,100,.4)"}else{g.lineWidth=l;g.strokeStyle=e.o.class==="path"||e.o.class==="track"?"rgba(150,132,104,.75)":e.o.class==="rail"||e.o.class==="transit"?"rgba(60,54,50,.75)":"rgba(74,73,74,.86)"}g.stroke()}}
+ g.globalCompositeOperation="overlay";g.globalAlpha=.55;g.imageSmoothingEnabled=false;const p=g.createPattern(grana(),"repeat");g.fillStyle=p;g.fillRect(0,0,n,n);return c.transferToImageBitmap()}
 const area=r=>{let a=0;for(let i=0,j=r.length-2;i<r.length;j=i,i+=2)a+=(r[j]-r[i])*(r[i+1]+r[j+1]);return a/2};
 const TINTE=[[232,216,186],[222,190,140],[236,226,206],[214,170,128],[204,196,184],[226,204,170],[210,186,160],[240,232,220]],GRIGI=[[196,194,190],[176,170,162],[210,204,196],[150,128,112],[168,158,150],[188,182,178]];
-async function edifici(m){const{B,x,y}=m,z=14;try{const buf=await (await prendi(m.u,15000)).arrayBuffer(),{f,ext}=leggi(buf);const H=await quota(B,z,x,y);if(!H)throw"noh";
+async function edifici(m){const{B,x,y}=m,z=14;try{const V=await vett(m.u),{f:f0,ext}=V.building||{f:[],ext:4096},f=[];for(const e of f0){if(e.ty!==3||e.o.hide_3d)continue;let p=null,s=0;for(const r of e.g){const a=area(r);if(!s)s=Math.sign(a);if(a*s>0){p={g:[r],h:e.o.render_height||0,b:e.o.render_min_height||0};f.push(p)}else if(p)p.g.push(r)}}const H=await quota(B,z,x,y);if(!H)throw"noh";
  let bm=null;if(m.foto){const n=m.nf,c=new OffscreenCanvas(256*n,256*n),g=c.getContext("2d");const r=await Promise.all(m.foto.map((u,i)=>foto(u,null,12000).then(b=>{g.drawImage(b,(i%n)*256,(i/n|0)*256,256,256);b.close();return 1}).catch(()=>0)));if(r.reduce((a,b)=>a+b,0)>=r.length*.8)bm=c.transferToImageBitmap()}
  const[la,lo]=geo(B,z,x+.5,y+.5),C=[0,0,0],gc=H.s(.5,.5);ecef(la,lo,B.R+gc,C,0);const mu=2*PI*B.R/2**z*Math.cos(la)/ext;
  for(const e of f)e.a=Math.abs(area(e.g[0]))*mu*mu;f.sort((a,b)=>b.a*(1+b.h/12)-a.a*(1+a.h/12));
@@ -57,7 +72,7 @@ async function edifici(m){const{B,x,y}=m,z=14;try{const buf=await (await prendi(
   for(const po of poli){for(const r of po){let d=0;const n=r.length/2;const vs=area(r0)>0;for(let i=0;i<n;i++){const j=(i+1)%n,X0=r[i*2],Y0=r[i*2+1],X1=r[j*2],Y1=r[j*2+1],l=Math.hypot(X1-X0,Y1-Y0)*mu;if(l<.6)continue;
      /* sul bordo del pezzo non si vede */const nx=(Y1-Y0),ny=-(X1-X0),nl=Math.hypot(nx,ny)||1,sg=vs?1:-1,lu=.66+.34*Math.max(0,(nx*.55+ny*.6)/nl*-sg)+.1*((nx/nl*sg)>0?0:1),c=[b[0]*lu,b[1]*lu,b[2]*lu];
      const a=pt(X0,Y0,base),e2=pt(X1,Y1,base),c2=pt(X1,Y1,top),f2=pt(X0,Y0,top),u0=d/pass,u1=(d+l)/pass,v1=(top-base)/pass;W.p.push(...a,...e2,...c2,...a,...c2,...f2);for(let k=0;k<6;k++){const w=(k===0||k===1||k===3)?.8:1;W.c.push(c[0]*w,c[1]*w,c[2]*w)}W.u.push(u0,0,u1,0,u1,v1,u0,0,u1,v1,u0,v1);d+=l;tri+=2}}
-   const pl=[],ho=[];for(const r of po){if(pl.length)ho.push(pl.length/2);for(const q of r)pl.push(q)}const ix=Earcut.triangulate(pl,ho);tri+=ix.length/3;const R=M[2],k=.86+(s%7)*.035,co=bm?[235,235,235]:m.caldo?[196*k,120*k,84*k]:[150*k,146*k,140*k];
+   const pl=[],ho=[];for(const r of po){if(pl.length)ho.push(pl.length/2);for(const q of r)pl.push(q)}const ix=Earcut.triangulate(pl,ho);tri+=ix.length/3;const R=M[2],k=.86+(s%7)*.035,co=bm?[235,235,235]:m.caldo?[232*k,196*k,176*k]:[150*k,146*k,140*k];
    for(const i of ix){R.p.push(...pt(pl[i*2],pl[i*2+1],top));R.c.push(...co);if(bm)R.u.push(pl[i*2]/ext,pl[i*2+1]/ext);else R.u.push(pl[i*2]*mu/6,pl[i*2+1]*mu/6)}}}
  const out=M.map(q=>({p:new Float32Array(q.p),c:new Uint8Array(q.c.map(v=>Math.min(255,v))),u:new Float32Array(q.u)})),tr=[];for(const o of out)tr.push(o.p.buffer,o.c.buffer,o.u.buffer);if(bm)tr.push(bm);
  postMessage({id:m.id,ok:1,M:out,C,bm,tri},tr)}catch(e){postMessage({id:m.id,ok:0,e:String(e)})}}

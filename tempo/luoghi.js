@@ -62,6 +62,10 @@ spazio:[
 ["saturno","Saturno",0,0,0,0,"Saturno e i suoi anelli, fatti di ghiaccio e di sassi."],
 ["urano","Urano",0,0,0,0,"Urano ruota sdraiato su un fianco."],
 ["nettuno","Nettuno",0,0,0,0,"Nettuno è il pianeta più lontano. Ci soffiano i venti più forti del sistema solare."]
+],
+storia:[
+["hiroshima","Hiroshima, 6 agosto 1945",34.3955,132.4536,5200,15500,"Hiroshima, sei agosto 1945, ore otto e un quarto del mattino. Fra pochi istanti, qui, esploderà la prima bomba atomica usata in guerra. Secondo le stime, nei mesi seguenti i morti furono fino a centoquarantamila."],
+["nagasaki","Nagasaki, 9 agosto 1945",32.7737,129.8633,5200,15500,"Nagasaki, nove agosto 1945, ore undici e due minuti. Tre giorni dopo Hiroshima, una seconda bomba atomica. Secondo le stime, i morti furono fra sessantamila e ottantamila. Da allora, in guerra, non è più stata usata."]
 ]};
 /* frasi del pilota automatico */
 export const PILOTA={avvio:"Pilota automatico inserito. Alza una mano e spostala: a destra, a sinistra, in alto o in basso, e io ti seguo.",destra:"Vado a destra.",sinistra:"Vado a sinistra.",su:"Salgo.",giu:"Scendo.",veloce:"Accelero.",lento:"Rallento.",dritto:"Proseguo dritto.",giro:"Faccio un giro qui intorno."};

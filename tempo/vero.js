@@ -77,7 +77,7 @@ export function cupola(t,o={}){const R=o.R||150,h=o.h||EY,g=new T.SphereGeometry
 }`.replace("gl_FragColor=vec4(k,1.);","gl_FragColor=vec4(k,1.);\n")});const e=new T.Mesh(g,m);e.position.y=EY;e.frustumCulled=false;e.renderOrder=-10;return e}
 /* --- luce vera: case, templi e strade sono calcolati in anticipo con luce globale e ombre (Blender Cycles) e
    riproiettati sulle forme 3D, così nel visore restano in rilievo --- */
-export const COTTE=new Set(["medioevo","west","roma","egitto","firenze","venezia","industria","stonehenge","preistoria"]);
+export const COTTE=new Set(["parigi","grecia","vichinghi","veliero","anni80","luna1969","stazione3000","oggi","medioevo","west","roma","egitto","firenze","venezia","industria","stonehenge","preistoria"]);
 const PD=`vec2 pu(vec3 d){vec3 n=normalize(d);return vec2(atan(n.z,n.x)/6.2831853+.5,asin(clamp(n.y,-1.,1.))/3.1415927+.5);}`;
 export function ferme(W){const A=new Set(W.ag.map(a=>a.o)),L=[],O=[];const vai=o=>{if(A.has(o)||!o.visible||o.userData.mobile)return;if(o.isLight||o.isPoints||o.isSkinnedMesh)return;if(o.isMesh){if(o.material.isMeshBasicMaterial&&o.material.polygonOffset)O.push(o);else if(!o.material.isShaderMaterial&&!o.userData.acqua&&!W.fx.includes(o))L.push(o)}for(const c of o.children)vai(c)};for(const c of W.root.children)vai(c);return{L,O}}
 async function cotto(W,id,k){const im=async(n,srgb)=>{const t=await TL.loadAsync(U+"cotto/"+n+".webp");t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.wrapS=T.RepeatWrapping;if(srgb)t.colorSpace=T.SRGBColorSpace;W.tx.push(t);return t};

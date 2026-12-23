@@ -31,7 +31,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 <script src="../lib/voce.js"></script>
 <script src="../scenari/scenari.js"></script>
 <script type="module">
-import {T,Mondo,Suoni,mini} from "../scenari/motore.js";import {Vero,EY} from "./vero.js";import {EPOCHE} from "./epoche.js";import {Volo,LUOGHI,PILOTA} from "./volo.js?v=a6";
+import {T,Mondo,Suoni,mini} from "../scenari/motore.js";import {Vero,EY} from "./vero.js";import {EPOCHE} from "./epoche.js";import {Volo,LUOGHI,PILOTA} from "./volo.js?v=a7";
 const $=s=>document.querySelector(s);const OGGI=2026;
 /* anno, scenario, titolo, racconto, curiosita' */
 const EP=[
@@ -156,7 +156,7 @@ function frame(t){if(R.xr.isPresenting)regola(t-lt);const dt=Math.max(0,Math.min
    const ax=u.src.gamepad&&u.src.gamepad.axes?(u.src.gamepad.axes[2]||0):0;if(Math.abs(ax)>.75&&Math.abs(u.ax)<=.75&&page==="epoca")vai(cur+(ax>0?1:-1));u.ax=ax}
   if(page==="volo"){assi.x=ax0;assi.y=ay0;assi.z=az0}if(nh!==hov){hov=nh;dirty=true}}
  else{MN.length=0;sopra=false;cam.position.set(0,0,0);if(!md&&page!=="menu"&&page!=="volo"&&page!=="mondo")yaw+=dt*.006;cam.rotation.set(pit,yaw,0,"YXZ");M.g.position.set(0,0,0);M.g.quaternion.identity();cam.updateMatrixWorld();const d=1.75,vh=2*d*Math.tan(cam.fov*Math.PI/360),s=Math.min(vh*.94/1.3,vh*cam.aspect*.96/1.95);pan.scale.setScalar(s);pan.position.set(0,0,-d).applyMatrix4(cam.matrixWorld);pan.quaternion.copy(cam.quaternion);pan.updateMatrixWorld();ray.setFromCamera(mp,cam);const nh=md?hov:pick();if(nh!==hov){hov=nh;dirty=true;el.style.cursor=nh?"pointer":"grab"}}
- VV.g.position.copy(M.g.position);VV.g.position.y-=EY;VV.g.quaternion.copy(M.g.quaternion);if(inx){const z=R.xr.getCamera();z.getWorldPosition(v);z.getWorldQuaternion(q)}else{v.set(0,0,0);q.copy(cam.quaternion)}VV.tick(dt,v,q);if(FX.on){FX.seat.compose(M.g.position,M.g.quaternion,UNO);VV.A.testa(v,q);FX.tick(page==="volo"||page==="mondo"||page==="musica"?dt:0,v,cam,MN,assi,sopra||page!=="volo")}if(dirty)draw();R.render(scene,cam)}
+ VV.g.position.copy(M.g.position);VV.g.position.y-=EY;VV.g.quaternion.copy(M.g.quaternion);if(inx){const z=R.xr.getCamera();z.getWorldPosition(v);z.getWorldQuaternion(q)}else{v.set(0,0,0);q.copy(cam.quaternion)}VV.tick(dt,v,q);if(FX.on){FX.seat.compose(M.g.position,M.g.quaternion,UNO);VV.A.testa(v,q);try{FX.tick(page==="volo"||page==="mondo"||page==="musica"?dt:0,v,cam,MN,assi,sopra||page!=="volo")}catch(e){console.warn("volo",e)}}if(dirty)draw();R.render(scene,cam)}
 R.setAnimationLoop(frame);
 setTimeout(()=>{const s=$("#splash");s.style.opacity=0;setTimeout(()=>s.remove(),900);if(page==="splash"&&!R.xr.isPresenting){page=cfg.voce===null?"voce":"menu";dirty=true}},2600);
 const toast=t=>{const m=$("#msg");m.textContent=t;m.classList.add("on");setTimeout(()=>m.classList.remove("on"),2600)};

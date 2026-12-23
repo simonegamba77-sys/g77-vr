@@ -1,0 +1,36 @@
+﻿G77 MARTIAL ART 2.0  -  by Simone Gamba
+Otto arti marziali per Meta Quest 3S (prima si chiamava G77 Boxe VR)
+===============================================================
+
+DISCIPLINE
+ Boxe, Kick boxing, MMA, Karate, Judo, Aikido, Krav Maga, Jeet Kune Do
+
+PER OGNI DISCIPLINA
+ - Lezione col maestro: tecniche passo per passo, segui le luci
+ - Colpitori col maestro (o proiezioni ripetute per judo e aikido)
+ - Difesa, sparring, combattimento e torneo con 4 avversari
+ - Krav Maga: scenari con coltello finto, bastone, strozzamento
+ - Cinture dalla bianca alla nera con i punti esperienza
+PALESTRA: sacco, pera veloce, circuito completo di sei minuti
+
+COMANDI IN VR
+ - Pugni, gomitate e parate: muovi le mani davvero
+ - Calci: grilletto sinistro o destro = calcio con quella gamba.
+   Guarda le gambe, il busto o la testa per scegliere l'altezza
+ - Prese (judo, aikido, MMA, krav maga): tieni i tasti laterali
+   vicino al kimono o al polso, poi dai uno strattone
+ - B / Y = pausa     (tieni premuto un secondo = esci dalla VR)
+ - Levetta destra = gira     Levetta sinistra = cammina
+
+COMANDI SUL PC (anteprima)
+ - Clic sinistro/destro diretti, Q/E ganci, Z/C montanti, R/T calci
+ - V tieni la presa, X strattone, Spazio abbassati, Shift guardia
+ - WASD muoviti, Esc pausa
+
+COME SI APRE
+ - Sul visore: app G77 Martial Art, oppure nel Meta Quest Browser
+   https://simonegamba77-sys.github.io/g77-vr/martial/
+ - Sul PC: G77_MartialArt.exe oppure G77_MartialArt.html
+
+Corpi dei lottatori: Microsoft Rocketbox (licenza MIT).
+Guida per allenarsi e giocare: non sostituisce un maestro vero.

@@ -5,7 +5,7 @@ Le app G77 per Meta Quest. Pagina con tutte le app: https://simonegamba77-sys.gi
 | App | Cosa fa | Apri | App per il Quest |
 |---|---|---|---|
 | **G77 Brain VR** | Allena la mente: 7 giochi ed età cerebrale | [Apri](https://simonegamba77-sys.github.io/g77-vr/brain/) | [Scarica APK](https://github.com/simonegamba77-sys/g77-vr/releases/download/brain-apk/G77_BrainVR.apk) |
-| **G77 Boxe VR** | Allenamenti, sparring e combattimento | [Apri](https://simonegamba77-sys.github.io/g77-vr/boxe/) | [Scarica APK](https://github.com/simonegamba77-sys/g77-vr/releases/download/boxe-apk/G77_BoxeVR.apk) |
+| **G77 Martial Art** | Boxe, Kick boxing, MMA, Karate, Judo, Aikido, Krav Maga, Jeet Kune Do | [Apri](https://simonegamba77-sys.github.io/g77-vr/martial/) | [Scarica APK](https://github.com/simonegamba77-sys/g77-vr/releases/download/martial-apk/G77_MartialArt.apk) |
 | **G77 Visioni** | Meditazione in 12 ambienti a 360° | [Apri](https://simonegamba77-sys.github.io/g77-vr/meditazione/) | [Scarica APK](https://github.com/simonegamba77-sys/g77-vr/releases/download/visioni-apk/G77_Visioni.apk) |
 | **G77 Viaggi Astrali** | 16 meditazioni guidate e 97 scenari a 360° | [Apri](https://simonegamba77-sys.github.io/g77-vr/astrali/) | [Scarica APK](https://github.com/simonegamba77-sys/g77-vr/releases/download/astrali-apk/G77_ViaggiAstraliVR.apk) |
 | **G77 Viaggi nel Tempo** | 28 epoche con foto reali, modelli 3D in movimento, suoni nello spazio e musica a scelta ([crediti](tempo/CREDITI.md)) | [Apri](https://simonegamba77-sys.github.io/g77-vr/tempo/) | [Scarica APK](https://github.com/simonegamba77-sys/g77-vr/releases/download/tempo-apk/G77_ViaggiNelTempo.apk) |
@@ -13,7 +13,7 @@ Le app G77 per Meta Quest. Pagina con tutte le app: https://simonegamba77-sys.gi
 | **G77 Viaggi VR** | Spazio, montagne russe e giostre | [Apri](https://simonegamba77-sys.github.io/g77-vr/viaggi/) | [Scarica APK](https://github.com/simonegamba77-sys/g77-vr/releases/download/viaggi-apk/G77_ViaggiVR.apk) |
 | **G77 Mondo VR** | Paesaggi del mondo a 360° | [Apri](https://simonegamba77-sys.github.io/g77-vr/mondo/) | [Scarica APK](https://github.com/simonegamba77-sys/g77-vr/releases/download/mondo-apk/G77_MondoVR.apk) |
 
-**Programmi per Windows (installer):** [G77 Brain VR](https://github.com/simonegamba77-sys/g77-vr/releases/download/brain-windows/G77_BrainVR_Setup.exe) · [G77 Boxe VR](https://github.com/simonegamba77-sys/g77-vr/releases/download/boxe-windows/G77_BoxeVR_Setup.exe) · [G77 Viaggi nel Tempo](https://github.com/simonegamba77-sys/g77-vr/releases/download/tempo-windows/G77_ViaggiNelTempo_Setup.exe) · [G77 Viaggi Astrali VR](https://github.com/simonegamba77-sys/g77-vr/releases/download/astrali-windows/G77_ViaggiAstraliVR_Setup.exe)
+**Programmi per Windows (installer):** [G77 Brain VR](https://github.com/simonegamba77-sys/g77-vr/releases/download/brain-windows/G77_BrainVR_Setup.exe) · [G77 Martial Art](https://github.com/simonegamba77-sys/g77-vr/releases/download/martial-windows/G77_MartialArt_Setup.exe) · [G77 Viaggi nel Tempo](https://github.com/simonegamba77-sys/g77-vr/releases/download/tempo-windows/G77_ViaggiNelTempo_Setup.exe) · [G77 Viaggi Astrali VR](https://github.com/simonegamba77-sys/g77-vr/releases/download/astrali-windows/G77_ViaggiAstraliVR_Setup.exe)
 
 ## Uscire dalla VR
 In tutte le app tranne Scan 3D: tieni premuto **B** o **Y** per un secondo. In Scan 3D usa **Esci** sul pannello.

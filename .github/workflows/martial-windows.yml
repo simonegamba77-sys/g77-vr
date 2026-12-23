@@ -1,0 +1,39 @@
+name: G77 Martial Art - Windows
+on:
+  push:
+    paths: ['sorgenti/martial-windows/**', 'martial/**', 'sorgenti/unico.py', '.github/workflows/martial-windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crea exe e installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location sorgenti/martial-windows
+          python ../unico.py G77_MartialArt.html
+          if ($LASTEXITCODE -ne 0) { throw "html fallito" }
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /optimize+ /out:G77_MartialArt.exe /win32icon:G77_MartialArt.ico "/resource:G77_MartialArt.png,G77_MartialArt.png" "/resource:G77_MartialArt.ico,G77_MartialArt.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll G77MartialArt.cs
+          if ($LASTEXITCODE -ne 0) { throw "csc fallito" }
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup -y --no-progress | Out-Null; $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
+          & $iscc /Q G77_MartialArt_Setup.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup fallito" }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item Output\G77_MartialArt_Setup.exe out\
+          Copy-Item G77_MartialArt.html out\
+          Compress-Archive -Path G77_MartialArt.exe, G77_MartialArt.html, G77_MartialArt.ico, G77_MartialArt.png, LEGGIMI.txt -DestinationPath out\G77_MartialArt_portatile.zip
+          Get-ChildItem out
+      - uses: actions/upload-artifact@v4
+        with: { name: G77_MartialArt_Windows, path: sorgenti/martial-windows/out/* }
+      - name: Pubblica il download
+        shell: bash
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          gh release delete martial-windows -y --cleanup-tag || true
+          gh release create martial-windows sorgenti/martial-windows/out/G77_MartialArt_Setup.exe sorgenti/martial-windows/out/G77_MartialArt_portatile.zip sorgenti/martial-windows/out/G77_MartialArt.html --title "G77 Martial Art - programma per Windows" --notes "Installer e versione portatile di G77 Martial Art by Simone Gamba."

@@ -1,5 +1,5 @@
 /* G77 Volo - by Simone Gamba. Lavora in disparte: scarica foto, rilievo ed edifici e prepara i pezzi di mondo, cosi' il visore non scatta. */
-import {Earcut} from "./earcut.js?v=a4";
+import {Earcut} from "./earcut.js?v=a5";
 const PI=Math.PI,N=24,V1=N+1;
 const cv=new OffscreenCanvas(256,256),cx=cv.getContext("2d",{willReadFrequently:true});
 const merc=y=>Math.atan(Math.sinh(PI*(1-2*y)));
@@ -31,7 +31,7 @@ async function tassello(m){const{B,z,x,y}=m,ab=new AbortController();vivi.set(m.
  if(!bm)throw"nofoto";
  /* il satellite colora il mare aperto con una tinta piatta piu' chiara: la porto al colore del mare vero sotto costa */
  if(m.mare&&src===0&&!m.dis){const c=new OffscreenCanvas(256,256),g=c.getContext("2d",{willReadFrequently:true});g.drawImage(bm,0,0);const I=g.getImageData(0,0,256,256),d=I.data;let n=0;for(let i=0;i<d.length;i+=4){const a=Math.abs(d[i]-17.5),b=Math.abs(d[i+1]-33),c=Math.abs(d[i+2]-57.5);const k=Math.min(1,Math.max(0,1.6-Math.max(a/4,b/4,c/5)*.8));if(k>0){d[i]-=9*k;d[i+1]-=10*k;d[i+2]-=12*k;n++}}if(n>200){g.putImageData(I,0,0);bm.close();bm=c.transferToImageBitmap()}}
- if(m.ombra){try{const o=await foto(m.ombra,ab.signal);const c=new OffscreenCanvas(256,256),g=c.getContext("2d");g.drawImage(bm,0,0,256,256);g.globalCompositeOperation="overlay";g.globalAlpha=m.of;g.drawImage(o,0,0,256,256);o.close();bm.close();bm=c.transferToImageBitmap()}catch(e){if(ab.signal.aborted)throw"via"}}
+ if(m.ombra){try{const o=await foto(m.ombra,ab.signal);const c=new OffscreenCanvas(256,256),g=c.getContext("2d");g.drawImage(bm,0,0,256,256);g.globalCompositeOperation=m.om||"overlay";g.globalAlpha=m.of;g.drawImage(o,0,0,256,256);o.close();bm.close();bm=c.transferToImageBitmap()}catch(e){if(ab.signal.aborted)throw"via"}}
  const H=await q;if(ab.signal.aborted)throw"via";
  const h=new Float32Array(V1*V1);let mi=1e9,ma=-1e9;for(let j=0;j<V1;j++)for(let i=0;i<V1;i++){const e=H?H.s(i/N,j/N):0;h[j*V1+i]=e;if(e<mi)mi=e;if(e>ma)ma=e}
  const[la,lo]=geo(B,z,x+.5,y+.5),C=[0,0,0];ecef(la,lo,B.R+(mi+ma)/2,C,0);const P=new Float32Array((V1*V1+4*V1)*3),t=[0,0,0];

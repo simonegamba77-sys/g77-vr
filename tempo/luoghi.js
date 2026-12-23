@@ -30,7 +30,9 @@ terra:[
 ["amazzonia","Rio delle Amazzoni",-3.14,-59.95,5000,12000,"Qui due fiumi enormi si incontrano e scorrono fianco a fianco, scuro e chiaro, senza mescolarsi subito."],
 ["rio","Rio de Janeiro",-22.9519,-43.2105,1300,3500,"Rio de Janeiro, tra le montagne, la foresta e l'oceano."],
 ["corallo","Grande barriera corallina",-18.2,147.4,30000,40000,"La Grande barriera corallina è la più grande costruzione fatta da esseri viventi."],
-["dubai","Dubai, l'isola a palma",25.1167,55.1333,3200,5000,"A Dubai l'uomo ha costruito un'isola a forma di palma."]
+["dubai","Dubai, l'isola a palma",25.1167,55.1333,3200,5000,"A Dubai l'uomo ha costruito un'isola a forma di palma."],
+["cernobyloggi","Chernobyl oggi",51.3891,30.0993,420,1000,"Chernobyl oggi. Il reattore quattro è chiuso sotto un arco d'acciaio alto più di cento metri, costruito per durare un secolo."],
+["dugaoggi","Il Duga oggi",51.3054,30.0668,260,720,"Il Duga è ancora in piedi, in mezzo alla foresta. I radioamatori lo chiamavano picchio russo, per il rumore che faceva alla radio."]
 ],
 luna:[
 ["luna","La Luna intera",8,0,3400000,0,"Questa è la Luna. Ci mostra sempre la stessa faccia."],
@@ -65,7 +67,9 @@ spazio:[
 ],
 storia:[
 ["hiroshima","Hiroshima, 6 agosto 1945",34.3955,132.4536,5200,15500,"Hiroshima, sei agosto 1945, ore otto e un quarto del mattino. Fra pochi istanti, qui, esploderà la prima bomba atomica usata in guerra. Secondo le stime, nei mesi seguenti i morti furono fino a centoquarantamila."],
-["nagasaki","Nagasaki, 9 agosto 1945",32.7737,129.8633,5200,15500,"Nagasaki, nove agosto 1945, ore undici e due minuti. Tre giorni dopo Hiroshima, una seconda bomba atomica. Secondo le stime, i morti furono fra sessantamila e ottantamila. Da allora, in guerra, non è più stata usata."]
+["nagasaki","Nagasaki, 9 agosto 1945",32.7737,129.8633,5200,15500,"Nagasaki, nove agosto 1945, ore undici e due minuti. Tre giorni dopo Hiroshima, una seconda bomba atomica. Secondo le stime, i morti furono fra sessantamila e ottantamila. Da allora, in guerra, non è più stata usata."],
+["duga","Duga, 1980",51.3054,30.0668,240,720,"Millenovecentottanta, vicino a Chernobyl. Questo muro d'acciaio è il Duga, un'antenna segreta sovietica alta centocinquanta metri. Ascoltava gli echi radio per scoprire i missili appena partiti dall'altra parte del mondo."],
+["cernobyl","Chernobyl, 26 aprile 1986",51.3891,30.0993,330,900,"Chernobyl, ventisei aprile 1986, una e ventitré di notte. Durante una prova di sicurezza il reattore numero quattro va fuori controllo ed esplode. È il più grave incidente nucleare della storia."]
 ]};
 /* frasi del pilota automatico */
 export const PILOTA={avvio:"Pilota automatico inserito. Alza una mano e spostala: a destra, a sinistra, in alto o in basso, e io ti seguo.",destra:"Vado a destra.",sinistra:"Vado a sinistra.",su:"Salgo.",giu:"Scendo.",veloce:"Accelero.",lento:"Rallento.",dritto:"Proseguo dritto.",giro:"Faccio un giro qui intorno."};

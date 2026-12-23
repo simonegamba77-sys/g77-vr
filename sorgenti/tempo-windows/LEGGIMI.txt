@@ -1,6 +1,6 @@
 ﻿G77 Viaggi nel Tempo 1.0  -  by Simone Gamba
 ===============================================================
-28 epoche: dai dinosauri alle macchine volanti del 2500.
+32 epoche, e in aereo su Terra, Luna, Marte e spazio.
 
 SUL QUEST: Libreria -> Origini sconosciute -> G77 Viaggi nel Tempo
   oppure nel browser del visore: https://simonegamba77-sys.github.io/g77-vr/tempo/

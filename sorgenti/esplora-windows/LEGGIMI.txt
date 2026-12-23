@@ -1,0 +1,10 @@
+﻿G77 Esplora 1.0  -  by Simone Gamba
+===============================================================
+Apre direttamente Google Earth, Street View e Google Moon sui posti che scegli:
+Chernobyl, il Duga, Pripyat, Hiroshima, l'Italia, il mondo, la Luna e i pianeti.
+
+SUL QUEST: Libreria -> Origini sconosciute -> G77 Esplora
+SUL PC: apri il programma e premi "Apri sul PC" (serve internet).
+VR COMPLETA: Google Earth VR, gratuito su Steam (PC + Quest Link o Steam Link).
+
+Google Earth, Google Maps e Street View sono marchi di Google. Questa app non e' di Google.

@@ -115,7 +115,7 @@ namespace G77ViaggiNelTempo
             log.SetBounds(24, y + 30, 512, 640 - y - 64); log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right; Controls.Add(log);
             Label foot = new Label(); foot.Text = "G77 Viaggi nel Tempo 1.0  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(110, 110, 118); foot.AutoSize = true;
             foot.Location = new Point(24, 640 - 26); foot.Anchor = AnchorStyles.Bottom | AnchorStyles.Left; Controls.Add(foot);
-            Log("28 epoche: dai dinosauri alle macchine volanti del 2500.");
+            Log("32 epoche, e in aereo su Terra, Luna, Marte e spazio.");
             Log("Sul visore: grilletto (o pizzico con le mani) = scegli, B/Y tenuto premuto = esci dalla VR.");
         }
 

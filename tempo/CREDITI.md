@@ -53,3 +53,17 @@ Registrazioni d'ambiente: raccolta Moodist (Pixabay Content License e CC0) e Fre
 - Citta: Sunny City, MintoDog (CC0)
 - Canone di Pachelbel e Gymnopedie n. 1 di Satie: opere di pubblico dominio, esecuzione generata per G77
 - Tribale, Spazio, Relax: create per G77
+
+## Volo su Terra, Luna, Marte e spazio
+Mappe scaricate in diretta mentre voli:
+- **Sentinel-2 cloudless 2016** di EOX IT Services GmbH (https://s2maps.eu), contiene dati Copernicus Sentinel modificati 2016 — CC BY 4.0
+- **NASA GIBS / Worldview**: Blue Marble, Black Marble, VIIRS (parte del progetto ESDIS della NASA)
+- **NASA Moon Trek e Mars Trek** (JPL): LRO WAC, LOLA, Viking MDIM 2.1, MOLA, HRSC
+- **Rilievo**: Terrain Tiles di Mapzen su AWS (Joerd): SRTM, GMTED2010, 3DEP (USGS), ETOPO1 (NOAA), EU-DEM (Copernicus) e altre fonti elencate in https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+- **Edifici, strade, acqua e boschi**: © OpenStreetMap contributors (ODbL), tramite OpenFreeMap e OpenMapTiles
+- **Foto aeree**: IGN France (Licence Ouverte), IGN España PNOA (CC BY 4.0), swisstopo, basemap.at (CC BY 4.0), USGS The National Map (pubblico dominio), GSI Giappone, Regione Piemonte (AGEA 2021), Regione Emilia-Romagna (AGEA 2020), Regione Toscana, Provincia autonoma di Bolzano
+- **Posizione della Stazione Spaziale**: wheretheiss.at
+- **Pianeti e Via Lattea**: Solar System Scope (CC BY 4.0), ridimensionati
+
+Hiroshima, Nagasaki, Chernobyl e Duga sono ricostruzioni: terreno e rilievo sono quelli di oggi; nubi, centrale e antenna sono modelli originali.
+Earcut: licenza ISC (Mapbox), versione inclusa in three.js (MIT).

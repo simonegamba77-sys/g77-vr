@@ -31,7 +31,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 <script src="../lib/voce.js"></script>
 <script src="../scenari/scenari.js"></script>
 <script type="module">
-import {T,Mondo,Suoni,mini} from "../scenari/motore.js";import {Vero,EY} from "./vero.js";import {EPOCHE} from "./epoche.js";import {Volo,LUOGHI,PILOTA} from "./volo.js?v=a2";
+import {T,Mondo,Suoni,mini} from "../scenari/motore.js";import {Vero,EY} from "./vero.js";import {EPOCHE} from "./epoche.js";import {Volo,LUOGHI,PILOTA} from "./volo.js?v=a3";
 const $=s=>document.querySelector(s);const OGGI=2026;
 /* anno, scenario, titolo, racconto, curiosita' */
 const EP=[
@@ -140,7 +140,7 @@ addEventListener("keydown",e=>{if(page==="volo"){const t=TA[e.key];if(t)assi[t[0
 /* controller */
 const ctr=[];for(let i=0;i<2;i++){const k=R.xr.getController(i),ln=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3(0,0,-1)]),new T.LineBasicMaterial({color:0xffb340,transparent:true,opacity:.7}));k.add(ln);k.userData={ln,src:null,id:null,ax:0};ln.renderOrder=21;k.addEventListener("connected",e=>k.userData.src=e.data);k.addEventListener("disconnected",()=>{k.userData.src=null;k.userData.id=null});k.addEventListener("selectstart",()=>press(k.userData.id,k.userData.src));k.addEventListener("squeezestart",()=>{place=true;showT=Math.max(showT,8);dirty=true});scene.add(k);ctr.push(k)}
 const UNO=new T.Vector3(1,1,1),v=new T.Vector3(),q=new T.Quaternion(),f=new T.Vector3(),up=new T.Vector3(),ob=new T.Object3D();let lt=0,first=true;const MN=[];let sopra=false;
-function frame(t){if(R.xr.isPresenting)regola(t-lt);const dt=Math.min(.05,(t-lt)/1000||0);lt=t;tk+=dt;const inx=R.xr.isPresenting;
+function frame(t){if(R.xr.isPresenting)regola(t-lt);const dt=Math.max(0,Math.min(.05,(t-lt)/1000||0));lt=t;tk+=dt;const inx=R.xr.isPresenting;
  if(page==="splash"&&inx){splash-=dt;if(splash>2.4)place=true;if(splash<=0){page=FX.on?"volo":cur<0?(cfg.voce===null?"voce":"menu"):"epoca";dirty=true}}
  if(page==="viaggio"){arr+=dt/3.4;dirty=true;if(arr>=1){arr=1;att+=dt;const P=VV.P;if(!P||P.pronto||P.errore||att>40)arriva()}}
  if(page==="epoca"){const a=showT>0,b=cap;showT-=dt;cap=Math.max(0,cap-dt);if(hov)showT=Math.max(showT,3);if(a!==(showT>0)||(b>0&&b<.8))dirty=true;if(cfg.auto){autoT+=dt;if(autoT>(cfg.voce?34:26)&&!(talk&&autoT<60)){if(cur<EP.length-1)vai(cur+1);else{cfg.auto=false;dirty=true}}}}
@@ -157,5 +157,7 @@ setTimeout(()=>{const s=$("#splash");s.style.opacity=0;setTimeout(()=>s.remove()
 const toast=t=>{const m=$("#msg");m.textContent=t;m.classList.add("on");setTimeout(()=>m.classList.remove("on"),2600)};
 (async()=>{const x=navigator.xr;let ok=false;try{ok=!!x&&await x.isSessionSupported("immersive-vr")}catch(e){}if(!ok)return;$("#vr").style.display="block";if(/vr=1/.test(location.search))$("#big").style.display="flex";$("#bigN").onclick=()=>$("#big").style.display="none";
  const go=async()=>{try{A.init();const s=await x.requestSession("immersive-vr",{optionalFeatures:["local-floor","hand-tracking"]});$("#big").style.display="none";xs=s;pan.scale.setScalar(1);await R.xr.setSession(s);const back=page;page="splash";splash=3;place=true;first=true;dirty=true;s.addEventListener("end",()=>{xs=null;page=FX.on?"volo":cur<0?(cfg.voce===null?"voce":"menu"):page==="viaggio"?"viaggio":"epoca";showT=8;dici("");cfg.auto=false;dirty=true;setTimeout(fit,100)})}catch(e){console.warn(e);toast("Non riesco ad avviare la VR: riprova")}};$("#vr").onclick=go;$("#bigB").onclick=go})();
+/* collegamento diretto a un posto: ?volo=terra:roma (&salta=secondi, per le prove) */
+{const m=/volo=(\w+):(\w+)/.exec(location.search);if(m&&LUOGHI[m[1]])setTimeout(async()=>{const i=Math.max(0,LUOGHI[m[1]].findIndex(l=>l[0]===m[2]));vola(m[1],i);const z=/salta=(\d+)/.exec(location.search);if(z){FX.det=1;const t1=performance.now();while(performance.now()-t1<z[1]*1000){FX.tick(FX.viag||FX.sv_?.05:.01,new T.Vector3(),cam,[],{x:0,y:0,z:0},false);await new Promise(r=>setTimeout(r,16))}showT=0;if(!/panno/.test(location.search))cap=0;dirty=true}},3200)}
 window.G77VT={FX,vola,LUOGHI,VV,R,scene,cam,A,cfg,set yaw(x){yaw=x},set pit(x){pit=x},T,EPOCHE,M,EP,vai,press,frame,get page(){return page},get cur(){return cur},cv,draw};
 </script></body></html>

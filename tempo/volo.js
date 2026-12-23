@@ -1,6 +1,6 @@
 /* G77 Volo - by Simone Gamba. Un globo vero in scala reale: dallo spazio fino ai tetti, con un aereo che va da solo e che si guida con le mani.
    Le foto e il rilievo arrivano in diretta da NASA, Copernicus/EOX, AWS Terrain, OpenStreetMap e dai servizi cartografici pubblici (vedi CREDITI.md). */
-import * as T from "../lib/three.js";import {LUOGHI,PILOTA} from "./luoghi.js?v=a2";import {mat,Cantiere} from "./vero.js";import {colosseo,eiffel} from "./costruzioni.js";
+import * as T from "../lib/three.js";import {LUOGHI,PILOTA} from "./luoghi.js?v=a3";import {mat,Cantiere} from "./vero.js";import {colosseo,eiffel} from "./costruzioni.js";
 const PI=Math.PI,RAD=PI/180,N=24,V1=N+1,U=new URL(".",import.meta.url).href;
 const mob=/Quest|OculusBrowser|Android|iPhone|iPad/i.test(navigator.userAgent),cl=(x,a,b)=>Math.max(a,Math.min(b,x)),sm=x=>x*x*(3-2*x),mix=(a,b,t)=>a+(b-a)*t;
 const M0=20037508.342789244;const riq=(z,x,y)=>{const s=2*M0/2**z;return[-M0+x*s,M0-(y+1)*s,-M0+(x+1)*s,M0-y*s].join(",")};
@@ -54,7 +54,7 @@ const ixG=(()=>{const o=[],q=(a,b,c,d)=>o.push(a,b,c,c,b,d);for(let j=0;j<N;j++)
 const PG=[];const geoT=(P,r)=>{let g=PG.pop();if(!g){g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(P,3));g.setAttribute("uv",new T.BufferAttribute(uvG.slice(),2));g.setIndex(new T.BufferAttribute(ixG.slice(),1))}else{g.attributes.position.array.set(P);g.attributes.position.needsUpdate=true}g.boundingSphere=new T.Sphere(new T.Vector3(),r);return g};
 const ecef=(la,lo,r)=>{const c=Math.cos(la);return[r*c*Math.cos(lo),r*Math.sin(la),-r*c*Math.sin(lo)]};
 /* --- la mappa a tasselli --- */
-class Mappa{constructor(V){this.V=V;this.g=new T.Group();this.g.matrixAutoUpdate=false;this.t=new Map();this.volo=0;this.n=0;this.f=0;this.W=[];this.cb=new Map();this.giro=0;for(let i=0;i<(mob?2:3);i++){const w=new Worker(U+"mappe.work.js?v=a2",{type:"module"});w.onmessage=e=>{const f=this.cb.get(e.data.id);this.cb.delete(e.data.id);f&&f(e.data)};w.onerror=e=>console.warn("mappe",e.message);this.W.push(w)}this.pronti=[];this.err=0;this.okN=0;this.ed=new Map();this.edN=0}
+class Mappa{constructor(V){this.V=V;this.g=new T.Group();this.g.matrixAutoUpdate=false;this.t=new Map();this.volo=0;this.n=0;this.f=0;this.W=[];this.cb=new Map();this.giro=0;for(let i=0;i<(mob?2:3);i++){const w=new Worker(U+"mappe.work.js?v=a3",{type:"module"});w.onmessage=e=>{const f=this.cb.get(e.data.id);this.cb.delete(e.data.id);f&&f(e.data)};w.onerror=e=>console.warn("mappe",e.message);this.W.push(w)}this.pronti=[];this.err=0;this.okN=0;this.ed=new Map();this.edN=0}
  corpo(k){this.svuota();this.k=k;this.B=CORPI[k];const{h,id,R,eq,hk,h0,h1,hd,hmax}=this.B;this.BM={h,id,R,eq,hk,h0,h1,hd,hmax};this.err=this.okN=0}
  strato(s){if(this.st===s)return;this.st=s;const vecchi=this.t;for(const q of vecchi.values())this.via(q);this.t=new Map()}
  svuota(){for(const q of this.t.values())this.via(q);this.t.clear();for(const e of this.ed.values())this.viaE(e);this.ed.clear();this.pronti.length=0}
@@ -113,7 +113,7 @@ float f=pow(1.-max(dot(N,E),0.),2.6);c+=aria*f*smoothstep(-.25,.5,l)*1.3;c=mix(c
 #include <colorspace_fragment>
 }`});
 export class Volo{
- constructor(scene,R,A,cfg){this.sc=scene;this.R=R;this.A=A;this.on=false;this.g=new T.Group();this.g.visible=false;scene.add(this.g);this.modo="terra";this.st={la:41.9*RAD,lo:12.5*RAD,alt:3000,psi:0,v:120};this.cmd={x:0,y:0,z:0};this.usc={x:0,y:0,z:0};this.bank=0;this.pit=0;this.seat=new T.Matrix4();this.off=new T.Vector3();this.testo="";this.tl=new T.TextureLoader();this.tx={};this.cabina=cfg?.cabina!==false;this.tasti={x:0,y:0,z:0,t:0};this.ev=()=>{};this.Kq=mob?2.1:3;this.vel=1;this.giro=null;this.hand=[{},{}]}
+ constructor(scene,R,A,cfg){this.sc=scene;this.R=R;this.A=A;this.on=false;this.g=new T.Group();this.g.visible=false;scene.add(this.g);this.modo="terra";this.st={la:41.9*RAD,lo:12.5*RAD,alt:3000,psi:0,v:120};this.cmd={x:0,y:0,z:0};this.usc={x:0,y:0,z:0};this.bank=0;this.pit=0;this.seat=new T.Matrix4();this.off=new T.Vector3();this.testo="";this.tl=new T.TextureLoader();this.tx={};this.cabina=cfg?.cabina!==false;this.tasti={x:0,y:0,z:0,t:0};this.ev=()=>{};this.Kq=mob?2:2.4;this.vel=1;this.giro=null;this.hand=[{},{}]}
  tex(n){return this.tx[n]||(this.tx[n]=(()=>{const t=this.tl.load(U+"pianeti/"+n+".webp");t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;t.wrapS=T.RepeatWrapping;return t})())}
  crea(){if(this.fatto)return;this.fatto=1;this.M=new Mappa(this);this.g.add(this.M.g);
   this.cielo=new T.Mesh(new T.SphereGeometry(1,48,32),cieloMat());this.cielo.frustumCulled=false;this.cielo.renderOrder=-10;this.cielo.material.uniforms.st.value=this.tex("stelle");this.g.add(this.cielo);

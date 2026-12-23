@@ -1111,7 +1111,7 @@ let buzz = () => { };
 const SES = {
   mode: null, state: 'menu', round: 0, t: 0, caption: '', capT: 0, kcal: 0, elapsed: 0, result: null, paused: false,
   start(mode) {
-    if (!CO.ok) { showCaption('Carico i lottatori…'); CO.pronti.then(() => { if (CO.ok) this.start(mode); }); return; }
+    if (!CO.ok) { showCaption('Carico i lottatori…'); if (this._att) return; this._att = 1; CO.pronti.then(() => { this._att = 0; if (CO.ok) this.start(mode); }); return; }
     this.cleanup(); this.mode = mode; this.round = 1; this.kcal = 0; this.elapsed = 0; P.punches = 0; P.hp = 100; P.down = false; P.fade = 0;
     mode.setup(); this.toIntro(); hideMenu(); placeHud(); this.paused = false;
     AU.music(!!(ST.music && mode.music)); AU.crowd(mode.crowd || 0.25);
@@ -2015,7 +2015,7 @@ function snapTurn(a) {
 
 /* ---------------- Pagina iniziale ---------------- */
 window.addEventListener('load', () => {
-  try { init(); CO.pronti = caricaCorpi().then(() => { GLOVES.forEach((g, i) => g.node.add(fareGuantone(i, i ? 'red' : 'blue', mat()))); CO.fatto = true; }).catch(e => { document.getElementById('err').textContent = 'Errore nel caricare i corpi: ' + e.message; }); } catch (e) { document.getElementById('err').textContent = 'Errore: ' + e.message; console.error(e); return; }
+  try { init(); CO.pronti = caricaCorpi().then(() => { GLOVES.forEach((g, i) => g.node.add(fareGuantone(i, i ? 'red' : 'blue', mat()))); CO.fatto = true; }).catch(e => { document.getElementById('err').textContent = 'Non riesco a scaricare i lottatori (' + e.message + '). Riprovo…'; setTimeout(() => location.reload(), 6000); }); } catch (e) { document.getElementById('err').textContent = 'Errore: ' + e.message; console.error(e); return; }
   const splash = document.getElementById('splash');
   setTimeout(() => splash.classList.add('out'), 2300); setTimeout(() => splash.style.display = 'none', 3100);
   const bVR = document.getElementById('bvr'), bPC = document.getElementById('bpc'), note = document.getElementById('xrnote');

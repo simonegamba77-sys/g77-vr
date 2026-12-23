@@ -3,7 +3,12 @@
    Corpi veri (Microsoft Rocketbox, licenza MIT) mossi dalle ossa, con caduta fisica. */
 const CO = { ok: false, R: [], N: {}, parti: {}, tex: {}, tinte: {} };
 const BN = 55;
-const urlC = f => (window.G77_FILE && window.G77_FILE[f]) || 'corpi/' + f;
+/* legge un file: da dentro la pagina (versione HTML unica, senza usare la rete) o dal sito, con piu' tentativi */
+async function leggi(f) {
+  const d = window.G77_FILE && window.G77_FILE[f];
+  if (d) { const i = d.indexOf(','), t = atob(d.slice(i + 1)), u = new Uint8Array(t.length); for (let k = 0; k < t.length; k++) u[k] = t.charCodeAt(k); return new Blob([u], { type: d.slice(5, d.indexOf(';')) }); }
+  let er; for (let k = 0; k < 6; k++) { try { const r = await fetch('corpi/' + f + (k ? '?r=' + Date.now() : ''), k ? { cache: 'reload' } : {}); if (!r.ok) throw new Error(f + ' risposta ' + r.status); return await r.blob(); } catch (e) { er = e; await new Promise(q => setTimeout(q, 400 * (k + 1))); } } throw er;
+}
 const qmat = (x, y, z) => { // base ortonormale -> quaternione
   const m00 = x[0], m10 = x[1], m20 = x[2], m01 = y[0], m11 = y[1], m21 = y[2], m02 = z[0], m12 = z[1], m22 = z[2], tr = m00 + m11 + m22; let s;
   if (tr > 0) { s = Math.sqrt(tr + 1) * 2; return [(m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, s / 4]; }
@@ -18,7 +23,7 @@ const qtwist = (q, ax) => { const d = q[0] * ax[0] + q[1] * ax[1] + q[2] * ax[2]
 const qpart = (q, k) => qnlerp([0, 0, 0, 1], q, k);
 
 async function caricaCorpi(base = 'corpi/') {
-  const b = await (await fetch(urlC('corpo.bin'))).arrayBuffer(), dv = new DataView(b), hl = dv.getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, hl))), o0 = 4 + hl;
+  const b = await new Response(await leggi('corpo.bin')).arrayBuffer(), dv = new DataView(b), hl = dv.getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, hl))), o0 = 4 + hl;
   CO.R = H.riposo; H.ossa.forEach((n, i) => CO.N[n] = i); CO.tinte = H.tinte; CO.base = base;
   for (const n in H.parti) {
     const [o, nv, ni] = H.parti[n], g = G(); g.c = []; g.j = []; g.w = [];
@@ -35,7 +40,7 @@ function texFile(f, opt = {}) {
   const k = f; if (CO.tex[k]) return CO.tex[k];
   const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(opt.nor ? [128, 128, 255, 255] : opt.vuoto || [150, 115, 95, 255])); t.mip = true; CO.tex[k] = t;
   CO.attesa = (CO.attesa || 0) + 1;
-  fetch(urlC(f)).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(im => {
+  leggi(f).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(im => {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     const w = opt.repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w);

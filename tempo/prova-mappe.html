@@ -1,0 +1,14 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Prova mappe</title><h1>Prova mappe</h1><pre id="o">attendi</pre><div id="i"></div><script>
+const d=new Date(Date.now()-2*864e5).toISOString().slice(0,10);
+const U={
+eoxA:"https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/11/727/1075.jpg",eoxB:"https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/11/727/1075.jpg",eox14:"https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/14/5820/8607.jpg",
+terra:"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/11/1075/727.png",
+gibsBM:"https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/3/2/4.jpeg",
+gibsOggi:"https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/"+d+"/GoogleMapsCompatible_Level9/3/2/4.jpg",
+gibsNotte:"https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/3/2/4.png",
+gibsLuci:"https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_CityLights_2012/default/GoogleMapsCompatible_Level8/3/2/4.jpg",
+luna:"https://trek.nasa.gov/tiles/Moon/EQ/LRO_WAC_Mosaic_Global_303ppd_v02/1.0.0/default/default028mm/3/3/8.jpg",luna7:"https://trek.nasa.gov/tiles/Moon/EQ/LRO_WAC_Mosaic_Global_303ppd_v02/1.0.0/default/default028mm/7/63/144.jpg",
+lunaDEM:"https://trek.nasa.gov/tiles/Moon/EQ/LRO_LOLA_Shade_Global_256ppd_v06/1.0.0/default/default028mm/3/3/8.png",lunaCol:"https://trek.nasa.gov/tiles/Moon/EQ/LRO_LOLA_ClrShade_Global_128ppd_v04/1.0.0/default/default028mm/3/3/8.png",
+marte:"https://trek.nasa.gov/tiles/Mars/EQ/Mars_Viking_MDIM21_ClrMosaic_global_232m/1.0.0/default/default028mm/3/3/8.jpg",
+iss:"https://api.wheretheiss.at/v1/satellites/25544"};
+(async()=>{const R=await Promise.all(Object.entries(U).map(async([k,u])=>{const t=performance.now();try{const r=await fetch(u,{mode:"cors"}),b=await r.blob();if(r.ok&&/image/.test(b.type)){const g=new Image();g.src=URL.createObjectURL(b);g.width=140;g.title=k;i.append(g)}return k+": "+r.status+" "+b.type+" "+b.size+" "+Math.round(performance.now()-t)+"ms"+(/json|text/.test(b.type)?" "+(await b.text()).slice(0,120):"")}catch(e){return k+": NO "+e.message}}));o.textContent="FATTO\n"+R.join("\n")})()</script>

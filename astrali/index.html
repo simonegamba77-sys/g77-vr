@@ -1034,6 +1034,7 @@ bindSettings();renderCards();fillRecSess();renderDiary();
 VOICE.load();try{speechSynthesis.onvoiceschanged=()=>VOICE.load()}catch(e){}
 setTimeout(()=>{const s=$("#splash");s.style.opacity=0;setTimeout(()=>s.remove(),950)},2700);
 </script>
+<script src="../lib/aggiorna.js"></script>
 <script src="../lib/voce.js"></script>
 <script src="../scenari/scenari.js"></script>
 <script type="module">
@@ -1081,7 +1082,7 @@ function build(){
   const W=1500,H=1000,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d"),tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
   const pan=new T.Mesh(new T.PlaneGeometry(1.95,1.3),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,depthTest:false}));pan.renderOrder=20;scene.add(pan);
   const FN='-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
-  let btns=[],hov=null,page="menu",sess=null,opt=null,place=true,first=true,dirty=true,last="",activeT=0,xs=null,splash=0,msg="",cat=0,gp=0,look=null,lookT=0;
+  let btns=[],hov=null,page="menu",sess=null,opt=null,place=true,first=true,dirty=true,last="",activeT=0,xs=null,splash=0,msg="",cat=0,gp=0,look=null,lookT=0,vocePr=false;
   const TH={},th=id=>{if(!TH[id]){const i=new Image();i.onload=()=>dirty=true;i.src=mini(id);TH[id]=i}return TH[id]};
   const rr=(x,y,w,h,r)=>{c.beginPath();c.roundRect(x,y,w,h,r)};
   const tx=(t,x,y,f,col,al)=>{c.font=f+" "+FN;c.fillStyle=col||"#f5f5f7";c.textAlign=al||"left";c.textBaseline="middle";c.fillText(t,x,y)};
@@ -1096,7 +1097,7 @@ function build(){
     dirty=false;
     if(page==="splash"){c.clearRect(0,0,W,H);btns=[];rr(620,250,260,260,58);c.fillStyle="#1c1c1e";c.fill();c.strokeStyle="#48484a";c.lineWidth=3;c.stroke();tx("G77",750,368,"800 100px","#fff","center");tx("VIAGGI ASTRALI",750,452,"600 25px","#aaa0ff","center");tx("G77 Viaggi Astrali",750,590,"700 66px","#fff","center");tx("by Simone Gamba",750,665,"400 38px","#c7c7cc","center")}
     else if(page==="menu"){bgp();tx("Dove vuoi andare?",46,64,"800 50px");tx(msg||"Mettiti comodo, meglio con le cuffie",46,116,"400 26px","#a1a1a6");exitB(1150,34,304,88);
-      const b=bg(),bi=info(b);bt("gal",46,152,900,96,"🏞  Paesaggi infiniti: "+ALLS.length+" scenari da esplorare",{bg:"#0a7d5a",hv:"#12b886",fs:34,w:800});bt("bgauto",962,152,492,96,bi?"Sfondo: "+(bi.nome.length>17?bi.nome.slice(0,16)+"…":bi.nome)+"  ✕":"Sfondo: segue la voce",{fs:28});
+      const b=bg(),bi=info(b);bt("gal",46,152,900,96,"🏞  Paesaggi infiniti: "+ALLS.length+" scenari da esplorare",{bg:"#0a7d5a",hv:"#12b886",fs:34,w:800});bt("voce",700,34,434,88,"🔊 Voce: "+(SET.voice==="@nicola"?"Nicola":"Sara")+" · ascolta",{bg:"#4a3fc0",fs:28,w:700});bt("bgauto",962,152,492,96,bi?"Sfondo: "+(bi.nome.length>17?bi.nome.slice(0,16)+"…":bi.nome)+"  ✕":"Sfondo: segue la voce",{fs:28});
       SESS.forEach((s,i)=>{const x=46+(i%2)*712,y=264+(i>>1)*86;bt("s"+i,x,y,696,78,"",{r:20});tx(s.em,x+46,y+41,"400 40px","#fff","center");let f=29;c.font="700 "+f+"px "+FN;while(f>20&&(c.font="700 "+f+"px "+FN,c.measureText(s.title).width>480))f--;tx(s.title,x+88,y+40,"700 "+f+"px");tx(fmtMin(estimate(s.build(defaultOpts(s)))),x+676,y+40,"500 24px","#a99bff","right")});
       tx("Impugnatura = porta il pannello davanti agli occhi, anche da sdraiato",750,968,"400 21px","#77777d","center")}
     else if(page==="gal"){bgp();tx("Paesaggi infiniti",46,62,"800 46px");bt("back",900,30,236,84,"← Menu",{fs:30});exitB(1150,30,304,84);CATS.forEach((k,i)=>{bt("c"+i,46+(i%5)*283,130+Math.floor(i/5)*72,274,62,k,{fs:25,sel:i===cat,r:18})});const L=cl(),n=9,m=Math.max(1,Math.ceil(L.length/n));if(gp>=m)gp=0;L.slice(gp*n,gp*n+n).forEach((o,i)=>card("g:"+o.id,o.id,46+(i%3)*474,288+Math.floor(i/3)*200,460,190,o.nome,bg()===o.id));if(m>1){bt("gp0",46,900,260,72,"◀ Prima",{fs:28});tx((gp+1)+" / "+m,750,936,"600 28px","#a1a1a6","center");bt("gp1",1194,900,260,72,"Dopo ▶",{fs:28})}}
@@ -1118,7 +1119,8 @@ function build(){
     if(page==="play"){activeT=performance.now();dirty=true} if(page==="look"&&!id){if(lookT<=0)place=true;lookT=9;dirty=true}
     if(!id)return;lookT=9;
     if(id==="exit"){xs&&xs.end();return}
-    if(id==="gal"){page="gal";M.show(null);place=true}
+    if(id==="voce"){SET.voice=vocePr&&SET.voice!=="@nicola"?"@nicola":"@sara";vocePr=true;saveSet();msg="…";dirty=true;G77Voce.parla(SET.voice.slice(1),"Ciao, sono la tua guida. Respira profondamente e preparati al viaggio.",{vol:Math.max(.5,SET.vv)}).then(ok=>{msg=ok?"Tocca ancora per cambiare voce":"La voce non parte: controlla internet e il volume del visore";dirty=true})}
+    else if(id==="gal"){page="gal";M.show(null);place=true}
     else if(/^c\d$/.test(id)&&page==="gal"){cat=+id.slice(1);gp=0}
     else if(id==="gp0"||id==="gp1"){const m=Math.ceil(cl().length/9);gp=(gp+(id==="gp1"?1:m-1))%m}
     else if(id.startsWith("g:"))guarda(id.slice(2));
@@ -1130,7 +1132,7 @@ function build(){
     else if(id==="back"){if(page==="look"){M.show(null);place=true;AE.close()}page="menu"}
     else if(id.startsWith("d:")){opt.k=id.slice(2);opt.dest=DEST[opt.k]}
     else if(id.startsWith("f:"))opt.freeHz=+id.slice(2);else if(id.startsWith("l:"))opt.len=+id.slice(2);else if(id.startsWith("a:"))opt.amb=id.slice(2);
-    else if(id==="go"){try{speechSynthesis.cancel()}catch(e){}msg="";page="play";place=true;activeT=performance.now();const go=()=>P.start(sess,opt).then(()=>{page="menu";msg="Viaggio concluso: uscendo dalla VR puoi scriverlo nel Diario";place=true;dirty=true});AE.ctx?AE.close().then(go):go()}
+    else if(id==="go"){G77Voce.ferma();try{speechSynthesis.cancel()}catch(e){}msg="";page="play";place=true;activeT=performance.now();const go=()=>P.start(sess,opt).then(()=>{page="menu";msg="Viaggio concluso: uscendo dalla VR puoi scriverlo nel Diario";place=true;dirty=true});AE.ctx?AE.close().then(go):go()}
     else if(id==="pause")P.togglePause();else if(id==="stop")P.stop();
     hov=null;dirty=true;const h=ev&&ev.gamepad&&ev.gamepad.hapticActuators&&ev.gamepad.hapticActuators[0];if(h&&h.pulse)h.pulse(.3,25)}
   const ray=new T.Raycaster(),q=new T.Quaternion(),v=new T.Vector3(),f=new T.Vector3(),up=new T.Vector3(),ob=new T.Object3D(),ctr=[];
@@ -1139,7 +1141,7 @@ function build(){
     k.addEventListener("selectstart",()=>press(k.userData.id,k.userData.src));k.addEventListener("squeezestart",()=>{place=true;activeT=performance.now();lookT=Math.max(lookT,8);dirty=true});scene.add(k);ctr.push(k)}
   let lt=0;
   function frame(t){
-    const dt=Math.min(.05,(t-lt)/1000||0);lt=t;
+    const dt=Math.max(0,Math.min(.05,(t-lt)/1000||0));lt=t;
     if(page==="splash"){splash-=dt;if(splash>2.4)place=true;if(splash<=0){page=P.playing?"play":"menu";dirty=true}}
     if(page==="look"){const a=lookT>0;lookT-=dt;if(hov)lookT=Math.max(lookT,3);if(a!==(lookT>0))dirty=true}
     M.hue=P.playing?((VIS.hueT%360)+360)%360:250;M.spd=P.playing?(P.paused?0:VIS.spdT):.3;giro(dt);M.tick(dt,{lum:P.playing&&/Sonno/.test($("#pPhase").textContent)?.45:1});

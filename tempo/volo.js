@@ -1,6 +1,6 @@
 /* G77 Volo - by Simone Gamba. Un globo vero in scala reale: dallo spazio fino ai tetti, con un aereo che va da solo e che si guida con le mani.
    Le foto e il rilievo arrivano in diretta da NASA, Copernicus/EOX, AWS Terrain, OpenStreetMap e dai servizi cartografici pubblici (vedi CREDITI.md). */
-import * as T from "../lib/three.js";import {LUOGHI,PILOTA} from "./luoghi.js?v=a19";import {mat,Cantiere} from "./vero.js";import {colosseo,eiffel} from "./costruzioni.js";import {centrale,duga} from "./cernobyl.js?v=a19";
+import * as T from "../lib/three.js";import {LUOGHI,PILOTA} from "./luoghi.js?v=a20";import {mat,Cantiere} from "./vero.js";import {colosseo,eiffel} from "./costruzioni.js";import {centrale,duga} from "./cernobyl.js?v=a20";
 const PI=Math.PI,RAD=PI/180,N=24,V1=N+1,U=new URL(".",import.meta.url).href;
 const mob=/Quest|OculusBrowser|Android|iPhone|iPad/i.test(navigator.userAgent),cl=(x,a,b)=>Math.max(a,Math.min(b,x)),sm=x=>x*x*(3-2*x),mix=(a,b,t)=>a+(b-a)*t;
 const M0=20037508.342789244;const riq=(z,x,y)=>{const s=2*M0/2**z;return[-M0+x*s,M0-(y+1)*s,-M0+(x+1)*s,M0-y*s].join(",")};
@@ -58,7 +58,7 @@ const ixG=(()=>{const o=[],q=(a,b,c,d)=>o.push(a,b,c,c,b,d);for(let j=0;j<N;j++)
 const PG=[];const geoT=(P,r)=>{let g=PG.pop();if(!g){g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(P,3));g.setAttribute("uv",new T.BufferAttribute(uvG.slice(),2));g.setIndex(new T.BufferAttribute(ixG.slice(),1))}else{g.attributes.position.array.set(P);g.attributes.position.needsUpdate=true}g.boundingSphere=new T.Sphere(new T.Vector3(),r);return g};
 const ecef=(la,lo,r)=>{const c=Math.cos(la);return[r*c*Math.cos(lo),r*Math.sin(la),-r*c*Math.sin(lo)]};
 /* --- la mappa a tasselli --- */
-class Mappa{constructor(V){this.V=V;this.g=new T.Group();this.g.matrixAutoUpdate=false;this.t=new Map();this.volo=0;this.n=0;this.f=0;this.W=[];this.cb=new Map();this.giro=0;for(let i=0;i<(mob?2:3);i++){const w=new Worker(U+"mappe.work.js?v=a19",{type:"module"});w.onmessage=e=>{const f=this.cb.get(e.data.id);this.cb.delete(e.data.id);f&&f(e.data)};w.onerror=e=>console.warn("mappe",e.message);this.W.push(w)}this.pronti=[];this.err=0;this.okN=0;this.ed=new Map();this.edN=0}
+class Mappa{constructor(V){this.V=V;this.g=new T.Group();this.g.matrixAutoUpdate=false;this.t=new Map();this.volo=0;this.n=0;this.f=0;this.W=[];this.cb=new Map();this.giro=0;for(let i=0;i<(mob?2:3);i++){const w=new Worker(U+"mappe.work.js?v=a20",{type:"module"});w.onmessage=e=>{const f=this.cb.get(e.data.id);this.cb.delete(e.data.id);f&&f(e.data)};w.onerror=e=>console.warn("mappe",e.message);this.W.push(w)}this.pronti=[];this.err=0;this.okN=0;this.ed=new Map();this.edN=0}
  corpo(k){this.svuota();this.k=k;this.B=CORPI[k];const{h,id,R,eq,hk,h0,h1,hd,hmax}=this.B;this.BM={h,id,R,eq,hk,h0,h1,hd,hmax};this.err=this.okN=0}
  strato(s){if(this.st===s)return;this.st=s;const vecchi=this.t;for(const q of vecchi.values())this.via(q);this.t=new Map()}
  svuota(){for(const q of this.t.values())this.via(q);this.t.clear();for(const e of this.ed.values())this.viaE(e);this.ed.clear();this.pronti.length=0}

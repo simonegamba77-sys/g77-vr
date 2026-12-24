@@ -2,7 +2,7 @@
 import sys,re,os,base64
 q=os.path.dirname(os.path.abspath(__file__));m=os.path.join(q,'..','martial');s=open(os.path.join(m,'index.html'),encoding='utf-8').read()
 def js(x):
-    f=x.group(1);p=os.path.normpath(os.path.join(m,f))
+    f=x.group(1).split('?')[0];p=os.path.normpath(os.path.join(m,f))
     if 'aggiorna' in f:return ''
     return '<script>\n'+open(p,encoding='utf-8').read().replace('</script','<\\/script')+'\n</script>'
 s=re.sub(r'<script src="([^"]+)"></script>',js,s)

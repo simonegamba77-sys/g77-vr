@@ -59,6 +59,7 @@ header svg{width:36px;flex:none}header b{font-size:18px}header .sp{flex:1}
 </div>
 <div id="bigvr"><button id="bigvrBtn">🥽 Entra in VR</button><small>Tocca fuori dal pulsante per restare in finestra</small></div>
 <div id="msg"></div>
+<script src="../lib/silenzio.js?v=1"></script>
 <script>
 /* G77: tieni premuto B o Y per un secondo = esci dalla VR (uguale in tutte le app) */
 (()=>{const x=navigator.xr;if(!x||!x.requestSession)return;const R=x.requestSession.bind(x);

@@ -1,5 +1,5 @@
 /* G77 Volo - by Simone Gamba. Lavora in disparte: scarica foto, rilievo ed edifici e prepara i pezzi di mondo, cosi' il visore non scatta. */
-import {Earcut} from "./earcut.js?v=a12";
+import {Earcut} from "./earcut.js?v=a13";
 const PI=Math.PI,N=24,V1=N+1;
 const cv=new OffscreenCanvas(256,256),cx=cv.getContext("2d",{willReadFrequently:true});
 const merc=y=>Math.atan(Math.sinh(PI*(1-2*y)));
@@ -11,10 +11,13 @@ const guasti=new Map();const casa=u=>u.split("/")[2];
 const buono=u=>{const g=guasti.get(casa(u));return!g||g.n<4||Date.now()>g.t};
 const esito=(u,ok,e)=>{const h=casa(u);if(ok)guasti.delete(h);else if(!(e>=400&&e<500)&&e!=="vuota"){const g=guasti.get(h)||{n:0,t:0};g.n++;g.t=Date.now()+45000;guasti.set(h,g)}};
 /* --- rilievo --- */
+/* toglie le "punte" sbagliate dei dati: pochi punti isolati molto piu' alti di tutto cio' che hanno intorno */
+function spunta(a,m){const r=4,th=r*m*1.5+70,q=[-r*257,-r*256,-r*255,-r,r,r*255,r*256,r*257],f=[];for(let y=r;y<256-r;y++)for(let x=r;x<256-r;x++){const k=y*256+x,h=a[k];if(h<th||h-a[k-r]<th||h-a[k+r]<th&&h-a[k-r*256]<th)continue;const n=q.map(d=>a[k+d]).sort((p,c)=>p-c);if(h-n[5]>th)f.push(k,(n[2]+n[3]+n[4])/3)}for(let i=0;i<f.length;i+=2)a[f[i]]=f[i+1];if(f.length)/* e il bordo della punta */for(let i=0;i<f.length;i+=2)for(let b=-3;b<=3;b++)for(let c=-3;c<=3;c++){const k=f[i]+b*256+c;if(k>=0&&k<65536&&a[k]-f[i+1]>th*.35)a[k]=f[i+1]}return f.length/2}
 const HC=new Map();
 function alt(B,z,x,y){const k=B.id+z+"/"+x+"/"+y;let p=HC.get(k);if(p){HC.delete(k);HC.set(k,p);return p}
  p=(async()=>{let a=null;for(let i=0;i<2&&!a;i++)try{const u=B.h.replace("{z}",z).replace("{x}",x).replace("{y}",y),b=await foto(u,null,12000);cx.globalCompositeOperation="copy";cx.drawImage(b,0,0,256,256);b.close();const d=cx.getImageData(0,0,256,256).data;a=new Float32Array(65536);
    if(B.hk==="t")for(let i=0;i<65536;i++){const j=i*4,h=d[j]*256+d[j+1]+d[j+2]/256-32768;a[i]=h<0?(h>-440&&B.sotto?h:0):h>8900?0:h}
+   if(B.hk==="t")spunta(a,40075017*Math.cos(merc((y+.5)/2**z))/2**z/256);
    else{const o=new Float32Array(65536);for(let i=0;i<65536;i++)o[i]=B.h0+d[i*4]/255*(B.h1-B.h0);const r=2;/* toglie i gradini */for(let q=0;q<2;q++){for(let y=0;y<256;y++)for(let x=0;x<256;x++){let s=0,n=0;for(let e=-r;e<=r;e++){const X=x+e;if(X<0||X>255)continue;s+=o[y*256+X];n++}a[y*256+x]=s/n}for(let y=0;y<256;y++)for(let x=0;x<256;x++){let s=0,n=0;for(let e=-r;e<=r;e++){const Y=y+e;if(Y<0||Y>255)continue;s+=a[Y*256+x];n++}o[y*256+x]=s/n}}a=o}}catch(e){}
   if(!a){HC.delete(k)}return a})();HC.set(k,p);if(HC.size>70){const f=HC.keys().next().value;HC.delete(f)}return p}
 const camp=(a,u,v)=>{u=Math.min(254.999,Math.max(0,u*256-.5));v=Math.min(254.999,Math.max(0,v*256-.5));const i=u|0,j=v|0,f=u-i,g=v-j,k=j*256+i;return(a[k]*(1-f)+a[k+1]*f)*(1-g)+(a[k+256]*(1-f)+a[k+257]*f)*g};

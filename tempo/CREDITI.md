@@ -67,3 +67,9 @@ Mappe scaricate in diretta mentre voli:
 
 Hiroshima, Nagasaki, Chernobyl e Duga sono ricostruzioni: terreno e rilievo sono quelli di oggi; nubi, centrale e antenna sono modelli originali.
 Earcut: licenza ISC (Mapbox), versione inclusa in three.js (MIT).
+
+## Esplosioni (riprese e foto vere)
+- Scoppio di Hiroshima e Nagasaki: filmato del test "Grable", Nevada, 25 maggio 1953 - U.S. Department of Energy, pubblico dominio (Wikimedia Commons, "Operation Upshot test.ogv"). Ritagliato, rallentato e corretto nei colori.
+- Nube di Hiroshima, 6 agosto 1945: foto di George R. Caron, pubblico dominio (Wikimedia Commons, "Atomic cloud over Hiroshima.jpg"). Ritagliata, colorata e animata.
+- Nube di Nagasaki, 9 agosto 1945: foto di Charles Levy, U.S. National Archives, pubblico dominio (Wikimedia Commons, "Nagasakibomb.jpg"). Ritagliata, colorata e animata.
+- Fuoco del reattore di Chernobyl: "Paroxysm at Etna, 16-17 November 2013" di Boris Behncke, licenza CC BY 3.0 (https://creativecommons.org/licenses/by/3.0), Wikimedia Commons. Ritagliato e montato in ciclo. Non esistono filmati di quella notte a Chernobyl: queste riprese sono dell'Etna.

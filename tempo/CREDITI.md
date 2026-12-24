@@ -73,3 +73,7 @@ Earcut: licenza ISC (Mapbox), versione inclusa in three.js (MIT).
 - Nube di Hiroshima, 6 agosto 1945: foto di George R. Caron, pubblico dominio (Wikimedia Commons, "Atomic cloud over Hiroshima.jpg"). Ritagliata, colorata e animata.
 - Nube di Nagasaki, 9 agosto 1945: foto di Charles Levy, U.S. National Archives, pubblico dominio (Wikimedia Commons, "Nagasakibomb.jpg"). Ritagliata, colorata e animata.
 - Fuoco del reattore di Chernobyl: "Paroxysm at Etna, 16-17 November 2013" di Boris Behncke, licenza CC BY 3.0 (https://creativecommons.org/licenses/by/3.0), Wikimedia Commons. Ritagliato e montato in ciclo. Non esistono filmati di quella notte a Chernobyl: queste riprese sono dell'Etna.
+
+## Hiroshima e Nagasaki di allora
+- Foto aeree storiche: Geospatial Information Authority of Japan (GSI), tavolette "ort_USA10" (1945-1950, riprese dell'esercito americano, zona di Hiroshima) e "ort_old10" (1961-1969, zona di Nagasaki e dintorni di Hiroshima). https://maps.gsi.go.jp/development/ichiran.html
+- Colori: Sentinel-2 cloudless 2016 di EOX. I quartieri di oggi sono tolti e la linea di costa e' disegnata a mano dalle foto storiche: e' una ricostruzione, non una fotografia a colori dell'epoca.

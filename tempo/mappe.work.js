@@ -1,5 +1,5 @@
 /* G77 Volo - by Simone Gamba. Lavora in disparte: scarica foto, rilievo ed edifici e prepara i pezzi di mondo, cosi' il visore non scatta. */
-import {Earcut} from "./earcut.js?v=a9";
+import {Earcut} from "./earcut.js?v=a10";
 const PI=Math.PI,N=24,V1=N+1;
 const cv=new OffscreenCanvas(256,256),cx=cv.getContext("2d",{willReadFrequently:true});
 const merc=y=>Math.atan(Math.sinh(PI*(1-2*y)));

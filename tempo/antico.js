@@ -6,7 +6,7 @@ const eox=(z,x,y)=>`https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/defaul
 const MARE=[
 [[132.355,34.357],[132.385,34.3655],[132.39,34.374],[132.401,34.377],[132.404,34.366],[132.415,34.357],[132.415,34.335],[132.355,34.335]],
 [[132.424,34.356],[132.436,34.3585],[132.437,34.362],[132.447,34.365],[132.4575,34.366],[132.458,34.358],[132.456,34.353],[132.452,34.34],[132.43,34.335],[132.42,34.345]],
-[[132.463,34.362],[132.475,34.364],[132.495,34.363],[132.505,34.362],[132.53,34.362],[132.53,34.345],[132.505,34.352],[132.49,34.352],[132.484,34.35],[132.476,34.349],[132.465,34.352]],
+[[132.463,34.362],[132.475,34.364],[132.495,34.363],[132.507,34.3615],[132.515,34.356],[132.516,34.349],[132.505,34.349],[132.49,34.352],[132.484,34.35],[132.476,34.349],[132.465,34.352]],
 [[129.818,32.7195],[129.828,32.734],[129.836,32.73],[129.838,32.72],[129.824,32.712]],[[129.824,32.7005],[129.833,32.704],[129.836,32.695],[129.84,32.684],[129.822,32.688]]];
 const X=(lo,z)=>(lo+180)/360*2**z,Y=(la,z)=>(1-Math.asinh(Math.tan(la*PI/180))/PI)/2*2**z;
 /* zone con foto storiche: serie, ovest, sud, est, nord */
@@ -21,14 +21,16 @@ const camp=(a,u,v)=>{u=cl(u*256+.5,0,256.99);v=cl(v*256+.5,0,256.99);const i=u|0
 export async function antico(z,x,y){const n=256,b=await img(eox(z,x,y));if(!b)throw"nofoto";const[c,g]=tela(n,n);g.drawImage(b,0,0,n,n);if(z<8)return c.transferToImageBitmap();
  const I=g.getImageData(0,0,n,n),S=I.data;/* colori larghi, senza i dettagli di oggi: dal pezzo e dai vicini di livello superiore */
  const zb=Math.max(8,z-3),f=2**(z-zb),bx=x/f,by=y/f,[cb,gb]=tela(n,n);{const X0=Math.floor(bx),Y0=Math.floor(by),q=256/f;const p=await img(eox(zb,X0,Y0));gb.imageSmoothingQuality="high";gb.drawImage(b,0,0,n,n);if(p&&f>1){const[t,h]=tela(300,300);h.drawImage(p,22,22,256,256);gb.globalAlpha=.75;gb.filter="blur(5px)";gb.drawImage(p,(bx-X0)*256-4,(by-Y0)*256-4,q+8,q+8,-4*n/q,-4*n/q,n+8*n/q,n+8*n/q);gb.filter="none";gb.globalAlpha=1;p.close()}}b.close();const L=gb.getImageData(0,0,n,n).data;
- /* mare di allora */const[cm,gm]=tela(n,n);gm.fillStyle="#fff";gm.filter=`blur(${Math.max(.6,2**(z-13)*1.5)}px)`;let c1=0;for(const P of MARE){gm.beginPath();P.forEach(([o,a],i)=>{const u=(X(o,z)-x)*n,v=(Y(a,z)-y)*n;i?gm.lineTo(u,v):gm.moveTo(u,v)});gm.closePath();gm.fill();c1=1}const Q=gm.getImageData(0,0,n,n).data;
+ /* mare di allora */const[cm,gm]=tela(n,n);gm.fillStyle="#fff";gm.filter=`blur(${Math.max(.6,2**(z-13)*3.2)}px)`;let c1=0;for(const P of MARE){gm.beginPath();P.forEach(([o,a],i)=>{const u=(X(o,z)-x)*n,v=(Y(a,z)-y)*n;i?gm.lineTo(u,v):gm.moveTo(u,v)});gm.closePath();gm.fill();c1=1}const Q=gm.getImageData(0,0,n,n).data;
  /* foto storiche */const w0=x/2**z*360-180,e0=(x+1)/2**z*360-180,la=q=>Math.atan(Math.sinh(PI*(1-2*q/2**z)))*180/PI,s0=la(y+1),n0=la(y);const F=z<10?[]:(await Promise.all(SER.filter(s=>w0<s[3]&&e0>s[1]&&s0<s[4]&&n0>s[2]).map(async s=>{const f=2**(z-10),X0=Math.floor(x/f),Y0=Math.floor(y/f);const[h,m]=await Promise.all([img(gsi(s[0],z,x,y)),media(s[0],X0,Y0)]);if(!h)return null;const[t,k]=tela(n,n);k.drawImage(h,0,0,n,n);h.close();return{d:k.getImageData(0,0,n,n).data,m,u:x/f-X0,v:y/f-Y0,q:1/f}}))).filter(Boolean);
+ /* acqua di oggi, con i fiumi resi continui sotto i ponti */const AC=new Float32Array(n*n);for(let i=0;i<n*n;i++){const k=i*4,R=S[k],G=S[k+1],B=S[k+2],l=(R+G+B)/3;AC[i]=ss(-1,5,B-G)*ss(96,66,l)*ss(4,12,B-R)}if(z>=12){const q=z>13?3:2,T=new Float32Array(n*n);for(const[A,o]of[[1,Math.max],[1,Math.min]]){for(let j=0;j<n;j++)for(let i=0;i<n;i++){let v=AC[j*n+i];for(let e=-q;e<=q;e++){const X=i+e;if(X>=0&&X<n)v=o(v,AC[j*n+X])}T[j*n+i]=v}for(let j=0;j<n;j++)for(let i=0;i<n;i++){let v=T[j*n+i];for(let e=-q;e<=q;e++){const Y=j+e;if(Y>=0&&Y<n)v=o(v,T[Y*n+i])}AC[j*n+i]=v}}}
+ const hs=(a,b)=>{const q=Math.sin(a*127.1+b*311.7)*43758.5453;return q-Math.floor(q)},vn=(a,b)=>{const i=Math.floor(a),j=Math.floor(b);let f=a-i,g=b-j;f=f*f*(3-2*f);g=g*g*(3-2*g);return(hs(i,j)*(1-f)+hs(i+1,j)*f)*(1-g)+(hs(i,j+1)*(1-f)+hs(i+1,j+1)*f)*g};
  let s=(x*73856093^y*19349663)>>>0;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=(j*n+i)*4;let r=S[k],G=S[k+1],B=S[k+2];const lr=L[k],lg=L[k+1],lb=L[k+2],lum=(r+G+B)/3,LL=(lr+lg+lb)/3;
-  /* acqua vera di oggi e mare di allora */let ac=ss(-1,5,B-G)*ss(96,66,lum)*ss(4,12,B-r);const ma=Q[k+3]/255;
+  /* acqua vera di oggi e mare di allora */let ac=AC[j*n+i];const ma=Q[k+3]/255;
   /* quartieri moderni: grigi e chiari */const cr=Math.max(lr,lg,lb)-Math.min(lr,lg,lb),ur=ss(34,14,cr)*ss(52,78,LL)*(1-ac);
-  let tr=lr*(1-ur)+124*ur,tg=lg*(1-ur)+113*ur,tb=lb*(1-ur)+92*ur;
+  /* citta' di legno e tegole scure al centro, orti e risaie intorno */let ca=0;if(ur>.02){const wx=(x+i/n)*2**(14-z),wy=(y+j/n)*2**(14-z),dc=Math.min(Math.hypot(wx-14220.1,wy-6523.4)/1.7,Math.hypot(wx-14102.4,wy-6612.4)/1.3);ca=ss(.8,1.5,dc+vn(wx*3,wy*3)*.5-.25)*(.35+.65*ss(.3,.7,vn(wx*7+9,wy*7)))}const hr=108-14*ca,hg=99+4*ca,hb=84-22*ca;let tr=lr*(1-ur)+hr*ur,tg=lg*(1-ur)+hg*ur,tb=lb*(1-ur)+hb*ur;
   let v=0,al=0;for(const f of F){const a=f.d[k+3]/255;if(a<.5)continue;const u=f.u+(i+.5)/n*f.q,w=f.v+(j+.5)/n*f.q,m=camp(f.m.m,u,w),e=camp(f.m.v,u,w);v=cl((f.d[k]-m)/(e*1.5+16),-2.1,2.1);al=1}
   if(al){const t=1+v*(v>0?.40:.34);tr=tr*t+4;tg=tg*t+4;tb=tb*t+3}else{/* fuori dalle foto storiche: campi e case basse al posto della citta' */const q=lum/Math.max(20,LL);s=(s*1664525+1013904223)>>>0;const no=.93+(s>>>24)/255*.14,t=cl(q,.55,1.3);tr=(tr*(1-ur)*q+ur*tr*.86*(.55+.45*t)*no)||tr;tg=tg*(1-ur)*q+ur*tg*.92*(.55+.45*t)*no;tb=tb*(1-ur)*q+ur*tb*.8*(.55+.45*t)*no}
-  const o=al?cl(v,-1,1)*2:0;r=tr*(1-ac)+r*ac;G=tg*(1-ac)+G*ac;B=tb*(1-ac)+B*ac;if(ma>0){r=r*(1-ma)+(19+o)*ma;G=G*(1-ma)+(35+o)*ma;B=B*(1-ma)+(54+o)*ma}S[k]=r;S[k+1]=G;S[k+2]=B}
+  const o=al?cl(v,-1,1)*2:0;r=tr*(1-ac)+r*ac;G=tg*(1-ac)+G*ac;B=tb*(1-ac)+B*ac;if(ma>0){r=r*(1-ma)+(30+o)*ma;G=G*(1-ma)+(50+o)*ma;B=B*(1-ma)+(64+o)*ma}S[k]=r;S[k+1]=G;S[k+2]=B}
  g.putImageData(I,0,0);return c.transferToImageBitmap()}

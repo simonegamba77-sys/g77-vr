@@ -1,5 +1,6 @@
 /* G77 Volo - by Simone Gamba. Lavora in disparte: scarica foto, rilievo ed edifici e prepara i pezzi di mondo, cosi' il visore non scatta. */
-import {Earcut} from "./earcut.js?v=a16";
+import {antico} from "./antico.js?v=a16";
+import {Earcut} from "./earcut.js?v=a17";
 const PI=Math.PI,N=24,V1=N+1;
 const cv=new OffscreenCanvas(256,256),cx=cv.getContext("2d",{willReadFrequently:true});
 const merc=y=>Math.atan(Math.sinh(PI*(1-2*y)));
@@ -27,7 +28,7 @@ const ecef=(la,lo,r,o,i)=>{const c=Math.cos(la);o[i]=r*c*Math.cos(lo);o[i+1]=r*M
 /* --- un tassello --- */
 async function tassello(m){const{B,z,x,y}=m,ab=new AbortController();vivi.set(m.id,ab);try{
  const q=quota(B,z,x,y);let bm=null,src=-1;
- if(m.dis){bm=await dipinto(m);src=0}
+ if(m.antico){bm=await antico(z,x,y);src=0}else if(m.dis){bm=await dipinto(m);src=0}
  for(let i=0;i<m.u.length&&!bm;i++){const u=m.u[i];if(!u||!buono(u)&&i<m.u.length-1)continue;try{const b=await foto(u,ab.signal,i<m.u.length-1?7000:14000);
    if(m.ctrl&&i<m.u.length-1){cx.globalCompositeOperation="copy";cx.drawImage(b,0,0,16,16);const d=cx.getImageData(0,0,16,16).data;let w=0;for(let k=0;k<1024;k+=4){const s=d[k]+d[k+1]+d[k+2];if(s>756||s<6||d[k+3]<200)w++}if(w>20){b.close();throw"vuota"}}
    esito(u,1);bm=b;src=i}catch(e){if(ab.signal.aborted)throw"via";esito(u,0,e)}}

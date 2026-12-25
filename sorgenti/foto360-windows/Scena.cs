@@ -16,6 +16,8 @@ namespace G77Foto360
     static class Scena
     {
         const int W = 1536, H = 768;
+        /* il PC resta acceso finche' si ricostruisce (lo schermo puo' spegnersi) */
+        [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint f);
         public static bool InCorso;
         static volatile bool stop;
         static Process ora;
@@ -397,7 +399,7 @@ namespace G77Foto360
         static string Durata(double min) { return min < 90 ? Math.Max(1, (int)min) + " minuti" : (min / 60).ToString("0.0") + " ore"; }
         public static void Tutte(Action<string> dico, Action fatta)
         {
-            InCorso = true; stop = false; int ko = 0, n = 0, difila = 0;
+            InCorso = true; stop = false; int ko = 0, n = 0, difila = 0; SetThreadExecutionState(0x80000001);
             try
             {
                 string m = Cartella(), sd = Prepara(m, dico); List<Voce> tutte = Foto.Lista(), da = tutte.FindAll(delegate (Voce v) { return FilePronto(v) == null || DaRifare(v); });
@@ -416,7 +418,7 @@ namespace G77Foto360
                 dico((stop ? "Fermato. " : "Finito. ") + "Scenari pronti: " + pronte + " di " + tutte.Count + (ko > 0 ? " (" + ko + " non riusciti)" : "") + ".");
             }
             catch (OperationCanceledException) { dico("Fermato: riprendera' da qui."); }
-            finally { InCorso = false; }
+            finally { InCorso = false; SetThreadExecutionState(0x80000000); }
         }
         /* per le prove automatiche: tutto quello che non richiede la scheda video */
         public static void Prova(string foto, string dove)

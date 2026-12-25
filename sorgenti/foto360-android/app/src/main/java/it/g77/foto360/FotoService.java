@@ -32,11 +32,12 @@ public class FotoService extends Service {
         Notification n = new Notification.Builder(this, "foto").setContentTitle("G77 Foto 360").setContentText("Le tue foto sono pronte").setSmallIcon(R.mipmap.ic_launcher).build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC); else startForeground(1, n);
         if (server == null) {
-            File d = getExternalFilesDir(null);
+            File d = new File(getFilesDir(), "dati"); d.mkdirs();
             server = new Server(d) { @Override protected InputStream web(String p) { try { return getAssets().open("web/" + p); } catch (IOException e) { return null; } } };
             try { server.avvia(); } catch (IOException e) { Log.e("G77Foto360", "server", e); server = null; stopSelf(); return START_NOT_STICKY; }
             h.postDelayed(guardia, 60000);
         }
+        if (i != null && i.getStringExtra("chiave") != null) server.chiave = i.getStringExtra("chiave");
         server.ultima = System.currentTimeMillis();
         return START_NOT_STICKY;
     }

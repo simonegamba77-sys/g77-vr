@@ -13,6 +13,8 @@ public abstract class Server {
     public static final int PORTA = 8787;
     private final File cartella;
     private ServerSocket s;
+    /** parola segreta data dal cavo USB: senza, nessuno puo' scrivere */
+    public volatile String chiave;
     public volatile long ultima = System.currentTimeMillis();
 
     public Server(File cartella) { this.cartella = cartella; }
@@ -45,16 +47,20 @@ public abstract class Server {
 
     private void rispondi(Socket c) throws IOException {
         c.setSoTimeout(15000); InputStream in = new BufferedInputStream(c.getInputStream()); String r = riga(in); if (r == null) return;
-        String host = "", orig = "", l;
-        while ((l = riga(in)) != null && l.length() > 0) { String m = l.toLowerCase(Locale.ROOT); if (m.startsWith("host:")) host = m.substring(5).trim(); else if (m.startsWith("origin:")) orig = m.substring(7).trim(); }
+        String host = "", orig = "", mia = "", l; long lung = -1;
+        while ((l = riga(in)) != null && l.length() > 0) { String m = l.toLowerCase(Locale.ROOT); if (m.startsWith("host:")) host = m.substring(5).trim(); else if (m.startsWith("origin:")) orig = m.substring(7).trim(); else if (m.startsWith("x-g77:")) mia = l.substring(6).trim(); else if (m.startsWith("content-length:")) lung = Long.parseLong(m.substring(15).trim()); }
         String[] p = r.split(" "); if (p.length < 2) return; String u = URLDecoder.decode(p[1].split("\\?")[0].replace("+", "%2B"), "UTF-8");
         ultima = System.currentTimeMillis(); OutputStream o = new BufferedOutputStream(c.getOutputStream(), 65536);
         boolean mio = host.matches("(localhost|127\\.0\\.0\\.1)(:[0-9]+)?") && (orig.isEmpty() || orig.equals("http://" + host));
         if (!mio || u.contains("..") || u.contains("\\")) { manda(o, "403 Forbidden", "text/plain", -1, new ByteArrayInputStream(new byte[0]), p[0]); return; }
+        if (p[0].equals("PUT")) {
+            boolean ok = chiave != null && chiave.length() >= 16 && chiave.equals(mia) && lung >= 0; if (ok) ok = salva(u, in, lung);
+            manda(o, ok ? "200 OK" : "403 Forbidden", "text/plain", 0, new ByteArrayInputStream(new byte[0]), p[0]); return;
+        }
         InputStream d = null; long n = -1; String tipo = "application/octet-stream";
         if (u.equals("/conta")) { byte[] b = conta().getBytes("UTF-8"); d = new ByteArrayInputStream(b); n = b.length; tipo = "text/plain"; }
         else if (u.equals("/lista.json") || u.matches("/foto/[0-9]+") || u.matches("/migliorata/[0-9A-F]{24}")) {
-            File f = u.startsWith("/migliorata/") ? new File(cartella, "migliorate/" + u.substring(12) + ".jpg") : new File(cartella, u.substring(1));
+            File f = file(u);
             if (f.isFile()) { d = new FileInputStream(f); n = f.length(); }
             else if (u.equals("/lista.json")) { byte[] b = "{\"lavora\":false,\"foto\":[]}".getBytes("UTF-8"); d = new ByteArrayInputStream(b); n = b.length; }
             tipo = u.equals("/lista.json") ? "application/json" : u.startsWith("/m") ? "image/jpeg" : tipo;
@@ -63,6 +69,19 @@ public abstract class Server {
             tipo = f.endsWith(".html") ? "text/html; charset=utf-8" : f.endsWith(".js") || f.endsWith(".mjs") ? "text/javascript; charset=utf-8" : f.endsWith(".wasm") ? "application/wasm" : f.endsWith(".png") ? "image/png" : f.endsWith(".json") ? "application/json" : tipo;
         }
         if (d == null) manda(o, "404 Not Found", "text/plain", 0, new ByteArrayInputStream(new byte[0]), p[0]); else try { manda(o, "200 OK", tipo, n, d, p[0]); } finally { d.close(); }
+    }
+
+    private File file(String u) { return u.startsWith("/migliorata/") ? new File(cartella, "migliorate/" + u.substring(12) + ".jpg") : new File(cartella, u.substring(1)); }
+
+    /** riceve un file dal PC; "/svuota" toglie le foto di prima */
+    private boolean salva(String u, InputStream in, long n) throws IOException {
+        for (String c : new String[]{"foto", "migliorate"}) { File k = new File(cartella, c); if (u.equals("/svuota")) { File[] l = k.listFiles(); if (l != null) for (File f : l) f.delete(); } k.mkdirs(); }
+        if (u.equals("/svuota")) { new File(cartella, "lista.json").delete(); return true; }
+        if (!u.equals("/lista.json") && !u.matches("/foto/[0-9]+") && !u.matches("/migliorata/[0-9A-F]{24}")) return false;
+        File f = file(u), t = new File(cartella, "arrivo-" + Thread.currentThread().getId()); long m = 0; byte[] b = new byte[65536]; int k;
+        FileOutputStream o = new FileOutputStream(t);
+        try { while (m < n && (k = in.read(b, 0, (int) Math.min(b.length, n - m))) > 0) { o.write(b, 0, k); m += k; } } finally { o.close(); }
+        if (m != n) { t.delete(); return false; } f.delete(); return t.renameTo(f);
     }
 
     private void manda(OutputStream o, String stato, String tipo, long n, InputStream d, String metodo) throws IOException {

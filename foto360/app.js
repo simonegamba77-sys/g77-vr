@@ -63,7 +63,7 @@ let mig=false;async function migliorate(j){if(mig)return;mig=true;let vuoti=0;tr
    if(da.length)fetch(PC+"fatto?n="+F.size,{cache:"no-store"}).catch(()=>{});
    if([...per.values()].every(p=>p.m))break;vuoti=j.lavora||da.length?0:vuoti+1;await dorme(6000);j=await(await fetch(PC+"lista.json",{cache:"no-store"})).json()}}catch(e){}finally{mig=false;if(!busyImp&&!inFondo)busy()}}
 $("#agg").onclick=$("#agg2").onclick=()=>$("#file").click();$("#file").onchange=e=>{daFile(e.target.files);e.target.value=""};$("#pc").onclick=$("#pc2").onclick=()=>daPC();
-$("#svuota").onclick=async()=>{if(!confirm("Tolgo tutte le foto dall'app? Gli originali sul PC restano dove sono."))return;await fai("readwrite",s=>s.clear());F.clear();rifai()};
+$("#usb").onclick=()=>{location.href=PC+"foto360/?pc=1&vr=1"};$("#svuota").onclick=async()=>{if(!confirm("Tolgo tutte le foto dall'app? Gli originali sul PC restano dove sono."))return;await fai("readwrite",s=>s.clear());F.clear();rifai()};
 let tr=0;addEventListener("dragenter",e=>{e.preventDefault();tr++;$("#zona").classList.add("on")});addEventListener("dragleave",()=>{if(--tr<=0){tr=0;$("#zona").classList.remove("on")}});addEventListener("dragover",e=>e.preventDefault());addEventListener("drop",e=>{e.preventDefault();tr=0;$("#zona").classList.remove("on");daFile(e.dataTransfer.files)});
 
 /* ---------------- scena ---------------- */
@@ -206,4 +206,4 @@ window.G77Foto={S,F,R,U,cam,scena,galleria,pannello,get G(){return G},get cur(){
  try{for(const f of await fai("readonly",s=>s.getAll()))F.set(f.id,f)}catch(e){console.warn(e)}
  rifai();S.i=Math.min(store.get("ultima",0),Math.max(0,G.length-1));
  if("serviceWorker"in navigator&&!LOCALE)navigator.serviceWorker.register("sw.js").catch(()=>{});
- let ok=false;if(LOCALE||Q.has("pc"))for(let i=0;i<200&&!(ok=await daPC(true));i++){if(!S.vista&&!R.xr.isPresenting)busy("Aspetto le foto dal PC… Se il visore lo chiede, premi Consenti",(i%10)/10);await dorme(2500)}if(!ok){busy();calcolaTutte()}})();
+ const quest=/OculusBrowser|Quest/i.test(navigator.userAgent);let ok=false;/* nel visore, se non ci sono ancora foto, le chiede da solo al PC collegato col cavo */if(LOCALE||Q.has("pc")||quest&&!F.size)for(let i=0;i<400&&!(ok=await daPC(true));i++){if(!S.vista&&!R.xr.isPresenting)busy("Aspetto le foto dal PC… Se il visore lo chiede, premi Consenti",(i%10)/10);if(i>=5&&!LOCALE&&quest)$("#usb").hidden=false;if(F.size&&!Q.has("pc")&&!LOCALE)break;await dorme(2500)}$("#usb").hidden=true;if(!ok){busy();calcolaTutte()}})();

@@ -22,7 +22,7 @@ jobs:
           B=build; rm -rf $B; mkdir -p $B/gen $B/classes $B/dex out
           W=$P/app/src/main/assets/web; mkdir -p $W/lib; cp -r foto360 $W/; cp lib/three.js lib/aggiorna.js $W/lib/
           $BT/aapt2 compile --dir $P/app/src/main/res -o $B/res.zip
-          $BT/aapt2 link -A $P/app/src/main/assets -o $B/base.apk -I $JAR --manifest $P/compila/AndroidManifest.xml --java $B/gen --min-sdk-version 29 --target-sdk-version 34 --version-code 30 --version-name 2.0 $B/res.zip
+          $BT/aapt2 link -A $P/app/src/main/assets -o $B/base.apk -I $JAR --manifest $P/compila/AndroidManifest.xml --java $B/gen --min-sdk-version 29 --target-sdk-version 34 --version-code 31 --version-name 2.1 $B/res.zip
           javac -nowarn -source 11 -target 11 -encoding UTF-8 -cp $JAR -d $B/classes $P/app/src/main/java/it/g77/foto360/*.java $B/gen/it/g77/foto360/R.java
           jar cf $B/classes.jar -C $B/classes .
           $BT/d8 --release --min-api 29 --lib $JAR --output $B/dex $B/classes.jar

@@ -23,12 +23,13 @@ import android.widget.Toast;
  * le tue foto a 360 gradi.
  */
 public class MainActivity extends Activity {
-    static final String URL = "https://simonegamba77-sys.github.io/g77-vr/foto360/";
+    static final String URL = "http://localhost:" + Server.PORTA + "/foto360/";
     private boolean opened = false;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        startForegroundService(new Intent(this, FotoService.class));
         float dp = getResources().getDisplayMetrics().density;
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -86,7 +87,7 @@ public class MainActivity extends Activity {
         new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override
             public void run() { if (!opened) openVR(); }
-        }, 2000);
+        }, 2300);
     }
 
     private void openVR() {

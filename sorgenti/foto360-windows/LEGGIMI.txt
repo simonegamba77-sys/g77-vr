@@ -1,11 +1,12 @@
-﻿G77 Foto 360 1.2  -  by Simone Gamba
+﻿G77 Foto 360 1.3  -  by Simone Gamba
 ===============================================================
 Entra dentro le tue foto: ti girano tutto intorno, con la profondita' di un luogo vero.
 
 METTERE LE FOTO NEL VISORE
 1. Collega il Quest al PC con il cavo USB.
 2. Apri G77 Foto 360 e premi "Metti le foto nel visore".
-Dopo la prima volta le foto restano nel visore: il PC non serve piu'.
+Funziona anche con il visore appoggiato. Quando dice FATTO puoi staccare il cavo:
+le foto restano nell'app e il PC non serve piu'.
 
 NEL VISORE
 Grilletto: apre e chiude il pannello      Levetta destra/sinistra: foto dopo/prima

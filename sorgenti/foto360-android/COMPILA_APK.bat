@@ -49,6 +49,11 @@ echo  Build-tools: %BT%
 echo  Piattaforma: %JAR%
 echo.
 
+if not exist "%DIR%app\src\main\assets\web\foto360\index.html" if exist "%DIR%..\..\foto360\index.html" (
+  xcopy /e /i /y /q "%DIR%..\..\foto360" "%DIR%app\src\main\assets\web\foto360" >nul
+  xcopy /i /y /q "%DIR%..\..\lib\three.js" "%DIR%app\src\main\assets\web\lib\" >nul
+  copy /y "%DIR%..\..\lib\aggiorna.js" "%DIR%app\src\main\assets\web\lib\" >nul
+)
 set "B=%DIR%build_apk"
 if exist "%B%" rmdir /s /q "%B%"
 mkdir "%B%\gen" "%B%\classes" "%B%\dex"
@@ -57,11 +62,11 @@ if not exist "%DIR%PRONTI" mkdir "%DIR%PRONTI"
 echo  [1/6] Risorse e icona G77...
 "%BT%\aapt2.exe" compile --dir "%DIR%app\src\main\res" -o "%B%\res.zip"
 if errorlevel 1 goto :errore
-"%BT%\aapt2.exe" link -o "%B%\base.apk" -I "%JAR%" --manifest "%DIR%compila\AndroidManifest.xml" --java "%B%\gen" --min-sdk-version 29 --target-sdk-version 34 --version-code 1 --version-name 1.0 "%B%\res.zip"
+"%BT%\aapt2.exe" link -o "%B%\base.apk" -I "%JAR%" -A "%DIR%app\src\main\assets" --manifest "%DIR%compila\AndroidManifest.xml" --java "%B%\gen" --min-sdk-version 29 --target-sdk-version 34 --version-code 20 --version-name 1.3 "%B%\res.zip"
 if errorlevel 1 goto :errore
 
 echo  [2/6] Compilo il codice Java...
-"%JBR%\bin\javac.exe" -nowarn -Xlint:-options -source 11 -target 11 -encoding UTF-8 -cp "%JAR%" -d "%B%\classes" "%DIR%app\src\main\java\it\g77\foto360\MainActivity.java" "%B%\gen\it\g77\foto360\R.java"
+"%JBR%\bin\javac.exe" -nowarn -Xlint:-options -source 11 -target 11 -encoding UTF-8 -cp "%JAR%" -d "%B%\classes" "%DIR%app\src\main\java\it\g77\foto360\MainActivity.java" "%DIR%app\src\main\java\it\g77\foto360\Server.java" "%DIR%app\src\main\java\it\g77\foto360\FotoService.java" "%B%\gen\it\g77\foto360\R.java"
 if errorlevel 1 goto :errore
 "%JBR%\bin\jar.exe" cf "%B%\classes.jar" -C "%B%\classes" .
 if errorlevel 1 goto :errore

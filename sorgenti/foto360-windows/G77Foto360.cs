@@ -95,7 +95,7 @@ namespace G77Foto360
     // ---------------- Finestra principale ----------------
     class MainForm : Form
     {
-        TextBox log; Label status, cart; bool lavora;
+        const string VERSIONE = "1.3"; TextBox log; Label status, cart; bool lavora;
         public MainForm(bool tutto)
         {
             Text = "G77 Foto 360 - by Simone Gamba";
@@ -110,7 +110,7 @@ namespace G77Foto360
             Label s = new Label(); s.Text = "by Simone Gamba"; s.ForeColor = Color.FromArgb(160, 160, 168); s.AutoSize = true; s.Location = new Point(117, 64); Controls.Add(s);
             cart = new Label(); cart.AutoEllipsis = true; cart.SetBounds(24, 104, 512, 22); cart.ForeColor = Color.FromArgb(200, 200, 208); Controls.Add(cart);
             int y = 134;
-            AddButton("Metti le foto nel visore", "Collega il Quest con il cavo USB: entrano da sole nell'app", Color.FromArgb(10, 107, 224), ref y, delegate { InBg(MandaVisore); });
+            AddButton("Metti le foto nel visore", "Collega il Quest con il cavo USB: funziona anche se e' appoggiato", Color.FromArgb(10, 107, 224), ref y, delegate { InBg(MandaVisore); });
             AddButton("Migliora le foto con l'IA", "Toglie grana e sfocatura; gli originali restano come sono", Color.FromArgb(126, 58, 190), ref y, delegate { InBg(FaiMigliora); });
             AddButton("Guarda le foto sul PC", "Le stesse foto a 360 gradi nel browser", Color.FromArgb(58, 58, 60), ref y, delegate { try { Process.Start(Server.Pagina); Status("Aperto nel browser."); } catch (Exception ex) { Status("Errore: " + ex.Message); } });
             AddButton("Installa l'app sul Quest", "Mette l'icona G77 Foto 360 nella Libreria del visore", Color.FromArgb(58, 58, 60), ref y, delegate { InBg(InstallaApk); });
@@ -119,7 +119,7 @@ namespace G77Foto360
             log = new TextBox(); log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical; log.BorderStyle = BorderStyle.None;
             log.BackColor = Color.FromArgb(18, 18, 20); log.ForeColor = Color.FromArgb(200, 200, 208); log.Font = new Font("Consolas", 9f);
             log.SetBounds(24, y + 28, 512, 740 - y - 62); log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right; Controls.Add(log);
-            Label foot = new Label(); foot.Text = "G77 Foto 360 1.2  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
+            Label foot = new Label(); foot.Text = "G77 Foto 360 1.3  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
             foot.Location = new Point(24, 740 - 26); foot.Anchor = AnchorStyles.Bottom | AnchorStyles.Left; Controls.Add(foot);
             Foto.Carica(); MostraCartella();
             Server.Arrivate = delegate (string n) { Log("Foto caricate nell'app: " + n); };
@@ -140,50 +140,46 @@ namespace G77Foto360
         {
             Thread t = new Thread(delegate () { try { f(); } catch (Exception ex) { Status("Errore: " + ex.Message); Log(ex.ToString()); } }); t.IsBackground = true; t.Start();
         }
-        void Tutto() { InstallaApk(); InBg(FaiMigliora); Thread.Sleep(800); MandaVisore(); }
+        void Tutto() { FaiMigliora(); InstallaApk(); MandaVisore(); }
         void FaiMigliora()
         {
             if (lavora) { Status("Sto gia' migliorando le foto."); return; }
             lavora = true; try { Migliora.Tutte(delegate (string s) { Status(s); Log(s); }); } finally { lavora = false; }
         }
+        const string PK = "it.g77.foto360", DENTRO = "/sdcard/Android/data/it.g77.foto360/files";
+        /* copia foto e foto migliorate dentro l'app con il cavo: funziona anche con il visore appoggiato e spento */
+        bool passa;
         void MandaVisore()
         {
+            if (passa) { Status("Sto gia' copiando le foto nel visore."); return; }
             string adb = FindAdb(); if (adb == null) { Status("Non trovo adb: installa Android Studio con l'SDK."); return; }
             string dev = FirstDevice(adb); if (dev == null) { Status("Nessun visore collegato con il cavo USB."); return; }
-            string sh = "-s " + dev + " shell "; Log("Canale USB: " + Run(adb, "-s " + dev + " reverse tcp:" + Server.Visore + " tcp:" + Server.Porta) + " (porta " + Server.Porta + ")");
-            /* il visore appoggiato dorme: lo si tiene sveglio solo finche' entrano le foto, poi torna come prima */
-            Run(adb, sh + "input keyevent KEYCODE_WAKEUP"); Run(adb, sh + "am broadcast -a com.oculus.vrpowermanager.prox_close");
+            passa = true; string d = Path.Combine(Foto.Dati(), "passa"), sh = "-s " + dev + " shell ";
             try
             {
-                Thread.Sleep(3000); Server.Azzera();
-                Log(Run(adb, sh + "\"am start -a android.intent.action.VIEW -p com.oculus.browser -d '" + Program.URL + "?vr=1&pc=1&t=" + DateTime.Now.Ticks + "'\""));
-                Status("App aperta nel visore: aspetto che chieda le foto..."); DateTime inizio = DateTime.Now; bool detto = false, scatto = false;
-                while ((DateTime.Now - inizio).TotalMinutes < 25)
+                Run(adb, sh + "am broadcast -a com.oculus.vrpowermanager.automation_disable"); Run(adb, "-s " + dev + " reverse --remove tcp:8777");
+                if (!Run(adb, sh + "dumpsys package " + PK).Contains("versionName=" + VERSIONE)) { InstallaApk(); if (!Run(adb, sh + "pm path " + PK).Contains("package:")) return; }
+                Status("Preparo le foto..."); if (Directory.Exists(d)) Directory.Delete(d, true); Directory.CreateDirectory(Path.Combine(d, "foto")); Directory.CreateDirectory(Path.Combine(d, "migliorate"));
+                List<Voce> l = Foto.Lista(); int mig = 0; StringBuilder b = new StringBuilder("{\"lavora\":false,\"foto\":[");
+                for (int k = 0; k < l.Count; k++)
                 {
-                    Thread.Sleep(1500);
-                    if (Server.Elenchi == 0)
-                    {
-                        if (!scatto && (DateTime.Now - inizio).TotalSeconds > 35) { scatto = true; Scatta(adb, dev); Status("Il visore non chiede le foto: indossalo e, se lo chiede, premi Consenti."); }
-                        if ((DateTime.Now - inizio).TotalMinutes > 6) break; continue;
-                    }
-                    if (!detto) { detto = true; Log("Il visore e' collegato e sta prendendo le foto."); }
-                    Status("Passate al visore: " + Server.Date + " foto e " + Server.DateMig + " migliorate.");
-                    if ((DateTime.Now - Server.Ultima).TotalSeconds > 40 && !Migliora.InCorso) break;
+                    File.Copy(l[k].Percorso, Path.Combine(d, "foto", k.ToString())); File.SetAttributes(Path.Combine(d, "foto", k.ToString()), FileAttributes.Normal); string m = Foto.FileMigliore(l[k]); bool c = File.Exists(m); if (c && !File.Exists(Path.Combine(d, "migliorate", l[k].Chiave + ".jpg"))) { File.Copy(m, Path.Combine(d, "migliorate", l[k].Chiave + ".jpg")); mig++; }
+                    b.Append((k > 0 ? "," : "") + "{\"i\":" + k + ",\"n\":" + Server.J(l[k].Nome) + ",\"s\":" + l[k].Byte + ",\"m\":" + (c ? "\"" + l[k].Chiave + "\"" : "null") + "}");
                 }
-                Log(Server.Elenchi == 0 ? "Nessuna foto e' entrata nel visore." : "Finito: passate " + Server.Date + " foto e " + Server.DateMig + " migliorate."); Scatta(adb, dev);
-                if (Server.Elenchi > 0) Status("Finito. Foto nel visore: " + (Server.NelVisore == "" ? Server.Date.ToString() : Server.NelVisore) + ".");
+                File.WriteAllText(Path.Combine(d, "lista.json"), b.Append("]}").ToString(), Encoding.ASCII);
+                Log(Run(adb, sh + "am start-foreground-service -n " + PK + "/.FotoService")); Thread.Sleep(1500);
+                Status("Copio " + l.Count + " foto e " + mig + " migliorate nel visore..."); Run(adb, sh + "rm -rf " + DENTRO + "/foto " + DENTRO + "/migliorate " + DENTRO + "/lista.json"); Run(adb, sh + "mkdir -p " + DENTRO);
+                foreach (string f in new string[] { "foto", "migliorate", "lista.json" }) { string r = Run(adb, "-s " + dev + " push \"" + Path.Combine(d, f) + "\" " + DENTRO + "/"); string[] q = r.Split('\n'); Log(q[q.Length - 1].Trim()); }
+                /* la prova che conta: l'app nel visore dice quante foto riesce davvero a leggere */
+                Run(adb, sh + "am start-foreground-service -n " + PK + "/.FotoService"); Thread.Sleep(1500);
+                string porta = Run(adb, "-s " + dev + " forward tcp:0 tcp:8787").Trim(), conta = "", pagina = "";
+                for (int t = 0; t < 8 && conta == ""; t++) try { using (WebClient w = new WebClient()) { conta = w.DownloadString("http://127.0.0.1:" + porta + "/conta").Trim(); pagina = w.DownloadString("http://127.0.0.1:" + porta + "/foto360/"); int voci = w.DownloadString("http://127.0.0.1:" + porta + "/lista.json").Split(new string[] { "\"i\":" }, StringSplitOptions.None).Length - 1; Log("L'app nel visore legge: " + conta + " (foto, migliorate) - elenco: " + voci); } } catch (Exception e) { if (t == 7) Log(e.Message); Thread.Sleep(1200); }
+                Run(adb, "-s " + dev + " forward --remove tcp:" + porta);
+                bool ok = conta == l.Count + " " + mig && pagina.Contains("G77 Foto 360");
+                Status(ok ? "FATTO: " + l.Count + " foto nel visore, verificate. Puoi staccare il cavo." : "Le foto non sono arrivate tutte (vedi sotto).");
+                if (!ok) Log(Run(adb, sh + "ls " + DENTRO) + "\r\n" + Run(adb, sh + "logcat -d -t 40 -s G77Foto360:* AndroidRuntime:E ActivityManager:W"));
             }
-            finally { Run(adb, sh + "am broadcast -a com.oculus.vrpowermanager.automation_disable"); }
-        }
-        /* immagine di quello che si vede nel visore, utile per capire un problema */
-        void Scatta(string adb, string dev)
-        {
-            try
-            {
-                string d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads\\G77 Foto 360"); Directory.CreateDirectory(d); string f = Path.Combine(d, "visore.png");
-                Run(adb, "-s " + dev + " shell screencap -p /sdcard/g77_foto360.png"); Run(adb, "-s " + dev + " pull /sdcard/g77_foto360.png \"" + f + "\""); Run(adb, "-s " + dev + " shell rm /sdcard/g77_foto360.png"); Log("Immagine del visore: " + f);
-            }
-            catch (Exception e) { Log(e.Message); }
+            finally { passa = false; try { Directory.Delete(d, true); } catch { } }
         }
         void InstallaApk()
         {
@@ -314,9 +310,6 @@ namespace G77Foto360
     static class Server
     {
         public const int Visore = 8777; /* porta vista dal visore, sempre uguale */ public static int Porta = 8777; public static string Pagina { get { return "http://localhost:" + Porta + "/foto360/?pc=1"; } } public static Action<string> Arrivate; static TcpListener t;
-        /* contatori delle sole richieste che arrivano dall'app nel visore */
-        public static int Elenchi, Date, DateMig; public static string NelVisore = ""; public static DateTime Ultima = DateTime.Now;
-        public static void Azzera() { Elenchi = Date = DateMig = 0; NelVisore = ""; }
         public static string Avvia()
         {
             /* se la porta e' gia' usata da un altro programma si prende la successiva libera */
@@ -324,7 +317,7 @@ namespace G77Foto360
             if (t == null) return err;
             Thread h = new Thread(delegate () { while (true) { try { TcpClient c = t.AcceptTcpClient(); ThreadPool.QueueUserWorkItem(delegate { try { using (c) Rispondi(c); } catch { } }); } catch { Thread.Sleep(50); } } }); h.IsBackground = true; h.Start(); return null;
         }
-        static string J(string s)
+        public static string J(string s)
         {
             StringBuilder b = new StringBuilder("\""); foreach (char c in s) { if (c == '"' || c == '\\') b.Append('\\').Append(c); else if (c < 32 || c > 126) b.Append("\\u" + ((int)c).ToString("x4")); else b.Append(c); }
             return b.Append('"').ToString();
@@ -338,19 +331,17 @@ namespace G77Foto360
             bool ospite = host == "localhost:" + Porta || host == "127.0.0.1:" + Porta || host == "localhost:" + Visore || host == "127.0.0.1:" + Visore;
             if (!ospite || !mia) { Manda(n, "403 Forbidden", "text/plain", Encoding.ASCII.GetBytes("no"), "", p[0]); return; }
             if (p[0] == "OPTIONS") { Manda(n, "204 No Content", "text/plain", new byte[0], orig, p[0]); return; }
-            bool vis = orig.StartsWith("https://"); if (vis && u != "/lista.json") Ultima = DateTime.Now;
             byte[] d = null; string tipo = "application/octet-stream"; int id;
             if (u == "/") { byte[] v = Encoding.ASCII.GetBytes("HTTP/1.1 302 Found\r\nLocation: /foto360/?pc=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); n.Write(v, 0, v.Length); return; }
             if (u == "/lista.json")
             {
-                if (vis) { if (Elenchi == 0) Ultima = DateTime.Now; Elenchi++; }
                 StringBuilder b = new StringBuilder("{\"lavora\":" + (Migliora.InCorso ? "true" : "false") + ",\"foto\":["); bool primo = true;
                 foreach (Voce v in Foto.Lista()) { if (!primo) b.Append(','); primo = false; b.Append("{\"i\":" + v.Id + ",\"n\":" + J(v.Nome) + ",\"s\":" + v.Byte + ",\"m\":" + (File.Exists(Foto.FileMigliore(v)) ? "\"" + v.Chiave + "\"" : "null") + "}"); }
                 d = Encoding.ASCII.GetBytes(b.Append("]}").ToString()); tipo = "application/json";
             }
-            else if (u.StartsWith("/foto/") && int.TryParse(u.Substring(6), out id)) { string f = Foto.Percorso(id); if (f != null && File.Exists(f)) { d = File.ReadAllBytes(f); if (vis) Interlocked.Increment(ref Date); } }
-            else if (u.StartsWith("/migliorata/")) { string k = u.Substring(12); if (System.Text.RegularExpressions.Regex.IsMatch(k, "^[0-9A-F]{24}$")) { string f = Path.Combine(Migliora.Dir(), k + ".jpg"); if (File.Exists(f)) { d = File.ReadAllBytes(f); tipo = "image/jpeg"; if (vis) Interlocked.Increment(ref DateMig); } } }
-            else if (u == "/fatto") { d = Encoding.ASCII.GetBytes("ok"); tipo = "text/plain"; if (vis && q.StartsWith("n=")) NelVisore = q.Substring(2); if (Arrivate != null && System.Text.RegularExpressions.Regex.IsMatch(q, "^n=[0-9]+$")) Arrivate(q.Substring(2)); }
+            else if (u.StartsWith("/foto/") && int.TryParse(u.Substring(6), out id)) { string f = Foto.Percorso(id); if (f != null && File.Exists(f)) { d = File.ReadAllBytes(f); } }
+            else if (u.StartsWith("/migliorata/")) { string k = u.Substring(12); if (System.Text.RegularExpressions.Regex.IsMatch(k, "^[0-9A-F]{24}$")) { string f = Path.Combine(Migliora.Dir(), k + ".jpg"); if (File.Exists(f)) { d = File.ReadAllBytes(f); tipo = "image/jpeg"; } } }
+            else if (u == "/fatto") { d = Encoding.ASCII.GetBytes("ok"); tipo = "text/plain"; if (Arrivate != null && System.Text.RegularExpressions.Regex.IsMatch(q, "^n=[0-9]+$")) Arrivate(q.Substring(2)); }
             else
             {
                 string radice = Path.GetFullPath(Path.Combine(Program.AppDir(), "web")) + Path.DirectorySeparatorChar, f = Path.GetFullPath(Path.Combine(radice, u.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)));

@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="it.g77.foto360"
-    android:versionCode="10"
-    android:versionName="1.0">
+    android:versionCode="20"
+    android:versionName="1.3">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <queries>
         <package android:name="com.oculus.browser" />
         <intent>
@@ -23,5 +25,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- DUMP: solo l'app stessa e il cavo USB (adb) possono avviarlo -->
+        <service
+            android:name=".FotoService"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

@@ -206,4 +206,4 @@ window.G77Foto={S,F,R,U,cam,scena,galleria,pannello,get G(){return G},get cur(){
  try{for(const f of await fai("readonly",s=>s.getAll()))F.set(f.id,f)}catch(e){console.warn(e)}
  rifai();S.i=Math.min(store.get("ultima",0),Math.max(0,G.length-1));
  if("serviceWorker"in navigator&&!LOCALE)navigator.serviceWorker.register("sw.js").catch(()=>{});
- let ok=false;if(LOCALE||Q.has("pc"))for(let i=0;i<5&&!(ok=await daPC(i<4));i++)await dorme(1200);if(!ok)calcolaTutte()})();
+ let ok=false;if(LOCALE||Q.has("pc"))for(let i=0;i<200&&!(ok=await daPC(true));i++){if(!S.vista&&!R.xr.isPresenting)busy("Aspetto le foto dal PC… Se il visore lo chiede, premi Consenti",(i%10)/10);await dorme(2500)}if(!ok){busy();calcolaTutte()}})();

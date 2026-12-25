@@ -179,6 +179,28 @@ namespace G77Foto360
                     int i = y * st + x * 3; if (p[i + 1] <= 90 || p[i + 1] - Math.Max(p[i], p[i + 2]) <= 55) continue;
                     for (int b = -5; b <= 5; b++) for (int a = -5; a <= 5; a++) if (y + b >= 0 && y + b < H) m[(y + b) * W + (x + a + W) % W] = true;
                 }
+            Riempi(p, st, m);
+        }
+        /* alone della tela lungo il bordo della foto: punti piu' verdi di quello che hanno intorno */
+        static void Filo(byte[] p, int st, double tw, double th)
+        {
+            double[] v = new double[W * H], s = new double[(W + 1) * (H + 1)]; bool[] m = new bool[W * H];
+            for (int y = 0; y < H; y++) { double r = 0; for (int x = 0; x < W; x++) { int i = y * st + x * 3; v[y * W + x] = p[i + 1] - (p[i] + p[i + 2]) / 2.0; r += v[y * W + x]; s[(y + 1) * (W + 1) + x + 1] = s[y * (W + 1) + x + 1] + r; } }
+            for (int y = 0; y < H; y++)
+            {
+                double lat = (.5 - (y + .5) / H) * Math.PI;
+                for (int x = 0; x < W; x++)
+                {
+                    double lon = ((x + .5) / W - .5) * 2 * Math.PI, z = Math.Cos(lat) * Math.Cos(lon); if (z < 1e-3) continue;
+                    double q = Math.Max(Math.Abs(Math.Cos(lat) * Math.Sin(lon) / z / tw), Math.Abs(Math.Sin(lat) / z / th)); if (Math.Abs(q - 1) > .05) continue;
+                    int x0 = Math.Max(0, x - 12), x1 = Math.Min(W, x + 13), y0 = Math.Max(0, y - 12), y1 = Math.Min(H, y + 13); double media = (s[y1 * (W + 1) + x1] - s[y0 * (W + 1) + x1] - s[y1 * (W + 1) + x0] + s[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+                    if (v[y * W + x] - media > 9) for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) if (y + b >= 0 && y + b < H) m[(y + b) * W + (x + a + W) % W] = true;
+                }
+            }
+            Riempi(p, st, m);
+        }
+        static void Riempi(byte[] p, int st, bool[] m)
+        {
             List<int> resto = new List<int>(); for (int i = 0; i < m.Length; i++) if (m[i]) resto.Add(i);
             while (resto.Count > 0)
             {
@@ -287,7 +309,7 @@ namespace G77Foto360
                 if (!File.Exists(esce)) { string e = o.ToString(); throw new Exception("il motore non ha disegnato (" + cod + "): " + e.Substring(Math.Max(0, e.Length - 500))); }
 
                 int st; byte[] p; using (Bitmap b = Migliora.Leggi(esce)) { if (b.Width != W || b.Height != H) throw new Exception("misura inattesa"); p = Punti(b, out st); }
-                Verde(p, st); Accorda(p, st, foto, tw, th); Ingrandisci(p, st, grigia, la, Path.Combine(Dir(), v.Chiave + ".jpg"));
+                Verde(p, st); Filo(p, st, tw, th); Accorda(p, st, foto, tw, th); Ingrandisci(p, st, grigia, la, Path.Combine(Dir(), v.Chiave + ".jpg"));
                 CultureInfo ci = CultureInfo.InvariantCulture; string[] rr = new string[6];
                 for (int i = 0; i < 6; i++) rr[i] = (i < 4 ? mar[i] : i == 4 ? tw : th).ToString("0.00000", ci);
                 File.WriteAllText(Path.Combine(Dir(), v.Chiave + ".txt"), string.Join(",", rr));
@@ -349,7 +371,7 @@ namespace G77Foto360
                     Apertura(f.Width, f.Height, out tw, out th); using (Bitmap t = Tela(f, tw, th))
                     {
                         t.Save(Path.Combine(dove, "tela.png"), ImageFormat.Png); int st; byte[] p = Punti(t, out st); for (int i = 0; i < p.Length; i += 3 * 7) { p[i] = 90; p[i + 1] = 100; p[i + 2] = 95; }
-                        Verde(p, st); Accorda(p, st, f, tw, th); using (Bitmap b = Immagine(p, W, H, st)) b.Save(Path.Combine(dove, "accordata.png"), ImageFormat.Png);
+                        Verde(p, st); Filo(p, st, tw, th); Accorda(p, st, f, tw, th); using (Bitmap b = Immagine(p, W, H, st)) b.Save(Path.Combine(dove, "accordata.png"), ImageFormat.Png);
                     }
                 }
                 File.WriteAllText(Path.Combine(dove, "misure.txt"), string.Join(" ", Array.ConvertAll(m, delegate (double x) { return x.ToString("0.000", CultureInfo.InvariantCulture); })) + " " + tw.ToString("0.000", CultureInfo.InvariantCulture) + " " + th.ToString("0.000", CultureInfo.InvariantCulture));

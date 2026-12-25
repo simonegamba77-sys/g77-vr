@@ -23,7 +23,7 @@ jobs:
           gh release download foto360-apk -p G77_Foto360.apk --clobber
           if ($LASTEXITCODE -ne 0) { throw "manca l'APK: va creato prima" }
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          & $csc /nologo /target:winexe /optimize+ /out:G77_Foto360.exe /win32icon:G77_Foto360.ico "/resource:G77_Foto360.png,G77_Foto360.png" "/resource:G77_Foto360.ico,G77_Foto360.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll G77Foto360.cs
+          & $csc /nologo /target:winexe /optimize+ /out:G77_Foto360.exe /win32icon:G77_Foto360.ico "/resource:G77_Foto360.png,G77_Foto360.png" "/resource:G77_Foto360.ico,G77_Foto360.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll G77Foto360.cs Scena.cs
           if ($LASTEXITCODE -ne 0) { throw "csc fallito" }
           # prova vera: il programma parte, elenca le foto, serve la pagina e rifiuta gli estranei
           New-Item -ItemType Directory -Force prova | Out-Null; Copy-Item G77_Foto360.png "prova\perché no.png"
@@ -36,6 +36,7 @@ jobs:
           # anche con la porta 8777 occupata deve funzionare
           $p2 = Start-Process .\G77_Foto360.exe -ArgumentList '/prova', "`"$PWD\prova`"" -PassThru; Start-Sleep 4
           $l = curl.exe -s -H 'Host: 127.0.0.1:8777' -H 'Origin: https://simonegamba77-sys.github.io' http://127.0.0.1:48777/lista.json | ConvertFrom-Json; if ($l.foto.Count -ne 1) { throw "porta di riserva non funziona" }; Stop-Process $p2
+          Start-Process .\G77_Foto360.exe -ArgumentList '/provascena', "`"$PWD\G77_Foto360.png`"", "`"$PWD\prova`"" -Wait; if (-not (Test-Path prova\accordata.png)) { throw 'prova scenario fallita' }; Write-Host ('SCENA ' + (Get-Content prova\misure.txt)); New-Item -ItemType Directory -Force out | Out-Null; Copy-Item prova\tela.png, prova\accordata.png out\
           Stop-Process $pr; Remove-Item prova -Recurse -Force; Write-Host "PROVA OK"
           $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $iscc) { choco install innosetup -y --no-progress | Out-Null; $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
@@ -43,7 +44,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup fallito" }
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item Output\G77_Foto360_Setup.exe out\
-          Compress-Archive -Path G77_Foto360.exe, G77_Foto360.ico, G77_Foto360.png, G77_Foto360.apk, web, ia, LEGGIMI.txt -DestinationPath out\G77_Foto360_portatile.zip
+          Compress-Archive -Path G77_Foto360.exe, G77_Foto360.ico, G77_Foto360.png, G77_Foto360.apk, web, ia, scena.dgl, LEGGIMI.txt -DestinationPath out\G77_Foto360_portatile.zip
           Get-ChildItem out
       - uses: actions/upload-artifact@v4
         with: { name: G77_Foto360_Windows, path: sorgenti/foto360-windows/out/* }

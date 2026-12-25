@@ -1,0 +1,44 @@
+# version: 0.0.0
+# G77 Foto 360 - dalla foto al panorama completo (Krea 2 Turbo + LoRA 360 outpaint) - by Simone Gamba
+
+var {
+    model_path = "krea2.gguf"
+    text_path = "qwen3vl.gguf"
+    vision_path = "mmproj.gguf"
+    vae_path = "vae.safetensors"
+    lora_paths = ["lora/krea2_360.safetensors"]
+    lora_strengths = [1.0]
+    inputs = ["in.png"]
+    outputs = ["out.png"]
+    prompts = [""]
+    seed = 77
+    width = 1536
+    height = 768
+    ref_width = 1536
+    ref_height = 768
+    steps = 8
+    method = "er_sde"
+    scheduler = "simple"
+}
+
+fn main() {
+    picture = image::to_f32(image::load(inputs[0]), channels = 3)
+    loras = load_loras(lora_paths)
+    base_model = load_dit(model_path, family = "krea2", params_backend = "cpu")
+    model = apply_loras(base_model, loras, weights = lora_strengths)
+    text = load_text_encoder(text_path, family = "krea2", params_backend = "cpu", vision_path = vision_path)
+    vae = load_vae(vae_path, family = "krea2", params_backend = "cpu")
+
+    pixels = tensor::interpolate(picture, size = [ref_width, ref_height], mode = "bilinear", antialias = true)
+    reference = vae_to_dit_latents(vae, vae_encode(vae, pixels, rng = make_rng("cuda", seed = seed)))
+    condition = encode_prompt(text, prompts[0], width = width, height = height, media = [picture])
+    predict = predictor(model, condition, ref_latents = [reference],
+        ref_index_mode = "increase", force_ref_timestep_zero = true)
+    base = tensor::zeros(latent_shape(vae, width = width, height = height))
+    sigmas = make_sigmas(predict, latent = base, steps = steps, scheduler = scheduler)
+    rng = make_rng("cuda", seed = seed)
+    start = add_noise(predict, base, tensor::randn_like(base, rng = rng), sigma = sigmas[0])
+    latent = sample(start, sigmas, predict = predict, method = method, rng = rng)
+    saved = image::save(outputs[0], vae_decode(vae, dit_to_vae_latents(vae, latent)))
+    return {output_path = saved}
+}

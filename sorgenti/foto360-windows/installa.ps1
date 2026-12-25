@@ -8,7 +8,7 @@ Write-Host '  by Simone Gamba' -ForegroundColor DarkGray
 Write-Host ''
 Get-Process -Name 'G77_Foto360' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
-foreach ($f in 'G77_Foto360.exe','G77_Foto360.ico','G77_Foto360.png','disinstalla.ps1','LEGGIMI.txt') {
+foreach ($f in 'G77_Foto360.exe','G77_Foto360.ico','G77_Foto360.png','disinstalla.ps1','LEGGIMI.txt','scena.dgl') {
   $p = Join-Path $src $f
   if (Test-Path $p) { Copy-Item $p $dst -Force }
 }

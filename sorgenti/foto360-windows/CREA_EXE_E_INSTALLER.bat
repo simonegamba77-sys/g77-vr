@@ -17,9 +17,9 @@ if exist "..\..\foto360\index.html" (
   xcopy /e /i /y /q "..\..\lib\three.js" "web\lib\" >nul
   copy /y "..\..\lib\aggiorna.js" "web\lib\" >nul
 )
-if not exist "ia\realesrgan-ncnn-vulkan.exe" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scarica_ia.ps1"
+if not exist "ia\realesrgan-ncnn-vulkan.exe" "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0scarica_ia.ps1"
 echo  [1/2] Creo G77_Foto360.exe con l'icona G77...
-"%CSC%" /nologo /target:winexe /optimize+ /out:G77_Foto360.exe /win32icon:G77_Foto360.ico "/resource:G77_Foto360.png,G77_Foto360.png" "/resource:G77_Foto360.ico,G77_Foto360.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll G77Foto360.cs
+"%CSC%" /nologo /target:winexe /optimize+ /out:G77_Foto360.exe /win32icon:G77_Foto360.ico "/resource:G77_Foto360.png,G77_Foto360.png" "/resource:G77_Foto360.ico,G77_Foto360.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll G77Foto360.cs Scena.cs
 if errorlevel 1 goto :errore
 echo        OK: G77_Foto360.exe
 set "ISCC="

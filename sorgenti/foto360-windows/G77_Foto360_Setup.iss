@@ -1,7 +1,7 @@
 ; Installer Inno Setup di G77 Foto 360 - by Simone Gamba
 [Setup]
 AppName=G77 Foto 360
-AppVersion=1.4
+AppVersion=2.0
 AppPublisher=Simone Gamba
 DefaultDirName={localappdata}\Programs\G77 Foto 360
 DefaultGroupName=G77 Foto 360
@@ -26,6 +26,7 @@ Source: "G77_Foto360.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "G77_Foto360.png"; DestDir: "{app}"; Flags: ignoreversion
 Source: "web\*"; DestDir: "{app}\web"; Flags: ignoreversion recursesubdirs
 Source: "ia\*"; DestDir: "{app}\ia"; Flags: ignoreversion recursesubdirs
+Source: "scena.dgl"; DestDir: "{app}"; Flags: ignoreversion
 Source: "LEGGIMI.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "G77_Foto360.apk"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 

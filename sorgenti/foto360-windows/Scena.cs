@@ -1,0 +1,359 @@
+// G77 Foto 360 - scenario ricostruito tutto intorno alla foto - by Simone Gamba
+// Krea 2 Turbo + LoRA 360 outpaint con stable-diffusion.cpp, tutto sul PC. Gli originali non vengono mai modificati.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace G77Foto360
+{
+    static class Scena
+    {
+        const int W = 1536, H = 768;
+        public static bool InCorso;
+        static volatile bool stop;
+        static Process ora;
+
+        public static string Dir() { string d = Path.Combine(Foto.Dati(), "scene"); Directory.CreateDirectory(d); return d; }
+        public static string FilePronto(Voce v)
+        {
+            string f = Path.Combine(Dir(), v.Chiave + ".jpg");
+            return File.Exists(f) && File.Exists(Path.ChangeExtension(f, ".txt")) ? f : null;
+        }
+        /* pezzo dell'elenco per l'app: chiave dello scenario, ritaglio della foto e apertura */
+        public static string Json(Voce v)
+        {
+            string f = FilePronto(v);
+            return f == null ? "" : ",\"p\":\"" + v.Chiave + "\",\"r\":[" + File.ReadAllText(Path.ChangeExtension(f, ".txt")).Trim() + "]";
+        }
+        public static void Ferma() { stop = true; try { if (ora != null) ora.Kill(); } catch { } }
+
+        // ---------------- motore e modelli ----------------
+        static string Cartella()
+        {
+            string n = Path.Combine(Foto.Dati(), "ia_cartella.txt");
+            if (File.Exists(n)) { string c = File.ReadAllText(n).Trim('\uFEFF', ' ', '\r', '\n'); if (Directory.Exists(c)) return c; }
+            DriveInfo m = null;
+            foreach (DriveInfo d in DriveInfo.GetDrives())
+                if (d.DriveType == DriveType.Fixed && d.IsReady && d.AvailableFreeSpace > 20L << 30 && (m == null || d.AvailableFreeSpace > m.AvailableFreeSpace)) m = d;
+            if (m == null) throw new Exception("servono almeno 20 GB liberi su un disco");
+            string x = Path.Combine(m.Name, "G77 IA Scenari"); Directory.CreateDirectory(x); File.WriteAllText(n, x); return x;
+        }
+        static string Sys(string f) { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), f); }
+        static int Esegui(string exe, string arg, string dir, StringBuilder o)
+        {
+            ProcessStartInfo i = new ProcessStartInfo(exe, arg);
+            i.UseShellExecute = false; i.CreateNoWindow = true; i.RedirectStandardError = true; i.RedirectStandardOutput = true;
+            if (dir != null) i.WorkingDirectory = dir;
+            using (Process p = new Process())
+            {
+                p.StartInfo = i;
+                DataReceivedEventHandler h = delegate (object a, DataReceivedEventArgs e) { if (e.Data != null) lock (o) if (o.Length < 200000) o.AppendLine(e.Data); };
+                p.OutputDataReceived += h; p.ErrorDataReceived += h; p.Start(); ora = p;
+                try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
+                p.BeginOutputReadLine(); p.BeginErrorReadLine(); p.WaitForExit(); ora = null; return p.ExitCode;
+            }
+        }
+        static void Scarica(string url, string f, long byt, string nome, Action<string> dico)
+        {
+            if (File.Exists(f + ".ok") && File.Exists(f)) return;
+            dico("Scarico una volta sola: " + nome + (byt > 0 ? " (" + byt / 1000000 + " MB)" : "") + "...");
+            StringBuilder o = new StringBuilder();
+            int c = Esegui(Sys("curl.exe"), "-L --fail -sS --retry 20 --retry-delay 5 -C - -o \"" + f + "\" \"" + url + "\"", null, o);
+            if (stop) throw new OperationCanceledException();
+            bool giusto = File.Exists(f) && (byt > 0 ? new FileInfo(f).Length == byt : c == 0);
+            if (!giusto) throw new Exception("download non riuscito: " + nome + " " + o);
+            File.WriteAllText(f + ".ok", "ok");
+        }
+        /* NVIDIA: motore CUDA; altre schede: motore Vulkan. Circa 12 GB, solo la prima volta */
+        static string Prepara(string m, Action<string> dico)
+        {
+            bool nv = File.Exists(Sys("nvidia-smi.exe"));
+            string sd = Path.Combine(m, nv ? "sdc" : "sdv"), g = "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1307-0a45f1e/", pronto = Path.Combine(sd, "pronto.ok");
+            Directory.CreateDirectory(sd); Directory.CreateDirectory(Path.Combine(m, "lora"));
+            if (!File.Exists(pronto))
+            {
+                string[] zip = nv ? new string[] { "cudart-sd-bin-win-cu12-x64.zip", "sd-master-0a45f1e-bin-win-cuda12-x64.zip" } : new string[] { "sd-master-0a45f1e-bin-win-vulkan-x64.zip" };
+                foreach (string z in zip)
+                {
+                    string f = Path.Combine(m, z); Scarica(g + z, f, 0, "motore grafico", dico); StringBuilder o = new StringBuilder();
+                    if (Esegui(Sys("tar.exe"), "-xf \"" + f + "\" -C \"" + sd + "\"", null, o) != 0) throw new Exception("motore non estratto: " + o);
+                }
+                foreach (string f in Directory.GetFiles(sd, "*", SearchOption.AllDirectories)) if (Path.GetDirectoryName(f) != sd) File.Copy(f, Path.Combine(sd, Path.GetFileName(f)), true);
+                File.WriteAllText(pronto, "ok");
+            }
+            string h = "https://huggingface.co/";
+            Scarica(h + "mickmumpitz/Krea2-360-ERP-LoRAs/resolve/main/krea2_oedit_360_erp_outpaint_lora_v1.safetensors", Path.Combine(m, "lora", "krea2_360.safetensors"), 228587600, "modello panorami", dico);
+            Scarica(h + "Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors", Path.Combine(m, "vae.safetensors"), 253815318, "modello immagini 1", dico);
+            Scarica(h + "Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf", Path.Combine(m, "mmproj.gguf"), 453974304, "modello vista", dico);
+            Scarica(h + "Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf", Path.Combine(m, "qwen3vl.gguf"), 2497281664, "modello testi", dico);
+            Scarica(h + "realrebelai/KREA-2_GGUFs/resolve/main/TURBO/Krea-2-Turbo-Q4_K_M.gguf", Path.Combine(m, "krea2.gguf"), 7216993376, "modello immagini 2", dico);
+            return Path.Combine(sd, "sd-cli.exe");
+        }
+
+        // ---------------- immagini ----------------
+        static byte[] Punti(Bitmap b, out int st)
+        {
+            BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            st = d.Stride; byte[] p = new byte[st * b.Height]; Marshal.Copy(d.Scan0, p, 0, p.Length); b.UnlockBits(d); return p;
+        }
+        static Bitmap Immagine(byte[] p, int w, int h, int st)
+        {
+            Bitmap b = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            BitmapData d = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+            for (int y = 0; y < h; y++) Marshal.Copy(p, y * st, new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride), w * 3);
+            b.UnlockBits(d); return b;
+        }
+
+        /* cornice di carta bianca e didascalia stampata: lo scenario parte dalla scena, non dalla carta */
+        static double[] Margine(Bitmap src)
+        {
+            double[] tutto = { 0, 0, 1, 1 }; double k = Math.Min(1.0, 420.0 / Math.Max(src.Width, src.Height * 1.4));
+            int st; byte[] d; int w, h;
+            using (Bitmap t = Migliora.Disegna(src, Math.Max(8, (int)(src.Width * k)), Math.Max(8, (int)(src.Height * k)), false, null)) { w = t.Width; h = t.Height; d = Punti(t, out st); }
+            Func<int, int, bool> ch = delegate (int x, int y) { int i = y * st + x * 3; return d[i + 2] > 222 && d[i + 1] > 218 && d[i] > 205; };
+            Func<int, int, int, double> riga = delegate (int y, int a, int b) { int n = 0; for (int x = a; x < b; x++) if (ch(x, y)) n++; return (double)n / (b - a); };
+            Func<int, int, int, double> col = delegate (int x, int a, int b) { int n = 0; for (int y = a; y < b; y++) if (ch(x, y)) n++; return (double)n / (b - a); };
+            int l = 0, r = w, u = 0, o = h, y1 = (int)(h * .06), y2 = (int)(h * .75);
+            while (l < w * .2 && col(l, y1, y2) > .9) l++;
+            while (r > w * .8 && col(r - 1, y1, y2) > .9) r--;
+            if (l < 2 || r > w - 2) return tutto;
+            while (u < h * .2 && riga(u, l + 2, r - 2) > .88) u++;
+            while (o > h * .8 && riga(o - 1, l + 2, r - 2) > .72) o--;
+            int yy = o, no = 0, sep = o;
+            while (yy > h * .6 && no < 4)
+            {
+                yy--; int n = 0; for (int x = l + 2; x < r - 2; x++) if (d[yy * st + x * 3 + 2] > 165) n++;
+                if ((double)n / (r - l - 4) < .55) no++; else { no = 0; if (riga(yy, l + 2, r - 2) > .9) sep = yy; }
+            }
+            if (sep < o) o = sep;
+            if (u < 2 || o > h - 2 || l >= w * .19 || r <= w * .81 || u >= h * .19) return tutto;
+            for (int q = 0; q < w * .02 && col(l, y1, y2) > .12; q++) l++;
+            for (int q = 0; q < w * .02 && col(r - 1, y1, y2) > .12; q++) r--;
+            for (int q = 0; q < h * .02 && riga(u, l + 2, r - 2) > .12; q++) u++;
+            for (int q = 0; q < h * .02 && riga(o - 1, l + 2, r - 2) > .12; q++) o--;
+            return new double[] { (l + 1.5) / w, (u + 1.5) / h, (r - 1.5) / w, (o - 1.5) / h };
+        }
+        static Bitmap Ritaglia(Bitmap b, double[] m)
+        {
+            Rectangle q = Rectangle.FromLTRB((int)(m[0] * b.Width), (int)(m[1] * b.Height), Math.Max(1, (int)(m[2] * b.Width)), Math.Max(1, (int)(m[3] * b.Height)));
+            return b.Clone(q, PixelFormat.Format24bppRgb);
+        }
+        /* apertura della macchina fotografica: 84 gradi in larghezza, al massimo 72 in altezza */
+        static void Apertura(double w, double h, out double tw, out double th)
+        {
+            tw = Math.Tan(42 * Math.PI / 180); th = tw * h / w; double lim = Math.Tan(36 * Math.PI / 180);
+            if (th > lim) { th = lim; tw = th * w / h; }
+        }
+        /* la foto al suo posto sulla sfera, tutto il resto verde: e' quello che l'IA deve disegnare */
+        static Bitmap Tela(Bitmap foto, double tw, double th)
+        {
+            int fw = Math.Max(16, (int)Math.Min(foto.Width, W / (2 * Math.PI) * 2 * Math.Atan(tw) * 1.3)), fh = Math.Max(16, fw * foto.Height / foto.Width), st, s2 = W * 3;
+            byte[] o = new byte[s2 * H], p; using (Bitmap r = Migliora.Disegna(foto, fw, fh, false, null)) p = Punti(r, out st);
+            for (int y = 0; y < H; y++)
+            {
+                double lat = (.5 - (y + .5) / H) * Math.PI, cl = Math.Cos(lat), sl = Math.Sin(lat);
+                for (int x = 0; x < W; x++)
+                {
+                    double lon = ((x + .5) / W - .5) * 2 * Math.PI, z = cl * Math.Cos(lon); int i = y * s2 + x * 3; o[i + 1] = 255; if (z < 1e-3) continue;
+                    double a = cl * Math.Sin(lon) / z / tw, b = sl / z / th; if (Math.Abs(a) > 1 || Math.Abs(b) > 1) continue;
+                    double u = Math.Max(0, Math.Min(fw - 1.001, (a * .5 + .5) * fw - .5)), v = Math.Max(0, Math.Min(fh - 1.001, (.5 - b * .5) * fh - .5));
+                    int iu = (int)u, iv = (int)v, j = iv * st + iu * 3; double g = u - iu, f = v - iv;
+                    for (int c = 0; c < 3; c++) o[i + c] = (byte)((p[j + c] * (1 - g) + p[j + 3 + c] * g) * (1 - f) + (p[j + st + c] * (1 - g) + p[j + st + 3 + c] * g) * f + .5);
+                }
+            }
+            return Immagine(o, W, H, s2);
+        }
+        /* macchie verdi rimaste: si riempiono, dal bordo verso l'interno, con quello che c'e' intorno */
+        static void Verde(byte[] p, int st)
+        {
+            bool[] m = new bool[W * H];
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
+                {
+                    int i = y * st + x * 3; if (p[i + 1] <= 90 || p[i + 1] - Math.Max(p[i], p[i + 2]) <= 55) continue;
+                    for (int b = -5; b <= 5; b++) for (int a = -5; a <= 5; a++) if (y + b >= 0 && y + b < H) m[(y + b) * W + (x + a + W) % W] = true;
+                }
+            List<int> resto = new List<int>(); for (int i = 0; i < m.Length; i++) if (m[i]) resto.Add(i);
+            while (resto.Count > 0)
+            {
+                List<int> dopo = new List<int>(), fatti = new List<int>(); List<byte[]> val = new List<byte[]>();
+                foreach (int q in resto)
+                {
+                    int x = q % W, y = q / W, k = 0; int[] s = new int[3];
+                    for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++)
+                        {
+                            int yy = y + b, xx = (x + a + W) % W; if (yy < 0 || yy >= H || m[yy * W + xx]) continue;
+                            k++; for (int c = 0; c < 3; c++) s[c] += p[yy * st + xx * 3 + c];
+                        }
+                    if (k < 4) dopo.Add(q); else { fatti.Add(q); val.Add(new byte[] { (byte)(s[0] / k), (byte)(s[1] / k), (byte)(s[2] / k) }); }
+                }
+                if (fatti.Count == 0) break;
+                for (int i = 0; i < fatti.Count; i++) { m[fatti[i]] = false; for (int c = 0; c < 3; c++) p[fatti[i] / W * st + fatti[i] % W * 3 + c] = val[i][c]; }
+                resto = dopo;
+            }
+        }
+        /* niente stacco di luce tra foto e scenario: la differenza sul bordo si scioglie verso l'esterno */
+        static void Accorda(byte[] p, int st, Bitmap foto, double tw, double th)
+        {
+            const int n = 60, N = 4 * n, gw = 256, gh = 128; int fw = 256, fh = Math.Max(8, 256 * foto.Height / foto.Width), fs;
+            byte[] f; using (Bitmap r = Migliora.Disegna(foto, fw, fh, false, null)) f = Punti(r, out fs);
+            double[,] d = new double[N, 3], dir = new double[N, 3], e = new double[N, 3];
+            for (int i = 0; i < N; i++)
+            {
+                double t = -1 + 2.0 * (i % n) / n, a = i < n ? t : i < 2 * n ? 1 : i < 3 * n ? -t : -1, b = i < n ? -1 : i < 2 * n ? t : i < 3 * n ? 1 : -t;
+                double X = a * tw * 1.05, Y = b * th * 1.05, lon = Math.Atan(X), lat = Math.Atan2(Y, Math.Sqrt(1 + X * X));
+                int sx = (int)((lon / 2 / Math.PI + .5) * W), sy = (int)((.5 - lat / Math.PI) * H), px = (int)((.5 + a * .97 / 2) * fw), py = (int)((.5 - b * .97 / 2) * fh);
+                for (int c = 0; c < 3; c++)
+                {
+                    double s = 0, q = 0; int k = 0, l = 0;
+                    for (int v = -4; v <= 4; v++) for (int u = -6; u <= 6; u++) { int yy = Math.Max(0, Math.Min(H - 1, sy + v)); s += p[yy * st + (sx + u + W) % W * 3 + c]; k++; }
+                    for (int v = -4; v <= 4; v++) for (int u = -4; u <= 4; u++) { int xx = Math.Max(0, Math.Min(fw - 1, px + u)), yy = Math.Max(0, Math.Min(fh - 1, py + v)); q += f[yy * fs + xx * 3 + c]; l++; }
+                    d[i, c] = q / l - s / k;
+                }
+                double bx = a * tw, by = b * th, L = Math.Sqrt(1 + bx * bx + by * by); dir[i, 0] = bx / L; dir[i, 1] = by / L; dir[i, 2] = 1 / L;
+            }
+            for (int c = 0; c < 3; c++)
+            {
+                double[] g = new double[N];
+                for (int i = 0; i < N; i++) { double[] z = new double[13]; for (int k = -6; k <= 6; k++) z[k + 6] = d[(i + k + N) % N, c]; Array.Sort(z); g[i] = Math.Max(-55, Math.Min(55, z[6])); }
+                for (int i = 0; i < N; i++) { double s = 0; for (int k = -4; k <= 4; k++) s += g[(i + k + N) % N]; e[i, c] = s / 9; }
+            }
+            float[] C = new float[(gw + 1) * gh * 3];
+            for (int y = 0; y < gh; y++) for (int x = 0; x <= gw; x++)
+                {
+                    double lat = (.5 - (y + .5) / gh) * Math.PI, lon = ((double)x / gw - .5) * 2 * Math.PI, vx = Math.Sin(lon) * Math.Cos(lat), vy = Math.Sin(lat), vz = Math.Cos(lon) * Math.Cos(lat), sw = 0, a0 = 9; double[] s = new double[3];
+                    for (int i = 0; i < N; i++)
+                    {
+                        double an = Math.Acos(Math.Max(-1, Math.Min(1, vx * dir[i, 0] + vy * dir[i, 1] + vz * dir[i, 2]))), q = 1 / (an * an + .0006);
+                        if (an < a0) a0 = an; sw += q; for (int c = 0; c < 3; c++) s[c] += q * e[i, c];
+                    }
+                    for (int c = 0; c < 3; c++) C[(y * (gw + 1) + x) * 3 + c] = (float)(s[c] / sw * Math.Exp(-(a0 / .4) * (a0 / .4)));
+                }
+            for (int y = 0; y < H; y++)
+            {
+                double lat = (.5 - (y + .5) / H) * Math.PI, gy = Math.Max(0, Math.Min(gh - 1.001, (y + .5) / H * gh - .5)); int iy = (int)gy; double fy = gy - iy;
+                for (int x = 0; x < W; x++)
+                {
+                    double lon = ((x + .5) / W - .5) * 2 * Math.PI, z = Math.Cos(lat) * Math.Cos(lon);
+                    if (z > 1e-3 && Math.Abs(Math.Cos(lat) * Math.Sin(lon) / z) < tw && Math.Abs(Math.Sin(lat) / z) < th) continue;
+                    double gx = (x + .5) / W * gw; int ix = Math.Min(gw - 1, (int)gx); double fx = gx - ix; int j = (iy * (gw + 1) + ix) * 3, j2 = j + (gw + 1) * 3, i = y * st + x * 3;
+                    for (int c = 0; c < 3; c++)
+                    {
+                        double q = (C[j + c] * (1 - fx) + C[j + 3 + c] * fx) * (1 - fy) + (C[j2 + c] * (1 - fx) + C[j2 + 3 + c] * fx) * fy;
+                        p[i + c] = (byte)Math.Max(0, Math.Min(255, p[i + c] + q + .5));
+                    }
+                }
+            }
+        }
+
+        // ---------------- una foto ----------------
+        static string Descrivi(Voce v, bool grigia)
+        {
+            string t = Path.GetFileNameWithoutExtension(v.Nome).ToLowerInvariant();
+            t = Regex.Replace(t, @"chatgpt.*|\d{5,}(_\w+)*", " "); t = Regex.Replace(t, @"[^a-z\u00e0-\u00fa0-9]+", " ");
+            t = Regex.Replace(t, @"\b(colou?r[ie]?|psp|sp)\b", " "); t = Regex.Replace(t, @"\s+", " ").Trim();
+            return (grigia ? "Black and white vintage photograph" : "Color photograph") + (t.Contains("chernobyl") ? "" : " of a place in northern Italy") + (t.Length > 3 ? ", " + t : "")
+                + ". Continue the same place naturally in every direction with the same light, buildings, vegetation and ground as in the photo. Real open sky above, real ground below, few people.";
+        }
+        static string Q(string s) { return s.Replace('\\', '/').Replace("\"", "'"); }
+        const string ORDINE = "Fill the green spaces according to the image. Outpaint as a seamless 360 equirectangular panorama (2:1). Keep the horizon level. Match left and right edges. ";
+
+        static void Una(Voce v, string sd, string m)
+        {
+            string la = Path.Combine(Foto.Dati(), "scena_lavoro"), tela = Path.Combine(la, "tela.png"), esce = Path.Combine(la, "esce.png"), dgl = Path.Combine(la, "scena.dgl"), mf = Foto.FileMigliore(v);
+            Migliora.Pulisci(la); double[] mar; bool grigia; Bitmap foto; double tw, th;
+            Bitmap orig; try { orig = Migliora.Leggi(v.Percorso); } catch { if (!File.Exists(mf)) throw; orig = Migliora.Leggi(mf); }
+            using (orig)
+            {
+                mar = Margine(orig); grigia = Migliora.BiancoNero(orig);
+                if (File.Exists(mf)) using (Bitmap b = Migliora.Leggi(mf)) foto = Ritaglia(b, mar); else foto = Ritaglia(orig, mar);
+            }
+            using (foto)
+            {
+                Apertura(foto.Width, foto.Height, out tw, out th);
+                using (Bitmap t = Tela(foto, tw, th)) t.Save(tela, ImageFormat.Png);
+                string k = File.ReadAllText(Path.Combine(Program.AppDir(), "scena.dgl"));
+                foreach (string n in new string[] { "krea2.gguf", "qwen3vl.gguf", "mmproj.gguf", "vae.safetensors", "lora/krea2_360.safetensors" }) k = k.Replace("\"" + n + "\"", "\"" + Q(Path.Combine(m, n)) + "\"");
+                k = k.Replace("\"in.png\"", "\"" + Q(tela) + "\"").Replace("\"out.png\"", "\"" + Q(esce) + "\"").Replace("prompts = [\"\"]", "prompts = [\"" + ORDINE + Q(Descrivi(v, grigia)) + "\"]");
+                File.WriteAllText(dgl, k, new UTF8Encoding(false));
+                StringBuilder o = new StringBuilder(); int cod = Esegui(sd, "-M dgl --script \"" + dgl + "\"", m, o); if (stop) throw new OperationCanceledException();
+                File.WriteAllText(Path.Combine(Foto.Dati(), "ultimo_motore.txt"), o.ToString());
+                if (!File.Exists(esce)) { string e = o.ToString(); throw new Exception("il motore non ha disegnato (" + cod + "): " + e.Substring(Math.Max(0, e.Length - 500))); }
+
+                int st; byte[] p; using (Bitmap b = Migliora.Leggi(esce)) { if (b.Width != W || b.Height != H) throw new Exception("misura inattesa"); p = Punti(b, out st); }
+                Verde(p, st); Accorda(p, st, foto, tw, th); Ingrandisci(p, st, grigia, la, Path.Combine(Dir(), v.Chiave + ".jpg"));
+                CultureInfo ci = CultureInfo.InvariantCulture; string[] rr = new string[6];
+                for (int i = 0; i < 6; i++) rr[i] = (i < 4 ? mar[i] : i == 4 ? tw : th).ToString("0.00000", ci);
+                File.WriteAllText(Path.Combine(Dir(), v.Chiave + ".txt"), string.Join(",", rr));
+            }
+        }
+        /* fino a 4096x2048; i due bordi si toccano dietro di te, quindi si lavora con un po' di giro in piu' */
+        static void Ingrandisci(byte[] p, int st, bool grigia, string la, string fin)
+        {
+            const int P = 32, L = W + 2 * P; string a = Path.Combine(la, "a"), z = Path.Combine(la, "z"), ia = Path.Combine(Program.AppDir(), "ia"), s1 = Path.Combine(a, "s.png"), s2 = Path.Combine(z, "s.png");
+            Migliora.Pulisci(a); Migliora.Pulisci(z); byte[] q = new byte[L * 3 * H];
+            for (int y = 0; y < H; y++) for (int x = 0; x < L; x++) for (int i = 0; i < 3; i++) q[(y * L + x) * 3 + i] = p[y * st + (x - P + W) % W * 3 + i];
+            using (Bitmap b = Immagine(q, L, H, L * 3)) b.Save(s1, ImageFormat.Png);
+            Esegui(Path.Combine(ia, "realesrgan-ncnn-vulkan.exe"), "-i \"" + a + "\" -o \"" + z + "\" -n realesrgan-x4plus -s 4 -f png", ia, new StringBuilder()); if (stop) throw new OperationCanceledException();
+            using (Bitmap b = Migliora.Leggi(File.Exists(s2) ? s2 : s1))
+            {
+                double s = (double)b.Width / L;
+                using (Bitmap r = b.Clone(new Rectangle((int)(P * s), 0, (int)(W * s), b.Height), PixelFormat.Format24bppRgb)) using (Bitmap f = Migliora.Disegna(r, 4096, 2048, grigia, null)) using (EncoderParameters ep = new EncoderParameters(1))
+                {
+                    ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 88L);
+                    f.Save(fin + ".tmp", Array.Find(ImageCodecInfo.GetImageEncoders(), delegate (ImageCodecInfo x) { return x.MimeType == "image/jpeg"; }), ep);
+                }
+            }
+            if (File.Exists(fin)) File.Delete(fin); File.Move(fin + ".tmp", fin);
+        }
+
+        // ---------------- tutte, riprendendo da dove si era rimasti ----------------
+        static bool Colorata(Voce v) { return Regex.IsMatch(v.Nome, @"(^|[^a-z])colou?r[ie]?([^a-z]|$)", RegexOptions.IgnoreCase); }
+        static string Durata(double min) { return min < 90 ? Math.Max(1, (int)min) + " minuti" : (min / 60).ToString("0.0") + " ore"; }
+        public static void Tutte(Action<string> dico, Action fatta)
+        {
+            InCorso = true; stop = false; int ko = 0, n = 0, difila = 0;
+            try
+            {
+                string m = Cartella(), sd = Prepara(m, dico); List<Voce> tutte = Foto.Lista(), da = tutte.FindAll(delegate (Voce v) { return FilePronto(v) == null; });
+                /* prima gli originali, poi le versioni a colori */
+                List<Voce> ord = da.FindAll(delegate (Voce v) { return !Colorata(v); }); ord.AddRange(da.FindAll(Colorata));
+                int pronte = tutte.Count - da.Count; DateTime t0 = DateTime.Now;
+                foreach (Voce v in ord)
+                {
+                    if (stop) break; if (FilePronto(v) != null) { pronte++; continue; }
+                    string resta = n == 0 ? "" : " - mancano circa " + Durata((DateTime.Now - t0).TotalMinutes / n * (ord.Count - n - ko));
+                    dico("Ricostruisco " + (pronte + 1) + " di " + tutte.Count + ": " + v.Nome + resta);
+                    try { Una(v, sd, m); pronte++; n++; difila = 0; if (fatta != null) fatta(); }
+                    catch (OperationCanceledException) { break; }
+                    catch (Exception e) { ko++; dico("Non riuscita: " + v.Nome + " - " + e.Message); if (++difila >= 3) { dico("Mi fermo dopo 3 errori di fila."); break; } }
+                }
+                dico((stop ? "Fermato. " : "Finito. ") + "Scenari pronti: " + pronte + " di " + tutte.Count + (ko > 0 ? " (" + ko + " non riusciti)" : "") + ".");
+            }
+            catch (OperationCanceledException) { dico("Fermato: riprendera' da qui."); }
+            finally { InCorso = false; }
+        }
+        /* per le prove automatiche: tutto quello che non richiede la scheda video */
+        public static void Prova(string foto, string dove)
+        {
+            using (Bitmap o = Migliora.Leggi(foto))
+            {
+                double[] m = Margine(o); double tw, th; using (Bitmap f = Ritaglia(o, m))
+                {
+                    Apertura(f.Width, f.Height, out tw, out th); using (Bitmap t = Tela(f, tw, th))
+                    {
+                        t.Save(Path.Combine(dove, "tela.png"), ImageFormat.Png); int st; byte[] p = Punti(t, out st); for (int i = 0; i < p.Length; i += 3 * 7) { p[i] = 90; p[i + 1] = 100; p[i + 2] = 95; }
+                        Verde(p, st); Accorda(p, st, f, tw, th); using (Bitmap b = Immagine(p, W, H, st)) b.Save(Path.Combine(dove, "accordata.png"), ImageFormat.Png);
+                    }
+                }
+                File.WriteAllText(Path.Combine(dove, "misure.txt"), string.Join(" ", Array.ConvertAll(m, delegate (double x) { return x.ToString("0.000", CultureInfo.InvariantCulture); })) + " " + tw.ToString("0.000", CultureInfo.InvariantCulture) + " " + th.ToString("0.000", CultureInfo.InvariantCulture));
+            }
+        }
+    }
+}

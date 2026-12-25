@@ -119,11 +119,11 @@ namespace G77Foto360
             log = new TextBox(); log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical; log.BorderStyle = BorderStyle.None;
             log.BackColor = Color.FromArgb(18, 18, 20); log.ForeColor = Color.FromArgb(200, 200, 208); log.Font = new Font("Consolas", 9f);
             log.SetBounds(24, y + 28, 512, 740 - y - 62); log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right; Controls.Add(log);
-            Label foot = new Label(); foot.Text = "G77 Foto 360 1.1  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
+            Label foot = new Label(); foot.Text = "G77 Foto 360 1.2  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
             foot.Location = new Point(24, 740 - 26); foot.Anchor = AnchorStyles.Bottom | AnchorStyles.Left; Controls.Add(foot);
             Foto.Carica(); MostraCartella();
             Server.Arrivate = delegate (string n) { Log("Foto caricate nell'app: " + n); };
-            string e = Server.Avvia(); if (e != null) { Status("Il programma e' gia' aperto in un'altra finestra."); Log(e); }
+            string e = Server.Avvia(); if (e != null) { Status("Non riesco ad aprire il collegamento per le foto."); Log(e); }
             Log("Le foto restano sul tuo PC e nel tuo visore: non vengono messe su internet.");
             if (tutto) Shown += delegate { InBg(Tutto); };
         }
@@ -150,7 +150,7 @@ namespace G77Foto360
         {
             string adb = FindAdb(); if (adb == null) { Status("Non trovo adb: installa Android Studio con l'SDK."); return; }
             string dev = FirstDevice(adb); if (dev == null) { Status("Nessun visore collegato con il cavo USB."); return; }
-            string sh = "-s " + dev + " shell "; Log("Canale USB: " + Run(adb, "-s " + dev + " reverse tcp:" + Server.Porta + " tcp:" + Server.Porta));
+            string sh = "-s " + dev + " shell "; Log("Canale USB: " + Run(adb, "-s " + dev + " reverse tcp:" + Server.Visore + " tcp:" + Server.Porta) + " (porta " + Server.Porta + ")");
             /* il visore appoggiato dorme: lo si tiene sveglio solo finche' entrano le foto, poi torna come prima */
             Run(adb, sh + "input keyevent KEYCODE_WAKEUP"); Run(adb, sh + "am broadcast -a com.oculus.vrpowermanager.prox_close");
             try
@@ -313,13 +313,15 @@ namespace G77Foto360
     // ---------------- Piccolo server: risponde solo a questo PC (e al visore attraverso il cavo USB) ----------------
     static class Server
     {
-        public const int Porta = 8777; public static string Pagina = "http://localhost:8777/foto360/?pc=1"; public static Action<string> Arrivate; static TcpListener t;
+        public const int Visore = 8777; /* porta vista dal visore, sempre uguale */ public static int Porta = 8777; public static string Pagina { get { return "http://localhost:" + Porta + "/foto360/?pc=1"; } } public static Action<string> Arrivate; static TcpListener t;
         /* contatori delle sole richieste che arrivano dall'app nel visore */
         public static int Elenchi, Date, DateMig; public static string NelVisore = ""; public static DateTime Ultima = DateTime.Now;
         public static void Azzera() { Elenchi = Date = DateMig = 0; NelVisore = ""; }
         public static string Avvia()
         {
-            try { t = new TcpListener(IPAddress.Loopback, Porta); t.ExclusiveAddressUse = true; t.Start(); } catch (Exception e) { t = null; return e.Message; }
+            /* se la porta e' gia' usata da un altro programma si prende la successiva libera */
+            string err = null; foreach (int p in new int[] { 8777, 48777, 48801, 49013, 0 }) try { t = new TcpListener(IPAddress.Loopback, p); t.ExclusiveAddressUse = true; t.Start(); Porta = ((IPEndPoint)t.LocalEndpoint).Port; err = null; break; } catch (Exception e) { t = null; err = e.Message; }
+            if (t == null) return err;
             Thread h = new Thread(delegate () { while (true) { try { TcpClient c = t.AcceptTcpClient(); ThreadPool.QueueUserWorkItem(delegate { try { using (c) Rispondi(c); } catch { } }); } catch { Thread.Sleep(50); } } }); h.IsBackground = true; h.Start(); return null;
         }
         static string J(string s)
@@ -333,7 +335,8 @@ namespace G77Foto360
             string host = "", orig = "", l; while (!string.IsNullOrEmpty(l = r.ReadLine())) { string m = l.ToLowerInvariant(); if (m.StartsWith("host:")) host = m.Substring(5).Trim(); if (m.StartsWith("origin:")) orig = l.Substring(7).Trim(); }
             string[] p = riga.Split(' '); if (p.Length < 2) return; string u = Uri.UnescapeDataString(p[1].Split('?')[0]), q = p[1].Contains("?") ? p[1].Substring(p[1].IndexOf('?') + 1) : "";
             bool mia = orig == "" || orig == "https://simonegamba77-sys.github.io" || orig == "http://localhost:" + Porta || orig == "http://127.0.0.1:" + Porta;
-            if (host != "localhost:" + Porta && host != "127.0.0.1:" + Porta || !mia) { Manda(n, "403 Forbidden", "text/plain", Encoding.ASCII.GetBytes("no"), "", p[0]); return; }
+            bool ospite = host == "localhost:" + Porta || host == "127.0.0.1:" + Porta || host == "localhost:" + Visore || host == "127.0.0.1:" + Visore;
+            if (!ospite || !mia) { Manda(n, "403 Forbidden", "text/plain", Encoding.ASCII.GetBytes("no"), "", p[0]); return; }
             if (p[0] == "OPTIONS") { Manda(n, "204 No Content", "text/plain", new byte[0], orig, p[0]); return; }
             bool vis = orig.StartsWith("https://"); if (vis && u != "/lista.json") Ultima = DateTime.Now;
             byte[] d = null; string tipo = "application/octet-stream"; int id;

@@ -2,7 +2,7 @@
    Ogni foto diventa un luogo intorno a te. La foto originale non viene toccata: il rilievo sposta solo la distanza, mai i colori. */
 import * as THREE from "../lib/three.js";
 import {abbina} from "./abbina.js";
-const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search),LOCALE=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&location.port==="8777",PC=LOCALE?location.origin+"/":"http://127.0.0.1:8777/";
+const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search),LOCALE=/^(localhost|127\.0\.0\.1)$/.test(location.hostname),PC=LOCALE?location.origin+"/":"http://127.0.0.1:8777/";
 const store={get(k,d){try{const v=localStorage.getItem("g77foto."+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("g77foto."+k,JSON.stringify(v))}catch(e){}}};
 const dorme=ms=>new Promise(r=>setTimeout(r,ms)),toBlob=(c,q)=>new Promise(r=>c.toBlob(r,"image/jpeg",q));
 

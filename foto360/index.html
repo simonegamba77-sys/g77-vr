@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>G77 Foto 360</title><link rel="icon" href="icona.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%}body{background:#0b0b0d;color:#f5f5f7;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+#splash{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .9s}#splash img{width:128px;animation:z 1.2s ease both}#splash b{font-size:28px;animation:f 1s .5s ease both}#splash span{color:#a1a1a6;letter-spacing:2px;animation:f 1s 1s ease both}
+@keyframes z{from{opacity:0;transform:scale(.88)}}@keyframes f{from{opacity:0;filter:blur(6px)}}
+header{position:sticky;top:0;z-index:5;background:rgba(11,11,13,.95);border-bottom:1px solid #26262a;padding:12px max(18px,calc(50vw - 660px));display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header img{width:42px}header h1{font-size:21px}header small{color:#98989f;font-size:14px;display:block;font-weight:400}header .s{flex:1}
+button{font:inherit;font-weight:650;border:0;cursor:pointer;color:#fff;border-radius:14px;padding:13px 18px;background:#2c2c2e}button:hover{background:#3a3a3d}button.p{background:#0a6be0}button.p:hover{background:#0a84ff}button:focus-visible,.c:focus-visible{outline:3px solid #ffb340;outline-offset:2px}button[hidden]{display:none}
+main{max-width:1356px;margin:0 auto;padding:20px 18px 70px}
+#vr{width:100%;font-size:24px;padding:24px;border-radius:22px;margin-bottom:20px;background:#0a6be0}#vr[hidden]{display:none}
+#cerca{width:100%;font:inherit;font-size:18px;color:#fff;background:#1c1c1e;border:1px solid #38383c;border-radius:14px;padding:13px 16px;margin-bottom:16px}
+#g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:16px}
+.c{background:#1a1a1d;border-radius:16px;overflow:hidden;cursor:pointer;padding:0;text-align:left;display:block;position:relative}.c:hover{background:#26262a}.c i{display:block;height:160px;background:#26262a center/cover}.c b{display:block;font-size:15px;padding:10px 12px 12px;font-weight:600;line-height:1.3}.c em{position:absolute;top:9px;right:9px;font-style:normal;font-size:13px;background:rgba(0,0,0,.72);border-radius:9px;padding:4px 9px}
+#vuoto{text-align:center;padding:60px 14px;color:#b5b5bb;line-height:1.6;font-size:18px}#vuoto h2{color:#fff;margin-bottom:12px;font-size:26px}#vuoto button{margin:22px 6px 0;font-size:18px}
+#busy{display:none;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:20;background:#2c2c2e;border-radius:18px;padding:14px 20px;width:min(440px,calc(100vw - 30px));box-shadow:0 10px 40px #000}#busy.show{display:block}#busy u{display:block;height:6px;border-radius:3px;background:#48484a;margin-top:10px;overflow:hidden}#busy u i{display:block;height:100%;width:0;background:#30d158}
+#vista{display:none;position:fixed;inset:0;z-index:10;background:#000}#vista.on{display:block}#vista canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#barra{position:absolute;left:0;right:0;bottom:0;padding:44px 16px 16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;background:linear-gradient(transparent,rgba(0,0,0,.8));transition:opacity .4s}#titolo{position:absolute;top:0;left:0;right:0;padding:16px 74px 34px;text-align:center;font-size:19px;font-weight:650;background:linear-gradient(rgba(0,0,0,.75),transparent);pointer-events:none;transition:opacity .4s}#x{position:absolute;top:12px;right:14px;z-index:2}
+#vista.via #barra,#vista.via #titolo{opacity:0}#barra button{background:rgba(58,58,62,.9)}#barra button.p{background:#0a6be0}
+footer{color:#77777d;font-size:13px;text-align:center;padding:0 18px 40px;line-height:1.6}#zona{display:none;position:fixed;inset:14px;border:3px dashed #0a84ff;border-radius:24px;background:rgba(10,60,120,.6);z-index:40;align-items:center;justify-content:center;font-size:28px;pointer-events:none}#zona.on{display:flex}
+@media(max-width:640px){#barra button{padding:11px 12px;font-size:14px}header button{padding:11px 13px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="splash"><img src="icona.png" alt="G77"><b>G77 Foto 360</b><span>by Simone Gamba</span></div>
+<header><img src="icona.png" alt="G77"><h1>G77 Foto 360<small>by Simone Gamba</small></h1><div class="s"></div><button id="pc">Carica dal PC</button><button id="agg">Aggiungi foto</button><button id="svuota">Togli tutte</button></header>
+<main><button id="vr" hidden>Entra nelle foto a 360°</button><input id="cerca" type="search" placeholder="Cerca una foto" aria-label="Cerca una foto" hidden>
+<div id="vuoto" hidden><h2>Entra nelle tue foto</h2>Ogni foto ti gira tutta intorno, con la profondità di un luogo vero.<br>Le foto restano su questo dispositivo: non vengono messe su internet.<br><button class="p" id="agg2">Scegli le foto</button><button id="pc2">Carica dal PC</button></div>
+<div id="g"></div></main>
+<footer>Le foto originali non vengono mai modificate né colorate; quelle migliorate sono copie a parte. Profondità: MiDaS (licenza MIT), calcolata sul dispositivo.</footer>
+<div id="vista"><canvas id="cv"></canvas><div id="titolo"></div><button id="x">Chiudi</button><div id="barra"><button id="pr" aria-label="Foto precedente">◀</button><button id="ver" class="p">Originale</button><button id="ne" aria-label="Foto successiva">▶</button><button id="men">−</button><button id="piu">+</button><button id="qua" hidden>Qualità: migliorata</button><button id="ril">Rilievo: naturale</button><button id="con">Intorno: nitido</button><button id="pan">Tipo: foto normale</button><button id="pre">Presentazione</button></div></div>
+<div id="busy" role="status"><span></span><u><i></i></u></div><div id="zona">Lascia qui le foto</div>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<script src="../lib/aggiorna.js"></script><script type="module" src="app.js"></script>
+</body></html>

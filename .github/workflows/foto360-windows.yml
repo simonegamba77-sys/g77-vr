@@ -36,7 +36,7 @@ jobs:
           # anche con la porta 8777 occupata deve funzionare
           $p2 = Start-Process .\G77_Foto360.exe -ArgumentList '/prova', "`"$PWD\prova`"" -PassThru; Start-Sleep 4
           $l = curl.exe -s -H 'Host: 127.0.0.1:8777' -H 'Origin: https://simonegamba77-sys.github.io' http://127.0.0.1:48777/lista.json | ConvertFrom-Json; if ($l.foto.Count -ne 1) { throw "porta di riserva non funziona" }; Stop-Process $p2
-          Start-Process .\G77_Foto360.exe -ArgumentList '/provascena', "`"$PWD\G77_Foto360.png`"", "`"$PWD\prova`"" -Wait; if (-not (Test-Path prova\accordata.png)) { throw 'prova scenario fallita' }; Write-Host ('SCENA ' + (Get-Content prova\misure.txt)); New-Item -ItemType Directory -Force out | Out-Null; Copy-Item prova\tela.png, prova\accordata.png out\
+          Start-Process .\G77_Foto360.exe -ArgumentList '/provascena', "`"$PWD\G77_Foto360.png`"", "`"$PWD\prova`"" -Wait; if (-not (Test-Path prova\accordata.png)) { throw 'prova scenario fallita' }; Write-Host ('SCENA ' + (Get-Content prova\misure.txt) + ' ' + (Get-Content prova\controllo.txt)); New-Item -ItemType Directory -Force out | Out-Null; Copy-Item prova\tela.png, prova\accordata.png out\
           Stop-Process $pr; Remove-Item prova -Recurse -Force; Write-Host "PROVA OK"
           $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $iscc) { choco install innosetup -y --no-progress | Out-Null; $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }

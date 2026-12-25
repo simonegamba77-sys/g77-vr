@@ -30,7 +30,7 @@ namespace G77Foto360
         public static string Json(Voce v)
         {
             string f = FilePronto(v);
-            return f == null ? "" : ",\"p\":\"" + v.Chiave + "\",\"r\":[" + File.ReadAllText(Path.ChangeExtension(f, ".txt")).Trim() + "]";
+            return f == null ? "" : ",\"p\":\"" + v.Chiave + "\",\"r\":[" + File.ReadAllText(Path.ChangeExtension(f, ".txt")).Trim() + "],\"w\":" + new FileInfo(f).Length;
         }
         public static void Ferma() { stop = true; try { if (ora != null) ora.Kill(); } catch { } }
 
@@ -144,6 +144,57 @@ namespace G77Foto360
         {
             Rectangle q = Rectangle.FromLTRB((int)(m[0] * b.Width), (int)(m[1] * b.Height), Math.Max(1, (int)(m[2] * b.Width)), Math.Max(1, (int)(m[3] * b.Height)));
             return b.Clone(q, PixelFormat.Format24bppRgb);
+        }
+        static double Lf(double t) { return t > .008856 ? Math.Pow(t, 1 / 3.0) : 7.787 * t + 16 / 116.0; }
+        static double Li(byte v) { double x = v / 255.0; return x > .04045 ? Math.Pow((x + .055) / 1.055, 2.4) : x / 12.92; }
+        /* stampa in bianco e nero ingiallita, seppia o macchiata: una sola tinta su tutta la foto */
+        static bool Tinta(Bitmap src)
+        {
+            double k = Math.Min(1.0, 300.0 / Math.Max(src.Width, src.Height)); int st, w = Math.Max(8, (int)(src.Width * k)), h = Math.Max(8, (int)(src.Height * k)), n = w * h; byte[] p;
+            using (Bitmap t = Migliora.Disegna(src, w, h, false, null)) p = Punti(t, out st);
+            double[] a = new double[n], b = new double[n];
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+                {
+                    int i = y * st + x * 3; double B = Li(p[i]), G = Li(p[i + 1]), R = Li(p[i + 2]);
+                    double X = Lf((.412453 * R + .35758 * G + .180423 * B) / .950456), Y = Lf(.212671 * R + .71516 * G + .072169 * B), Z = Lf((.019334 * R + .119193 * G + .950227 * B) / 1.088754);
+                    a[y * w + x] = 500 * (X - Y); b[y * w + x] = 200 * (Y - Z);
+                }
+            double[] a2 = (double[])a.Clone(), b2 = (double[])b.Clone(); Array.Sort(a2); Array.Sort(b2); double s = 0;
+            for (int i = 0; i < n; i++) { double u = a[i] - a2[n / 2], v = b[i] - b2[n / 2]; s += Math.Sqrt(u * u + v * v); }
+            return s / n < 5.5;
+        }
+        /* scenario in grigi con la stessa tonalita' della stampa */
+        static void Tonalita(byte[] p, int st, Bitmap foto)
+        {
+            int fs; byte[] f; using (Bitmap t = Migliora.Disegna(foto, 64, 64, false, null)) f = Punti(t, out fs); double[] m = new double[3];
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) for (int c = 0; c < 3; c++) m[c] += f[y * fs + x * 3 + c];
+            double l = Math.Max(1, m[0] * .114 + m[1] * .587 + m[2] * .299);
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { int i = y * st + x * 3; double g = p[i] * .114 + p[i + 1] * .587 + p[i + 2] * .299; for (int c = 0; c < 3; c++) p[i + c] = (byte)Math.Min(255, g * m[c] / l + .5); }
+        }
+        /* controllo: colori inventati attorno a una foto senza colori, o macchie rosa e arancio nel cielo. 0 = pulito, oltre 1 = da rifare */
+        static double Sporco(byte[] p, int st, double tw, double th, bool senza)
+        {
+            int n = 0, k = 0;
+            for (int y = 0; y < H; y++)
+            {
+                double lat = (.5 - (y + .5) / H) * Math.PI; if (!senza && lat < .12) break;
+                for (int x = 0; x < W; x++)
+                {
+                    double lon = ((x + .5) / W - .5) * 2 * Math.PI, z = Math.Cos(lat) * Math.Cos(lon);
+                    if (z > 1e-3 && Math.Abs(Math.Cos(lat) * Math.Sin(lon) / z) < tw && Math.Abs(Math.Sin(lat) / z) < th) continue;
+                    int i = y * st + x * 3, mx = Math.Max(p[i], Math.Max(p[i + 1], p[i + 2])), mi = Math.Min(p[i], Math.Min(p[i + 1], p[i + 2])); n++;
+                    if (senza ? mx - mi > 60 : mx - mi > 75 && p[i + 2] == mx) k++;
+                }
+            }
+            return n == 0 ? 0 : 100.0 * k / n / (senza ? .3 : 6);
+        }
+        static string Segno(Voce v) { return Path.Combine(Dir(), v.Chiave + ".ok2"); }
+        /* scenari fatti prima del controllo attorno a stampe ingiallite: si rifanno */
+        static bool DaRifare(Voce v)
+        {
+            if (FilePronto(v) == null || File.Exists(Segno(v))) return false;
+            try { using (Bitmap b = Migliora.Leggi(v.Percorso)) if (!Migliora.BiancoNero(b) && !Colorata(v) && Tinta(b)) return true; File.WriteAllText(Segno(v), "ok"); } catch { }
+            return false;
         }
         /* apertura della macchina fotografica: 84 gradi in larghezza, al massimo 72 in altezza */
         static void Apertura(double w, double h, out double tw, out double th)
@@ -289,30 +340,36 @@ namespace G77Foto360
         static void Una(Voce v, string sd, string m)
         {
             string la = Path.Combine(Foto.Dati(), "scena_lavoro"), tela = Path.Combine(la, "tela.png"), esce = Path.Combine(la, "esce.png"), dgl = Path.Combine(la, "scena.dgl"), mf = Foto.FileMigliore(v);
-            Migliora.Pulisci(la); double[] mar; bool grigia; Bitmap foto; double tw, th;
+            Migliora.Pulisci(la); double[] mar; bool grigia, tinta; Bitmap foto; double tw, th;
             Bitmap orig; try { orig = Migliora.Leggi(v.Percorso); } catch { if (!File.Exists(mf)) throw; orig = Migliora.Leggi(mf); }
             using (orig)
             {
-                mar = Margine(orig); grigia = Migliora.BiancoNero(orig);
+                mar = Margine(orig); grigia = Migliora.BiancoNero(orig); tinta = !grigia && !Colorata(v) && Tinta(orig);
                 if (File.Exists(mf)) using (Bitmap b = Migliora.Leggi(mf)) foto = Ritaglia(b, mar); else foto = Ritaglia(orig, mar);
             }
             using (foto)
             {
                 Apertura(foto.Width, foto.Height, out tw, out th);
-                using (Bitmap t = Tela(foto, tw, th)) t.Save(tela, ImageFormat.Png);
+                using (Bitmap g = Migliora.Disegna(foto, foto.Width, foto.Height, grigia || tinta, null)) using (Bitmap t = Tela(g, tw, th)) t.Save(tela, ImageFormat.Png);
                 string k = File.ReadAllText(Path.Combine(Program.AppDir(), "scena.dgl"));
                 foreach (string n in new string[] { "krea2.gguf", "qwen3vl.gguf", "mmproj.gguf", "vae.safetensors", "lora/krea2_360.safetensors" }) k = k.Replace("\"" + n + "\"", "\"" + Q(Path.Combine(m, n)) + "\"");
-                k = k.Replace("\"in.png\"", "\"" + Q(tela) + "\"").Replace("\"out.png\"", "\"" + Q(esce) + "\"").Replace("prompts = [\"\"]", "prompts = [\"" + ORDINE + Q(Descrivi(v, grigia)) + "\"]");
-                File.WriteAllText(dgl, k, new UTF8Encoding(false));
-                StringBuilder o = new StringBuilder(); int cod = Esegui(sd, "-M dgl --script \"" + dgl + "\"", m, o); if (stop) throw new OperationCanceledException();
-                File.WriteAllText(Path.Combine(Foto.Dati(), "ultimo_motore.txt"), o.ToString());
-                if (!File.Exists(esce)) { string e = o.ToString(); throw new Exception("il motore non ha disegnato (" + cod + "): " + e.Substring(Math.Max(0, e.Length - 500))); }
-
-                int st; byte[] p; using (Bitmap b = Migliora.Leggi(esce)) { if (b.Width != W || b.Height != H) throw new Exception("misura inattesa"); p = Punti(b, out st); }
-                Verde(p, st); Filo(p, st, tw, th); Accorda(p, st, foto, tw, th); Ingrandisci(p, st, grigia, la, Path.Combine(Dir(), v.Chiave + ".jpg"));
+                k = k.Replace("\"in.png\"", "\"" + Q(tela) + "\"").Replace("\"out.png\"", "\"" + Q(esce) + "\"").Replace("prompts = [\"\"]", "prompts = [\"" + ORDINE + Q(Descrivi(v, grigia || tinta)) + "\"]");
+                int st = 0; byte[] p = null; double meglio = 1e9;
+                for (int giro = 0; giro < 2 && meglio > 1; giro++)
+                {
+                    if (File.Exists(esce)) File.Delete(esce);
+                    File.WriteAllText(dgl, giro == 0 ? k : k.Replace("seed = 77\n", "seed = 178\n").Replace("seed = 77\r", "seed = 178\r"), new UTF8Encoding(false));
+                    StringBuilder o = new StringBuilder(); int cod = Esegui(sd, "-M dgl --script \"" + dgl + "\"", m, o); if (stop) throw new OperationCanceledException();
+                    File.WriteAllText(Path.Combine(Foto.Dati(), "ultimo_motore.txt"), o.ToString());
+                    if (!File.Exists(esce)) { if (p != null) break; string e = o.ToString(); throw new Exception("il motore non ha disegnato (" + cod + "): " + e.Substring(Math.Max(0, e.Length - 500))); }
+                    int s1; byte[] p1; using (Bitmap b = Migliora.Leggi(esce)) { if (b.Width != W || b.Height != H) throw new Exception("misura inattesa"); p1 = Punti(b, out s1); }
+                    Verde(p1, s1); double q = Sporco(p1, s1, tw, th, grigia || tinta); File.AppendAllText(Path.Combine(Foto.Dati(), "controlli.txt"), v.Chiave + " giro " + (giro + 1) + (grigia ? " grigia " : tinta ? " tinta " : " colori ") + q.ToString("0.00", CultureInfo.InvariantCulture) + " " + v.Nome + "\r\n");
+                    if (q < meglio) { meglio = q; p = p1; st = s1; }
+                }
+                Filo(p, st, tw, th); if (tinta) Tonalita(p, st, foto); Accorda(p, st, foto, tw, th); Ingrandisci(p, st, grigia, la, Path.Combine(Dir(), v.Chiave + ".jpg"));
                 CultureInfo ci = CultureInfo.InvariantCulture; string[] rr = new string[6];
                 for (int i = 0; i < 6; i++) rr[i] = (i < 4 ? mar[i] : i == 4 ? tw : th).ToString("0.00000", ci);
-                File.WriteAllText(Path.Combine(Dir(), v.Chiave + ".txt"), string.Join(",", rr));
+                File.WriteAllText(Path.Combine(Dir(), v.Chiave + ".txt"), string.Join(",", rr)); File.WriteAllText(Segno(v), "ok");
             }
         }
         /* fino a 4096x2048; i due bordi si toccano dietro di te, quindi si lavora con un po' di giro in piu' */
@@ -343,13 +400,13 @@ namespace G77Foto360
             InCorso = true; stop = false; int ko = 0, n = 0, difila = 0;
             try
             {
-                string m = Cartella(), sd = Prepara(m, dico); List<Voce> tutte = Foto.Lista(), da = tutte.FindAll(delegate (Voce v) { return FilePronto(v) == null; });
+                string m = Cartella(), sd = Prepara(m, dico); List<Voce> tutte = Foto.Lista(), da = tutte.FindAll(delegate (Voce v) { return FilePronto(v) == null || DaRifare(v); });
                 /* prima gli originali, poi le versioni a colori */
                 List<Voce> ord = da.FindAll(delegate (Voce v) { return !Colorata(v); }); ord.AddRange(da.FindAll(Colorata));
                 int pronte = tutte.Count - da.Count; DateTime t0 = DateTime.Now;
                 foreach (Voce v in ord)
                 {
-                    if (stop) break; if (FilePronto(v) != null) { pronte++; continue; }
+                    if (stop) break; if (File.Exists(Segno(v)) && FilePronto(v) != null) { pronte++; continue; }
                     string resta = n == 0 ? "" : " - mancano circa " + Durata((DateTime.Now - t0).TotalMinutes / n * (ord.Count - n - ko));
                     dico("Ricostruisco " + (pronte + 1) + " di " + tutte.Count + ": " + v.Nome + resta);
                     try { Una(v, sd, m); pronte++; n++; difila = 0; if (fatta != null) fatta(); }
@@ -371,7 +428,7 @@ namespace G77Foto360
                     Apertura(f.Width, f.Height, out tw, out th); using (Bitmap t = Tela(f, tw, th))
                     {
                         t.Save(Path.Combine(dove, "tela.png"), ImageFormat.Png); int st; byte[] p = Punti(t, out st); for (int i = 0; i < p.Length; i += 3 * 7) { p[i] = 90; p[i + 1] = 100; p[i + 2] = 95; }
-                        Verde(p, st); Filo(p, st, tw, th); Accorda(p, st, f, tw, th); using (Bitmap b = Immagine(p, W, H, st)) b.Save(Path.Combine(dove, "accordata.png"), ImageFormat.Png);
+                        Verde(p, st); double sp = Sporco(p, st, tw, th, true); if (Tinta(o)) Tonalita(p, st, f); Filo(p, st, tw, th); Accorda(p, st, f, tw, th); File.WriteAllText(Path.Combine(dove, "controllo.txt"), Tinta(o) + " " + sp.ToString("0.00", CultureInfo.InvariantCulture)); using (Bitmap b = Immagine(p, W, H, st)) b.Save(Path.Combine(dove, "accordata.png"), ImageFormat.Png);
                     }
                 }
                 File.WriteAllText(Path.Combine(dove, "misure.txt"), string.Join(" ", Array.ConvertAll(m, delegate (double x) { return x.ToString("0.000", CultureInfo.InvariantCulture); })) + " " + tw.ToString("0.000", CultureInfo.InvariantCulture) + " " + th.ToString("0.000", CultureInfo.InvariantCulture));

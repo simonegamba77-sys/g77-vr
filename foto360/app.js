@@ -35,9 +35,10 @@ function trovaMargine(t){const W=t.width,H=t.height,d=t.getContext("2d",{willRea
 
 /* ---------------- profondita' (in un altro processo, la pagina resta fluida) ---------------- */
 let lav=null;const attese=new Map();
-const prof=f=>{if(f.prof)return Promise.resolve(f.prof);if(attese.has(f.id))return attese.get(f.id).p;
- if(!lav){lav=new Worker("profondita.js");lav.onmessage=e=>{const{id,prof,errore}=e.data,a=attese.get(id);attese.delete(id);if(!a)return;const f=F.get(id);if(prof){if(f){f.prof=prof;fai("readwrite",s=>s.put(f)).catch(()=>{})}a.ok(prof)}else{console.warn("profondita",errore);a.ok(null)}};lav.onerror=e=>{console.warn("profondita",e.message);for(const a of attese.values())a.ok(null);attese.clear();lav=null}}
- const a={};a.p=new Promise(r=>a.ok=r);attese.set(f.id,a);lav.postMessage({id:f.id,blob:f.blob});return a.p};
+const profScena=f=>f.profS?Promise.resolve(f.profS):calcola(f,'S|'+f.id,f.scena,'profS'),prof=f=>f.prof?Promise.resolve(f.prof):calcola(f,f.id,f.blob,'prof');
+const calcola=(f,id,blob,campo)=>{if(attese.has(id))return attese.get(id).p;
+ if(!lav){lav=new Worker("profondita.js");lav.onmessage=e=>{const{id,prof,errore}=e.data,a=attese.get(id);attese.delete(id);if(!a)return;if(prof){if(F.has(a.f.id)){a.f[a.campo]=prof;const f=a.f;fai("readwrite",s=>s.put(f)).catch(()=>{})}a.ok(prof)}else{console.warn("profondita",errore);a.ok(null)}};lav.onerror=e=>{console.warn("profondita",e.message);for(const a of attese.values())a.ok(null);attese.clear();lav=null}}
+ const a={f,campo};a.p=new Promise(r=>a.ok=r);attese.set(id,a);lav.postMessage({id,blob});return a.p};
 let inFondo=false;async function calcolaTutte(){if(inFondo)return;inFondo=true;let n=0;try{for(const f of[...F.values()]){n++;if(f.prof||f.pano||!F.has(f.id))continue;while(S.carico)await dorme(120);const m=[...F.values()].filter(x=>!x.prof&&!x.pano).length;if(!S.vista&&!busyImp)busy(`Preparo la profondità: ne mancano ${m}`,1-m/F.size);if(!await prof(f)&&!f.prof)break}}finally{inFondo=false;if(!busyImp)busy()}}
 
 /* ---------------- pagina ---------------- */
@@ -58,10 +59,11 @@ async function daPC(zitto){let j;try{const o={cache:"no-store"};if(!LOCALE&&"Loc
  /* le foto tolte dalla cartella del PC spariscono anche da qui */const vive=new Set(j.foto.map(f=>f.n+"|"+f.s));let tolte=0;if(j.foto.length)for(const f of[...F.values()])if(f.src==="pc"&&!vive.has(f.id)){F.delete(f.id);await fai("readwrite",s=>s.delete(f.id));tolte++}if(tolte)rifai();
  fetch(PC+"fatto?n="+F.size,{cache:"no-store"}).catch(()=>{});migliorate(j);return true}
 /* foto migliorate dal programma sul PC: arrivano man mano che sono pronte; l'originale resta sempre a parte */
-let mig=false;async function migliorate(j){if(mig)return;mig=true;let vuoti=0;try{while(vuoti<60){const per=new Map(j.foto.map(f=>[f.n+"|"+f.s,f]));const da=[...F.values()].filter(f=>{const p=per.get(f.id);return p&&p.m&&f.migK!==p.m});
-   for(const f of da){const p=per.get(f.id);try{const r=await fetch(PC+"migliorata/"+p.m,{cache:"no-store"});if(!r.ok)continue;f.mig=await r.blob();f.migK=p.m;await fai("readwrite",s=>s.put(f));const n=[...F.values()].filter(x=>x.mig).length;if(!busyImp&&!S.vista)busy(`Foto migliorate: ${n} di ${F.size}`,n/F.size);if(cur&&cur.f===f&&S.qual&&(S.vista||R.xr.isPresenting)&&S.modo==="foto"&&!S.carico)mostra(false);if(!f.pano&&cur&&cur.f===f)barra()}catch(e){console.warn("migliorata",f.name,e)}}
+let mig=false;async function migliorate(j){if(mig)return;mig=true;let vuoti=0;try{while(vuoti<60){const per=new Map(j.foto.map(f=>[f.n+"|"+f.s,f]));const da=[...F.values()].filter(f=>{const p=per.get(f.id);return p&&(p.m&&f.migK!==p.m||p.p&&f.scenaK!==p.p)});
+   for(const f of da){const p=per.get(f.id);try{let nuovo=false;if(p.m&&f.migK!==p.m){const r=await fetch(PC+"migliorata/"+p.m,{cache:"no-store"});if(r.ok){f.mig=await r.blob();f.migK=p.m;nuovo=true}}
+     if(p.p&&f.scenaK!==p.p){const r=await fetch(PC+"scena/"+p.p,{cache:"no-store"});if(r.ok){f.scena=await r.blob();f.scenaR=p.r;f.scenaK=p.p;f.profS=null;nuovo=true}}if(!nuovo)continue;await fai("readwrite",s=>s.put(f));const n=[...F.values()].filter(x=>x.scena).length;if(!busyImp&&!S.vista)busy(`Scenari ricostruiti: ${n} di ${F.size}`,n/F.size);if(cur&&cur.f===f&&(S.vista||R.xr.isPresenting)&&S.modo==="foto"&&!S.carico)mostra(false);if(!f.pano&&cur&&cur.f===f)barra()}catch(e){console.warn("migliorata",f.name,e)}}
    if(da.length)fetch(PC+"fatto?n="+F.size,{cache:"no-store"}).catch(()=>{});
-   if([...per.values()].every(p=>p.m))break;vuoti=j.lavora||da.length?0:vuoti+1;await dorme(6000);j=await(await fetch(PC+"lista.json",{cache:"no-store"})).json()}}catch(e){}finally{mig=false;if(!busyImp&&!inFondo)busy()}}
+   if([...per.values()].every(p=>p.m&&p.p))break;vuoti=j.lavora||da.length?0:vuoti+1;await dorme(6000);j=await(await fetch(PC+"lista.json",{cache:"no-store"})).json()}}catch(e){}finally{mig=false;if(!busyImp&&!inFondo)busy()}}
 $("#agg").onclick=$("#agg2").onclick=()=>$("#file").click();$("#file").onchange=e=>{daFile(e.target.files);e.target.value=""};$("#pc").onclick=$("#pc2").onclick=()=>daPC();
 $("#usb").onclick=()=>{location.href=PC+"foto360/?pc=1&vr=1"};$("#svuota").onclick=async()=>{if(!confirm("Tolgo tutte le foto dall'app? Gli originali sul PC restano dove sono."))return;await fai("readwrite",s=>s.clear());F.clear();rifai()};
 let tr=0;addEventListener("dragenter",e=>{e.preventDefault();tr++;$("#zona").classList.add("on")});addEventListener("dragleave",()=>{if(--tr<=0){tr=0;$("#zona").classList.remove("on")}});addEventListener("dragover",e=>e.preventDefault());addEventListener("drop",e=>{e.preventDefault();tr=0;$("#zona").classList.remove("on");daFile(e.dataTransfer.files)});
@@ -73,14 +75,14 @@ const scena=new THREE.Scene(),cam=new THREE.PerspectiveCamera(75,1,.05,200);scen
 const A=.7,NX=360,NY=240;
 const geo=(()=>{const g=new THREE.BufferGeometry(),p=new Float32Array((NX+1)*(NY+1)*3),ix=new Uint32Array(NX*NY*6);let k=0;for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++){p[k++]=i/NX*2-1;p[k++]=j/NY*2-1;p[k++]=0}k=0;for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const a=j*(NX+1)+i,b=a+1,c=a+NX+1,d=c+1;ix[k++]=a;ix[k++]=c;ix[k++]=b;ix[k++]=b;ix[k++]=c;ix[k++]=d}g.setAttribute("position",new THREE.BufferAttribute(p,3));g.setIndex(new THREE.BufferAttribute(ix,1));return g})();
 const vuota=new THREE.DataTexture(new Uint8Array([110]),1,1,THREE.RedFormat);vuota.needsUpdate=true;const nera=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);nera.needsUpdate=true;
-const U={foto:{value:nera},poco:{value:nera},tanto:{value:nera},prof:{value:vuota},hw:{value:1},hh:{value:.8},rit:{value:new THREE.Vector4(0,0,1,1)},ril:{value:0},pano:{value:0},luce:{value:0},intorno:{value:2},giri:{value:1},su:{value:new THREE.Color()},giu:{value:new THREE.Color()}};
+const U={foto:{value:nera},poco:{value:nera},tanto:{value:nera},prof:{value:vuota},hw:{value:1},hh:{value:.8},rit:{value:new THREE.Vector4(0,0,1,1)},ril:{value:0},pano:{value:0},luce:{value:0},intorno:{value:2},giri:{value:1},scena:{value:nera},profS:{value:vuota},tw:{value:1},th:{value:1},ris:{value:0},su:{value:new THREE.Color()},giu:{value:new THREE.Color()}};
 /* (s,t) della griglia -> direzione: il 70% dei punti sta sulla foto, il resto tutto intorno */
 const mat=new THREE.ShaderMaterial({uniforms:U,side:THREE.DoubleSide,toneMapped:false,vertexShader:`
-uniform sampler2D prof;uniform float hw,hh,ril,pano,giri;uniform vec4 rit;varying vec2 ang;
+uniform sampler2D prof,profS;uniform float hw,hh,ril,pano,giri,tw,th,ris;uniform vec4 rit;varying vec2 ang;
 const float PI=3.14159265;
-vec2 tessera(vec2 a){float k=(1.+tan(hh)*tan(hh))/(2.*tan(hh));/* fuori dalla foto il luogo continua specchiato: dal bordo destro, dietro di te, fino al bordo sinistro, senza giunture */
+vec2 tessera(vec2 a){/* fuori dalla foto il luogo continua specchiato: dal bordo destro, dietro di te, fino al bordo sinistro, senza giunture */
  float x=abs(a.x)<=hw?.5+.5*a.x/hw:1.+(a.x>0.?a.x-hw:a.x+2.*PI-hw)/(2.*PI-2.*hw)*giri;
- float y=abs(a.y)<=hh?.5-.5*tan(a.y)/tan(hh):.5-sign(a.y)*(.5+(abs(a.y)-hh)*k);return 1.-abs(mod(vec2(x,y),2.)-1.);}
+ float y=abs(a.y)<=hh?.5-.5*tan(a.y)/tan(hh):.5-sign(a.y)*.485;/* sopra e sotto continua il bordo della foto, mai la foto capovolta */return 1.-abs(mod(vec2(x,y),2.)-1.);}
 float giro(float s,float h,float m){float a=abs(s);return sign(s)*(a<${A}?a/${A}*h:h+(a-${A})/${(1-A).toFixed(2)}*(m-h));}
 float d0(vec2 q){return texture2D(prof,mix(rit.xy,rit.zw,clamp(q,0.,1.))).r;}
 float liscia(vec2 q,float r){return(d0(q)*2.+d0(q+vec2(r,0.))+d0(q-vec2(r,0.))+d0(q+vec2(0.,r))+d0(q-vec2(0.,r))+d0(q+r*.7)+d0(q-r*.7)+d0(q+vec2(r,-r)*.7)+d0(q+vec2(-r,r)*.7))/10.;}
@@ -89,20 +91,27 @@ void main(){float lon=giro(position.x,hw,PI),lat=giro(position.y,hh,PI*.5);ang=v
  vec2 q=tessera(vec2(lon,clamp(lat,-hh,hh)));float d=e<=.0001?d0(q):liscia(q,clamp(.01+ey*.3+ex*.03,0.,.3));
  /* sotto continua il terreno, sopra il cielo */
  d=mix(d,lat<0.?.62:.14,smoothstep(.15,1.,ey));
- float inv=mix(1./3.6,mix(1./34.,1./1.55,d),ril);if(pano>.5)inv=1./25.;
+ float inv=mix(1./3.6,mix(1./34.,1./1.55,d),ril);
+ if(ris>.5){/* scenario ricostruito: la foto al centro come la vedeva la macchina fotografica, intorno il luogo completo */
+  vec3 v=vec3(sin(lon)*cos(lat),sin(lat),cos(lon)*cos(lat));float w=1.,df=0.;if(v.z>.02){vec2 m=v.xy/v.z/vec2(tw,th);w=smoothstep(0.,.3,max(abs(m.x),abs(m.y))-1.);df=d0(vec2(.5+.5*m.x,.5-.5*m.y));}
+  float dd=mix(df,texture2D(profS,vec2(lon/(2.*PI)+.5,.5-lat/PI)).r,w);inv=mix(1./34.,1./1.55,dd);
+  inv=mix(inv,sin(max(0.,-lat))/1.6,w*smoothstep(.45,1.05,-lat));inv=mix(inv,1./34.,w*smoothstep(.75,1.2,lat));inv=mix(1./9.,inv,min(ril,1.));}if(pano>.5)inv=1./25.;
  float r=1./max(inv,.02);vec3 p=vec3(sin(lon)*cos(lat),sin(lat),-cos(lon)*cos(lat))*r;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,fragmentShader:`
-uniform sampler2D foto,poco,tanto;uniform float hw,hh,pano,luce,intorno,giri;uniform vec4 rit;uniform vec3 su,giu;varying vec2 ang;
+uniform sampler2D foto,poco,tanto,scena;uniform float hw,hh,pano,luce,intorno,giri,tw,th,ris;uniform vec4 rit;uniform vec3 su,giu;varying vec2 ang;
 const float PI=3.14159265;
-vec2 tessera(vec2 a){float k=(1.+tan(hh)*tan(hh))/(2.*tan(hh));/* fuori dalla foto il luogo continua specchiato: dal bordo destro, dietro di te, fino al bordo sinistro, senza giunture */
+vec2 tessera(vec2 a){/* fuori dalla foto il luogo continua specchiato: dal bordo destro, dietro di te, fino al bordo sinistro, senza giunture */
  float x=abs(a.x)<=hw?.5+.5*a.x/hw:1.+(a.x>0.?a.x-hw:a.x+2.*PI-hw)/(2.*PI-2.*hw)*giri;
- float y=abs(a.y)<=hh?.5-.5*tan(a.y)/tan(hh):.5-sign(a.y)*(.5+(abs(a.y)-hh)*k);return 1.-abs(mod(vec2(x,y),2.)-1.);}
+ float y=abs(a.y)<=hh?.5-.5*tan(a.y)/tan(hh):.5-sign(a.y)*.485;/* sopra e sotto continua il bordo della foto, mai la foto capovolta */return 1.-abs(mod(vec2(x,y),2.)-1.);}
 vec2 rita(vec2 q){return mix(rit.xy,rit.zw,q);}
-void main(){vec2 a=ang;vec3 c;vec2 t=tessera(a);
+vec3 dir(vec2 a){return vec3(sin(a.x)*cos(a.y),sin(a.y),cos(a.x)*cos(a.y));}
+vec2 piano(vec2 a){vec3 v=dir(a);vec2 m=v.xy/max(v.z,.02)/vec2(tw,th);return clamp(vec2(.5+.5*m.x,.5-.5*m.y),0.,1.);}
+void main(){vec2 a=ang;vec3 c;vec2 t=tessera(a);vec3 giroT=texture2D(scena,vec2(a.x/(2.*PI)+.5,.5-a.y/PI)).rgb;
  /* una sola lettura per foto e continuazione: nessuna riga sul bordo */
- vec3 o=texture2D(foto,pano>.5?vec2(a.x/(2.*PI)+.5,.5-a.y/PI):rita(t)).rgb,c1=texture2D(poco,t).rgb,c2=texture2D(tanto,t).rgb;c=o;
- if(pano<.5){float ex=max(0.,abs(a.x)-hw),ey=max(0.,abs(a.y)-hh),e=length(vec2(ex,ey)),s=intorno>1.5?0.:ex;
-  if(e>0.){if(intorno<.5)c=vec3(0.);else{c=mix(o,c1,max(smoothstep(0.,.14,s),smoothstep(0.,.16,ey)));c=mix(c,c2,max(smoothstep(.1,.75,s),smoothstep(.06,.42,ey)));
+ vec3 o=texture2D(foto,pano>.5?vec2(a.x/(2.*PI)+.5,.5-a.y/PI):ris>.5?rita(piano(a)):rita(t)).rgb,c1=texture2D(poco,t).rgb,c2=texture2D(tanto,t).rgb;c=o;
+ if(ris>.5){vec3 v=dir(a);vec2 m=abs(v.xy/max(v.z,.02)/vec2(tw,th));float k=v.z<.02?1.:smoothstep(.955,1.,max(m.x,m.y));c=mix(o,giroT,k);}
+ else if(pano<.5){float ex=max(0.,abs(a.x)-hw),ey=max(0.,abs(a.y)-hh),e=length(vec2(ex,ey)),s=intorno>1.5?0.:ex;
+  if(e>0.){if(intorno<.5)c=vec3(0.);else{c=mix(o,c1,max(smoothstep(0.,.14,s),smoothstep(0.,.05,ey)));c=mix(c,c2,max(smoothstep(.1,.75,s),smoothstep(.02,.3,ey)));
    float z=smoothstep(max(hh+.12,.7),1.4,abs(a.y));c=mix(c,a.y>0.?su:giu,z);c*=mix(1.,intorno>1.5?.9:.74,smoothstep(.02,1.,e));}}}
  gl_FragColor=vec4(c*luce,1.);}`});
 const mondo=new THREE.Group(),sfera=new THREE.Mesh(geo,mat);sfera.frustumCulled=false;mondo.add(sfera);scena.add(mondo);
@@ -113,28 +122,33 @@ function sfoca(b,r,W,raggio){const sx=r[0]*b.width,sy=r[1]*b.height,sw=(r[2]-r[0
  const m=document.createElement("canvas");m.width=W*2;m.height=H*2;const q=m.getContext("2d");for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){q.setTransform(i?-1:1,0,0,j?-1:1,W/2+i*W+(i?W:0),H/2+j*H+(j?H:0));q.drawImage(c,0,0)}
  g.filter=`blur(${raggio}px)`;g.clearRect(0,0,W,H);g.drawImage(m,-W/2,-H/2);g.filter="none";return c}
 const mediaRiga=(c,y,h)=>{const d=c.getContext("2d").getImageData(0,Math.max(0,y),c.width,h).data;let r=0,g=0,b=0,n=d.length/4;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}return[r/n/255,g/n/255,b/n/255]};
-let cur=null,ril0=0,luceM=1;const RIL=[0,.72,1],RILN=["no","naturale","forte"],INTN=["buio","sfumato","nitido"];
-function misura(){if(!cur)return;const f=cur.f,r=cur.r,as=(r[2]-r[0])*f.w/((r[3]-r[1])*f.h);let hw=Math.min(1.12,Math.tan(.86)*as)*S.gran;hw=Math.min(hw,2.7);let hh=Math.atan(hw/as);if(hh>1.3){hh=1.3;hw=Math.min(hw,Math.tan(hh)*as)}U.hw.value=f.pano?Math.PI*.7:hw;U.hh.value=f.pano?Math.PI*.35:hh;const k=(Math.PI-hw)/hw;U.giri.value=Math.max(1,2*Math.round((k-1)/2)+1)}
+let cur=null,ril0=0,luceM=1;const RIL=[0,.72,1],RILN=["no","naturale","forte"],INTN=["buio","sfumato","ricostruito"];const nomeInt=()=>S.intorno===2&&!(fotoOra()&&fotoOra().scena)?"specchiato":INTN[S.intorno];
+const conScena=f=>!!(f&&f.scena&&f.scenaR&&!f.pano&&S.intorno===2);
+function misura(){if(!cur)return;const f=cur.f;U.ris.value=cur.sc?1:0;if(cur.sc){const[,,,,tw,th]=f.scenaR;U.tw.value=tw;U.th.value=th;U.hw.value=Math.atan(tw)*1.04;U.hh.value=Math.atan(th)*1.04;U.giri.value=1;return}const r=cur.r,as=(r[2]-r[0])*f.w/((r[3]-r[1])*f.h);let hw=Math.min(1.12,Math.tan(.86)*as)*S.gran;hw=Math.min(hw,2.7);let hh=Math.atan(hw/as);if(hh>1.3){hh=1.3;hw=Math.min(hw,Math.tan(hh)*as)}U.hw.value=f.pano?Math.PI*.7:hw;U.hh.value=f.pano?Math.PI*.35:hh;const k=(Math.PI-hw)/hw;U.giri.value=Math.max(1,2*Math.round((k-1)/2)+1)}
 const fotoOra=()=>{const g=G[S.i];return g&&g.versioni[Math.min(S.v,g.versioni.length-1)]};
 let giro=0;async function mostra(rientra){const f=fotoOra();if(!f)return;const n=++giro;S.carico++;luceM=0;barra();try{
   const max=Math.min(8192,R.capabilities.maxTextureSize),k=Math.min(1,max/Math.max(f.w,f.h));const o={premultiplyAlpha:"none"};if(k<1){o.resizeWidth=f.w*k|0;o.resizeHeight=f.h*k|0;o.resizeQuality="high"}
-  let b;if(S.qual&&f.mig&&!f.pano)try{b=await createImageBitmap(f.mig,{premultiplyAlpha:"none"})}catch(e){}if(!b)b=await createImageBitmap(f.blob,o);const r=f.margine||[0,0,1,1];const p=f.pano?null:f.prof;while(U.luce.value>.02&&n===giro)await dorme(16);if(n!==giro){b.close();return}
-  for(const u of["foto","poco","tanto","prof"]){const t=U[u].value;if(t!==nera&&t!==vuota)t.dispose()}if(cur)cur.b.close();
-  cur={f,b,r};U.foto.value=testura(b,true);if(!f.pano){const c1=sfoca(b,r,512,7),c2=sfoca(b,r,160,9);U.poco.value=testura(c1);U.tanto.value=testura(c2);U.su.value.setRGB(...mediaRiga(c2,0,6),THREE.LinearSRGBColorSpace);U.giu.value.setRGB(...mediaRiga(c2,c2.height-6,6),THREE.LinearSRGBColorSpace)}else{U.poco.value=U.tanto.value=nera}
-  U.rit.value.set(...r);U.pano.value=f.pano?1:0;U.prof.value=vuota;U.ril.value=ril0=0;if(p)metti(p);else if(!f.pano)prof(f).then(d=>{if(cur&&cur.f===f&&d)metti(d)});
+  let b;if(S.qual&&f.mig&&!f.pano)try{b=await createImageBitmap(f.mig,{premultiplyAlpha:"none"})}catch(e){}if(!b)b=await createImageBitmap(f.blob,o);const sc=conScena(f)?await createImageBitmap(f.scena,{premultiplyAlpha:"none"}).catch(()=>null):null,r=sc?f.scenaR.slice(0,4):f.margine||[0,0,1,1];const p=f.pano?null:f.prof;while(U.luce.value>.02&&n===giro)await dorme(16);if(n!==giro){b.close();if(sc)sc.close();return}
+  for(const u of["foto","poco","tanto","prof","scena","profS"]){const t=U[u].value;if(t!==nera&&t!==vuota)t.dispose()}if(cur){cur.b.close();if(cur.sc)cur.sc.close()}
+  cur={f,b,r,sc};U.profS.value=vuota;U.scena.value=nera;if(sc){const t=testura(sc,true);t.wrapS=THREE.RepeatWrapping;U.scena.value=t}U.foto.value=testura(b,true);if(!f.pano){const c1=sfoca(b,r,512,7),c2=sfoca(b,r,160,9);U.poco.value=testura(c1);U.tanto.value=testura(c2);U.su.value.setRGB(...mediaRiga(c2,0,6),THREE.LinearSRGBColorSpace);U.giu.value.setRGB(...mediaRiga(c2,c2.height-6,6),THREE.LinearSRGBColorSpace)}else{U.poco.value=U.tanto.value=nera}
+  U.rit.value.set(...r);U.pano.value=f.pano?1:0;U.prof.value=vuota;U.ril.value=ril0=0;const pronto=(d,e)=>{if(!cur||cur.f!==f||cur.sc!==sc||!d)return;if(sc){if(!e)return;const t=dato(accorda(d,e,f));t.wrapS=THREE.RepeatWrapping;U.profS.value=t}metti(d)};if(!f.pano)Promise.all([p||prof(f),sc?profScena(f):null]).then(([d,e])=>pronto(d,e));
   misura();if(rientra!==false)centra=true;luceM=1;S.presT=performance.now()+9000;barra()}catch(e){console.error(e);luceM=1}finally{S.carico--}}
-function metti(d){const t=new THREE.DataTexture(d,256,256,THREE.RedFormat);t.flipY=false;t.unpackAlignment=1;t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;U.prof.value=t;ril0=0}
+const dato=d=>{const t=new THREE.DataTexture(d,256,256,THREE.RedFormat);t.flipY=false;t.unpackAlignment=1;t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;return t};
+function metti(d){U.prof.value=dato(d);ril0=0}
+/* le distanze dello scenario vanno d'accordo con quelle della foto: stessa scala dove si sovrappongono */
+function accorda(d,e,f){const[u0,v0,u1,v1,tw,th]=f.scenaR;let n=0,sx=0,sy=0,xx=0,xy=0;for(let j=1;j<24;j++)for(let i=1;i<24;i++){const a=i/12-1,b=j/12-1,x=a*tw,y=-b*th,lon=Math.atan(x),lat=Math.atan2(y,Math.hypot(1,x)),q=d[Math.min(255,(v0+(b+1)/2*(v1-v0))*256|0)*256+Math.min(255,(u0+(a+1)/2*(u1-u0))*256|0)],p=e[Math.min(255,(.5-lat/Math.PI)*256|0)*256+Math.min(255,(lon/2/Math.PI+.5)*256|0)];n++;sx+=p;sy+=q;xx+=p*p;xy+=p*q}
+ let k=(xy-sx*sy/n)/Math.max(1,xx-sx*sx/n);k=Math.max(.35,Math.min(1.6,k||1));const z=sy/n-k*sx/n,o=new Uint8Array(65536);for(let i=0;i<65536;i++)o[i]=Math.max(0,Math.min(255,e[i]*k+z));return o}
 let centra=false;
 /* ---------------- comandi ---------------- */
 const scegliV=()=>{const g=G[S.i];S.v=S.colori&&g.versioni.length>1?1:0};
 function apri(i){S.i=(i+G.length)%G.length;scegliV();store.set("ultima",S.i);S.modo="foto";if(!S.vista&&!R.xr.isPresenting){S.vista=true;$("#vista").classList.add("on");yaw=pit=0;cam.fov=75;R.setAnimationLoop(ciclo)}mostra()}
 const vai=d=>{if(!G.length)return;yaw=pit=0;apri(S.i+d)};
 const versione=()=>{const g=G[S.i];if(g.versioni.length<2)return;S.v=(S.v+1)%g.versioni.length;S.colori=S.v>0;store.set("colori",S.colori);mostra(false)};
-const grandezza=d=>{S.gran=Math.max(.45,Math.min(2.2,S.gran*d));store.set("gran",S.gran);misura()};
-const rilievo=()=>{S.ril=(S.ril+1)%3;store.set("ril",S.ril);barra()},intorno=()=>{S.intorno=(S.intorno+2)%3;store.set("intorno2",S.intorno);barra()};
+const grandezza=d=>{if(cur&&cur.sc)return;S.gran=Math.max(.45,Math.min(2.2,S.gran*d));store.set("gran",S.gran);misura()};
+const rilievo=()=>{S.ril=(S.ril+1)%3;store.set("ril",S.ril);barra()},intorno=()=>{S.intorno=(S.intorno+2)%3;store.set("intorno2",S.intorno);if(fotoOra()&&fotoOra().scena)mostra(false);barra()};
 const qualita=()=>{if(!fotoOra().mig)return;S.qual=!S.qual;store.set("qual",S.qual);mostra(false)};const tipo=()=>{const f=fotoOra();f.pano=!f.pano;fai("readwrite",s=>s.put(f)).catch(()=>{});mostra()};const presenta=()=>{S.pres=!S.pres;S.presT=performance.now()+9000;barra()};
 const nomeV=()=>{const g=G[S.i];return g.versioni.length<2?"Originale":S.v===0?"Originale":g.versioni.length>2?"Colori "+S.v:"Colori"};
-function barra(){if(!G[S.i])return;const g=G[S.i],f=fotoOra();$("#titolo").textContent=`${g.titolo} · ${S.i+1} di ${G.length}`;$("#ver").textContent=nomeV();$("#ver").hidden=g.versioni.length<2;$("#qua").hidden=!f.mig;$("#qua").textContent="Qualità: "+(S.qual?"migliorata":"originale");$("#ril").textContent="Rilievo: "+RILN[S.ril];$("#con").textContent="Intorno: "+INTN[S.intorno];$("#pan").textContent="Tipo: "+(f.pano?"foto a 360°":"foto normale");$("#pre").textContent=S.pres?"Ferma":"Presentazione";disegnaPannello()}
+function barra(){if(!G[S.i])return;const g=G[S.i],f=fotoOra();$("#titolo").textContent=`${g.titolo} · ${S.i+1} di ${G.length}`;$("#ver").textContent=nomeV();$("#ver").hidden=g.versioni.length<2;$("#qua").hidden=!f.mig;$("#men").hidden=$("#piu").hidden=conScena(f);$("#qua").textContent="Qualità: "+(S.qual?"migliorata":"originale");$("#ril").textContent="Rilievo: "+RILN[S.ril];$("#con").textContent="Intorno: "+nomeInt();$("#pan").textContent="Tipo: "+(f.pano?"foto a 360°":"foto normale");$("#pre").textContent=S.pres?"Ferma":"Presentazione";disegnaPannello()}
 $("#pr").onclick=()=>vai(-1);$("#ne").onclick=()=>vai(1);$("#ver").onclick=versione;$("#men").onclick=()=>grandezza(1/1.12);$("#piu").onclick=()=>grandezza(1.12);$("#ril").onclick=rilievo;$("#qua").onclick=qualita;$("#con").onclick=intorno;$("#pan").onclick=tipo;$("#pre").onclick=presenta;
 const chiudi=()=>{S.vista=false;S.pres=false;$("#vista").classList.remove("on");if(!R.xr.isPresenting)R.setAnimationLoop(null);calcolaTutte()};$("#x").onclick=chiudi;
 addEventListener("keydown",e=>{if(!S.vista)return;const k={ArrowLeft:()=>vai(-1),ArrowRight:()=>vai(1),Escape:chiudi,c:versione,"+":()=>grandezza(1.12),"-":()=>grandezza(1/1.12),r:rilievo}[e.key];if(k){e.preventDefault();k()}});
@@ -150,7 +164,7 @@ function disegnaPannello(){const g=G[S.i];if(!g||!R.xr.isPresenting&&!S.prova)re
  const gal=S.modo==="galleria";let t=gal?`Le tue foto · pagina ${galleria.pag+1} di ${galleria.pagine()}`:g.titolo;let z=44;do{pg.font=`700 ${z}px "Segoe UI",Roboto,Arial`;z-=2}while(z>24&&pg.measureText(t).width>PW-90);pg.fillText(t,PW/2,58);pg.font='400 28px "Segoe UI",Roboto,Arial';pg.fillStyle="#b0b0b6";pg.fillText(gal?"Punta una foto e premi il grilletto per entrarci":`${S.i+1} di ${G.length} · ${nomeV()}`,PW/2,108);
  const T=(id,s,x,y,w,h,c)=>{pg.fillStyle=sopra===id?"#5a5a60":c||"#3a3a3d";pg.beginPath();pg.roundRect(x,y,w,h,26);pg.fill();if(sopra===id){pg.strokeStyle="#fff";pg.lineWidth=4;pg.stroke()}pg.fillStyle="#fff";pg.font=`600 ${s.length<3?52:id==="ver"||id==="torna"||id==="esci"&&gal?34:id==="qua"||id==="ril"||id==="int"?24:25}px "Segoe UI",Roboto,Arial`;pg.fillText(s,x+w/2,y+h/2+2);tasti.push({id,x,y,w,h})};
  if(gal){T("gpr","◀",40,170,300,120);T("gne","▶",860,170,300,120);T("torna","Torna alla foto",370,170,460,120,"#0a6be0");T("esci","Esci dalla VR",370,320,460,100)}
- else{T("pr","◀",40,150,230,130);T("ver",g.versioni.length>1?(S.v?"Vedi originale":"Vedi a colori"):"Solo originale",290,150,620,130,g.versioni.length>1?"#0a6be0":"#242426");T("ne","▶",930,150,230,130);const mq=fotoOra().mig;const w=[["men","−",90],["piu","+",90],["ril","Rilievo "+RILN[S.ril],215],["int","Intorno "+INTN[S.intorno],215],["qua",mq?(S.qual?"Migliorata":"Non migliorata"):"Qualità base",190],["pre",S.pres?"Ferma":"Presenta",125],["gal","Tutte",95],["esci","Esci",85]];let x=40;const sp=(PW-80-w.reduce((a,b)=>a+b[2],0))/(w.length-1);for(const[id,s,l]of w){T(id,s,x,310,l,120);x+=l+sp}}
+ else{T("pr","◀",40,150,230,130);T("ver",g.versioni.length>1?(S.v?"Vedi originale":"Vedi a colori"):"Solo originale",290,150,620,130,g.versioni.length>1?"#0a6be0":"#242426");T("ne","▶",930,150,230,130);const mq=fotoOra().mig;const w=[["men","−",90],["piu","+",90],["ril","Rilievo "+RILN[S.ril],215],["int","Intorno "+nomeInt(),215],["qua",mq?(S.qual?"Migliorata":"Non migliorata"):"Qualità base",190],["pre",S.pres?"Ferma":"Presenta",125],["gal","Tutte",95],["esci","Esci",85]];let x=40;const sp=(PW-80-w.reduce((a,b)=>a+b[2],0))/(w.length-1);for(const[id,s,l]of w){T(id,s,x,310,l,120);x+=l+sp}}
  pt.needsUpdate=true}
 const AZ={pr:()=>vai(-1),ne:()=>vai(1),ver:versione,men:()=>grandezza(1/1.15),piu:()=>grandezza(1.15),ril:rilievo,int:intorno,qua:qualita,pre:presenta,gal:()=>galleria.apri(),torna:()=>galleria.chiudi(),gpr:()=>galleria.sfoglia(-1),gne:()=>galleria.sfoglia(1),esci:()=>R.xr.getSession()&&R.xr.getSession().end()};
 
@@ -189,7 +203,7 @@ function cicloVR(t){const x=R.xr.getCamera();vp.setFromMatrixPosition(x.matrixWo
   const gp=r.src&&r.src.gamepad,m=mano[i];if(gp){const B=k=>!!(gp.buttons[k]&&gp.buttons[k].pressed),P=k=>B(k)&&!m[k];const ax=gp.axes.length>3?gp.axes[2]:0,ay=gp.axes.length>3?gp.axes[3]:0;
    if(P(4)&&!gal)versione();if(P(5)&&!gal){S.menu=!S.menu;postoP=true;barra()}if(P(1))gal?galleria.chiudi():galleria.apri();if(P(3)){centra=true;postoP=true}
    if(Math.abs(ax)>.7&&!m.ax){gal?galleria.sfoglia(ax>0?1:-1):vai(ax>0?1:-1)}m.ax=Math.abs(ax)>(m.ax?.4:.7);
-   if(Math.abs(ay)>.35&&Math.abs(ax)<.5&&!gal)grandezza(1-ay*.012);b=b||B(5);for(let k=0;k<6;k++)m[k]=B(k)}});
+   if(Math.abs(ay)>.35&&!(cur&&cur.sc)&&Math.abs(ax)<.5&&!gal)grandezza(1-ay*.012);b=b||B(5);for(let k=0;k<6;k++)m[k]=B(k)}});
  if(!b)bT=0;else if(!bT)bT=t;else if(t-bT>1000){bT=0;R.xr.getSession().end();return}
  if(nuovo!==sopra){sopra=nuovo;disegnaPannello()}for(const m of galleria.q)m.scale.setScalar(m===car?1.12:1);
  cartello.m.visible=!!car;if(car){cartello.scrivi(G[car.userData.i].titolo);car.getWorldPosition(cartello.m.position);cartello.m.position.y-=car.geometry.parameters.height*.56+.1;cartello.m.position.lerp(vp,.08);cartello.m.lookAt(vp)}}

@@ -62,7 +62,7 @@ if not exist "%DIR%PRONTI" mkdir "%DIR%PRONTI"
 echo  [1/6] Risorse e icona G77...
 "%BT%\aapt2.exe" compile --dir "%DIR%app\src\main\res" -o "%B%\res.zip"
 if errorlevel 1 goto :errore
-"%BT%\aapt2.exe" link -o "%B%\base.apk" -I "%JAR%" -A "%DIR%app\src\main\assets" --manifest "%DIR%compila\AndroidManifest.xml" --java "%B%\gen" --min-sdk-version 29 --target-sdk-version 34 --version-code 21 --version-name 1.4 "%B%\res.zip"
+"%BT%\aapt2.exe" link -o "%B%\base.apk" -I "%JAR%" -A "%DIR%app\src\main\assets" --manifest "%DIR%compila\AndroidManifest.xml" --java "%B%\gen" --min-sdk-version 29 --target-sdk-version 34 --version-code 30 --version-name 2.0 "%B%\res.zip"
 if errorlevel 1 goto :errore
 
 echo  [2/6] Compilo il codice Java...

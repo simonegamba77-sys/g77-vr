@@ -350,7 +350,7 @@ namespace G77Foto360
             lock (noti)
             {
                 if (acolori == null) { acolori = new Dictionary<string, bool>(); if (File.Exists(f)) foreach (string r in File.ReadAllLines(f)) if (r.Length == 26) acolori[r.Substring(0, 24)] = r[25] == '1'; }
-                return l.FindAll(delegate (Voce v) { bool c; if (!acolori.TryGetValue(v.Chiave, out c)) { try { c = Scena.AColori(v); } catch { return false; } acolori[v.Chiave] = c; File.AppendAllText(f, v.Chiave + (c ? " 1" : " 0") + "\r\n"); } return c; });
+                return l.FindAll(delegate (Voce v) { bool c; if (!acolori.TryGetValue(v.Chiave, out c)) { try { c = Scena.AColori(v); } catch { return false; } if (Scena.DaVedere(v)) return c; acolori[v.Chiave] = c; File.AppendAllText(f, v.Chiave + (c ? " 1" : " 0") + "\r\n"); } return c; });
             }
         }
         /* la stessa foto copiata in due cartelle conta una volta sola; quelle di Mozzo passano davanti, poi Bergamo */
@@ -368,7 +368,7 @@ namespace G77Foto360
             lock (noti) foreach (string f in l)
                 {
                     FileInfo i = new FileInfo(f); int id = noti.IndexOf(f); if (id < 0) { id = noti.Count; noti.Add(f); }
-                    Voce v = new Voce(); v.Id = id; v.Percorso = f; v.Nome = i.Name; v.Byte = i.Length; v.Turno = prime.Contains(f) ? 0 : System.Text.RegularExpressions.Regex.IsMatch(i.Name, @"bergamo|atalanta|balzer|porta nuova|san vigilio|s\.? ?marco|ospedale maggiore|piazza (alpini|garibaldi)|piazzale alpini|(^|[^a-z])bg([^a-z]|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? 1 : 2;
+                    Voce v = new Voce(); v.Id = id; v.Percorso = f; v.Nome = i.Name; v.Byte = i.Length; v.Turno = prime.Contains(f) || System.Text.RegularExpressions.Regex.IsMatch(i.Name, "crocette|dorotina|masnada", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? 0 : System.Text.RegularExpressions.Regex.IsMatch(i.Name, @"bergamo|atalanta|balzer|porta nuova|san vigilio|s\.? ?marco|ospedale maggiore|piazza (alpini|garibaldi)|piazzale alpini|(^|[^a-z])bg([^a-z]|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? 1 : 2;
                     using (System.Security.Cryptography.SHA1 h = System.Security.Cryptography.SHA1.Create()) v.Chiave = BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(f + "|" + i.Length + "|" + i.LastWriteTimeUtc.Ticks))).Replace("-", "").Substring(0, 24);
                     r.Add(v);
                 }

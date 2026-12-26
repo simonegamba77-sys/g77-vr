@@ -291,7 +291,9 @@ namespace G77Foto360
         public static void Annulla() { stop = false; }
         public static bool Pronta(Voce v) { return FilePronto(v) != null && (File.Exists(Segno(v)) || File.Exists(Path.Combine(Dir(), v.Chiave + ".ok5")) || File.Exists(Path.Combine(Dir(), v.Chiave + ".ok6")) || File.Exists(Path.Combine(Dir(), v.Chiave + ".ok7"))); }
         static bool DaRifare(Voce v) { return FilePronto(v) != null && !File.Exists(Segno(v)); }
-        public static bool AColori(Voce v) { if (Colorata(v)) return true; Bitmap b; try { b = Migliora.Leggi(v.Percorso); } catch { b = Migliora.Leggi(Foto.FileMigliore(v)); } using (b) return !Migliora.BiancoNero(b) && !Tinta(b) && !Virata(b); }
+        /* le webp Windows non le apre: si guardano dopo averle migliorate */
+        public static bool DaVedere(Voce v) { return v.Percorso.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) && !File.Exists(Foto.FileMigliore(v)); }
+        public static bool AColori(Voce v) { if (Colorata(v) || DaVedere(v)) return true; Bitmap b; try { b = Migliora.Leggi(v.Percorso); } catch { b = Migliora.Leggi(Foto.FileMigliore(v)); } using (b) return !Migliora.BiancoNero(b) && !Tinta(b) && !Virata(b); }
         /* stampa ingiallita, seppia o blu: un colore solo, che cambia soltanto con la luce */
         static bool Virata(Bitmap src)
         {
@@ -642,16 +644,17 @@ namespace G77Foto360
                 string m = Cartella(), sd = Prepara(m, dico); List<Voce> tutte = Foto.Vista(), da = tutte.FindAll(delegate (Voce v) { return FilePronto(v) == null || DaRifare(v); });
                 /* prima Mozzo, poi Bergamo, poi le altre; in ogni gruppo prima le versioni a colori */
                 List<Voce> ord = new List<Voce>(); for (int g = 0; g < 6; g++) ord.AddRange(da.FindAll(delegate (Voce v) { return v.Turno * 2 + (Colorata(v) ? 0 : 1) == g; }));
-                int pronte = tutte.Count - da.Count; DateTime t0 = DateTime.Now;
+                int pronte = tutte.Count - da.Count, viste = 0; double minuti = 0;
                 foreach (Voce v in ord)
                 {
+                    viste++; DateTime t0 = DateTime.Now;
                     if (stop) break; if (File.Exists(Segno(v)) && FilePronto(v) != null) { pronte++; continue; }
                     try { if (Ritocca(v, m)) { pronte++; continue; } } catch (OperationCanceledException) { break; } catch (Exception e) { dico("Ritocco non riuscito: " + e.Message); }
-                    string resta = n == 0 ? "" : " - mancano circa " + Durata((DateTime.Now - t0).TotalMinutes / n * (ord.Count - n - ko));
+                    string resta = n == 0 ? "" : " - mancano circa " + Durata(minuti / n * (ord.Count - viste + 1));
                     dico("Ricostruisco " + (pronte + 1) + " di " + tutte.Count + ": " + v.Nome + resta);
                     /* si ripuliscono poche foto alla volta, appena prima di completarle */
                     if (!File.Exists(Foto.FileMigliore(v)) && !Migliora.InCorso) { int q = ord.IndexOf(v); Migliora.Queste(delegate (string t) { }, ord.GetRange(q, Math.Min(6, ord.Count - q))); if (stop) break; }
-                    try { Una(v, sd, m); pronte++; n++; difila = 0; if (fatta != null) fatta(); }
+                    try { Una(v, sd, m); minuti += (DateTime.Now - t0).TotalMinutes; pronte++; n++; difila = 0; if (fatta != null) fatta(); }
                     catch (OperationCanceledException) { break; }
                     catch (Exception e) { ko++; dico("Non riuscita: " + v.Nome + " - " + e.Message); if (++difila >= 3) { dico("Mi fermo dopo 3 errori di fila."); break; } }
                 }

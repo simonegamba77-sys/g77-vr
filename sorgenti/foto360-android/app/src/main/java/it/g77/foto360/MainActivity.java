@@ -90,11 +90,18 @@ public class MainActivity extends Activity {
         }, 2300);
     }
 
+    /** Una sola finestra: due tocchi, o tocco piu' apertura automatica, valgono uno. */
+    private static long ultima = 0;
+
     private void openVR() {
         opened = true;
+        long ora = android.os.SystemClock.elapsedRealtime();
+        if (ultima != 0 && ora - ultima < 8000) { closeSelf(); return; }
+        ultima = ora;
         String url = URL + "?vr=1&t=" + System.currentTimeMillis();
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        i.putExtra("com.android.browser.application_id", getPackageName()); /* il browser riusa la stessa scheda */
         i.setPackage("com.oculus.browser");
         try {
             startActivity(i);

@@ -162,8 +162,12 @@ cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);mos=[e.c
 addEventListener("keydown",e=>{if(!vista)return;if(e.key==="ArrowLeft")vai(-1);if(e.key==="ArrowRight")vai(1);if(e.key==="Escape")$("#x").click()});
 
 window.G77={U,misura,vicino,get vic(){return vic},R,cam,ciclo,mostra,vai,apriTutte,chiudiTutte,disegna,muro,pan,mini,pronte,get L(){return L},get i(){return i},get carico(){return carico},gira:(y,p)=>{yaw=y;pit=p}};
+/* una finestra sola: se l'app viene riaperta, la pagina vecchia si chiude da se' */
+const nata=performance.timeOrigin+Math.random();let vecchia=false;
+try{const ch=new BroadcastChannel("g77-foto360");ch.onmessage=e=>{if(vecchia||typeof e.data!=="number")return;if(e.data<nata){ch.postMessage(nata);return}if(sess||e.data===nata)return;
+  vecchia=true;R.setAnimationLoop(null);sgombra([]);window.close();setTimeout(()=>{document.body.textContent="G77 Foto 360 è già aperta nell'altra finestra: questa la puoi chiudere.";document.body.style.cssText="background:#000;color:#fff;font:22px sans-serif;padding:40px"},400)};ch.postMessage(nata)}catch(e){}
 (async()=>{setTimeout(()=>{const s=$("#splash");s.style.opacity=0;setTimeout(()=>s.remove(),700)},1800);
  /* le versioni vecchie tenevano qui dentro tutte le copie delle foto, anche quelle in bianco e nero: via */
  try{indexedDB.deleteDatabase("g77-foto360")}catch(e){}
  try{vrOk=!!(navigator.xr&&await navigator.xr.isSessionSupported("immersive-vr"))}catch(e){}
- for(;;){try{if(!sess&&!vista&&await elenco())pagina();if(!sess)stato(L.length?`${L.length} foto a colori.`:"Nessuna foto: collega il visore al PC con il cavo e apri G77 Foto 360 sul PC.")}catch(e){console.warn(e);if(!L.length)stato("Aspetto le foto…")}await dorme(L.length?60000:3000)}})();
+ for(;!vecchia;){try{if(!sess&&!vista&&await elenco())pagina();if(!sess)stato(L.length?`${L.length} foto a colori.`:"Nessuna foto: collega il visore al PC con il cavo e apri G77 Foto 360 sul PC.")}catch(e){console.warn(e);if(!L.length)stato("Aspetto le foto…")}await dorme(L.length?60000:3000)}})();

@@ -318,7 +318,7 @@ namespace G77Foto360
                 if (A.Count <= 20) continue; double[] a = A.ToArray(), b = B.ToArray(); Array.Sort(a); Array.Sort(b); double ma = a[a.Length / 2], mb = b[b.Length / 2];
                 for (int i = 0; i < A.Count; i++) res += Math.Sqrt((A[i] - ma) * (A[i] - ma) + (B[i] - mb) * (B[i] - mb));
             }
-            double r = res / n, conc = Math.Sqrt(va * va + vb * vb) / Math.Max(1e-6, sc), cm = sc / n; return r < 1.8 || (conc >= .965 && r / cm < .285);
+            double r = res / n, conc = Math.Sqrt(va * va + vb * vb) / Math.Max(1e-6, sc), cm = sc / n; return (r < 1.8 && conc >= .88) || (conc >= .965 && r / cm < .285);
         }
         /* di che anni e': dal nome del file (1961, anni 60, inizi 900...), altrimenti gli anni '50 per le foto d'epoca colorate */
         static int Anno(Voce v)

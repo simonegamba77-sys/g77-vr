@@ -203,19 +203,27 @@ namespace G77Foto360
             }
             return s / n / 48;
         }
-        static string Segno(Voce v) { return Path.Combine(Dir(), v.Chiave + ".ok3"); }
+        static string Segno(Voce v) { return Path.Combine(Dir(), v.Chiave + ".ok4"); }
         /* gli scenari delle versioni precedenti si rifanno: ora il mondo intorno e' della stessa epoca della foto */
         public static bool Pronta(Voce v) { return FilePronto(v) != null && File.Exists(Segno(v)); }
         static bool DaRifare(Voce v) { return FilePronto(v) != null && !File.Exists(Segno(v)); }
         public static bool AColori(Voce v) { if (Colorata(v)) return true; Bitmap b; try { b = Migliora.Leggi(v.Percorso); } catch { b = Migliora.Leggi(Foto.FileMigliore(v)); } using (b) return !Migliora.BiancoNero(b) && !Tinta(b); }
-        /* di che anni e': dal nome del file se c'e' scritto, altrimenti quelli che si vedono nella foto */
+        /* di che anni e': dal nome del file (1961, anni 60, inizi 900...), altrimenti gli anni '50 per le foto d'epoca colorate */
+        static int Anno(Voce v)
+        {
+            string n = Path.GetFileNameWithoutExtension(v.Nome).ToLowerInvariant(); if (Regex.IsMatch(n, "chatgpt|gemini|attuale|oggi")) return 0; Match m;
+            m = Regex.Match(n, @"(?<!\d)(1[89]\d\d|20[0-2]\d)(?!\d)"); if (m.Success) return int.Parse(m.Value);
+            m = Regex.Match(n, @"anni ?(\d\d)(?!\d)"); if (m.Success) return 1900 + int.Parse(m.Groups[1].Value);
+            if (Regex.IsMatch(n, @"(inizi|primi) ?9\d*0")) return 1908; if (Regex.IsMatch(n, @"(^|\s)800(\s|$)")) return 1895; if (Regex.IsMatch(n, "tempi di guerra|bombard|carri armati|austriaco")) return 1944;
+            m = Regex.Match(n, @"(mozzo|psp|gennaio|nuova) (\d\d)(?!\d)"); if (m.Success && int.Parse(m.Groups[2].Value) > 20) return 1900 + int.Parse(m.Groups[2].Value);
+            return Colorata(v) ? 1955 : 0;
+        }
+        /* si descrive solo quello che ci dev'essere: a nominare le cose moderne, l'IA le disegna */
         static string Epoca(Voce v)
         {
-            string n = Path.GetFileNameWithoutExtension(v.Nome); Match m = Regex.Match(n, @"(?<!\d)(1[89]\d\d|20[0-2]\d)(?!\d)"); int a = 0;
-            if (n.IndexOf("chatgpt", StringComparison.OrdinalIgnoreCase) < 0) { if (m.Success) a = int.Parse(m.Value); else { m = Regex.Match(n, @"[a-z] (\d\d)$", RegexOptions.IgnoreCase); if (m.Success && int.Parse(m.Groups[1].Value) > 9) a = 1900 + int.Parse(m.Groups[1].Value); } }
-            if (a >= 1990) return "";
-            string quando = a > 0 ? "in the year " + a : Colorata(v) ? "many decades ago, between the 1930s and the 1960s" : "in the same years that the photo shows";
-            return " The whole scene is " + quando + ": every street, shop, lamp, cart, vehicle and person around belongs to those years. No modern cars, no modern signs, no road markings or objects newer than the photo.";
+            int a = Anno(v); if (a == 0) return " Everything around belongs to the same years as the photo.";
+            string c = a < 1920 ? "dirt roads and cobblestones, horse-drawn carts, plain old houses with wooden shutters, people in early 1900s clothes" : a < 1946 ? "dirt roads and cobblestones, bicycles and horse carts, plain old houses with wooden shutters, people in 1930s clothes" : a < 1970 ? "quiet, almost empty streets of packed earth or plain old asphalt, bicycles, at most one small round vintage 1950s Fiat 600 car far away, old houses with wooden shutters, hand-painted shop signs, simple street lamps" : a < 1990 ? "quiet streets, a few boxy vintage 1970s cars like a Fiat 127, period shops and street lamps" : "quiet streets of the 1990s";
+            return " The year is " + a + ", like a vintage photograph of the time brought back to life: " + c + ".";
         }
         /* apertura della macchina fotografica        /* apertura della macchina fotografica: 84 gradi in larghezza, al massimo 72 in altezza */
         static void Apertura(double w, double h, out double tw, out double th)
@@ -336,7 +344,7 @@ namespace G77Foto360
                 for (int x = 0; x < W; x++)
                 {
                     double lon = ((x + .5) / W - .5) * 2 * Math.PI, z = Math.Cos(lat) * Math.Cos(lon);
-                    if (z > 1e-3 && Math.Abs(Math.Cos(lat) * Math.Sin(lon) / z) < tw && Math.Abs(Math.Sin(lat) / z) < th) continue;
+                    if (z > 1e-3 && Math.Abs(Math.Cos(lat) * Math.Sin(lon) / z) < tw * .55 && Math.Abs(Math.Sin(lat) / z) < th * .55) continue;
                     double gx = (x + .5) / W * gw; int ix = Math.Min(gw - 1, (int)gx); double fx = gx - ix; int j = (iy * (gw + 1) + ix) * 3, j2 = j + (gw + 1) * 3, i = y * st + x * 3;
                     for (int c = 0; c < 3; c++)
                     {
@@ -353,8 +361,8 @@ namespace G77Foto360
             string t = Path.GetFileNameWithoutExtension(v.Nome).ToLowerInvariant();
             t = Regex.Replace(t, @"chatgpt.*|\d{5,}(_\w+)*", " "); t = Regex.Replace(t, @"[^a-z\u00e0-\u00fa0-9]+", " ");
             t = Regex.Replace(t, @"\b(colou?r[ie]?|psp|sp)\b", " "); t = Regex.Replace(t, @"\s+", " ").Trim();
-            return (grigia ? "Black and white vintage photograph" : "Color photograph") + (t.Contains("chernobyl") ? "" : " of a place in northern Italy") + (t.Length > 3 ? ", " + t : "")
-                + ". The viewer is standing there at that very moment. Continue the same place naturally in every direction, also behind the viewer, with the same light, buildings, vegetation and ground as in the photo. The photo is part of the scene, not a poster, billboard or frame. If the photo is taken from a hill, a tower or an aircraft, the viewer is at that same height and sees the landscape far below and all around. Real open sky above, real ground below, few people." + Epoca(v);
+            return (grigia ? "Black and white vintage photograph" : "Color photograph") + (t.Contains("chernobyl") ? "" : (Regex.IsMatch(t, "pellegrino|zogno|bracca|trescore|roncola") ? " of a mountain valley near Bergamo, northern Italy" : " of a small town on the plain near Bergamo, northern Italy, with low green hills far on the horizon")) + (t.Length > 3 ? ", " + t : "")
+                + ". The viewer is standing there at that very moment. Continue the same place naturally in every direction, also behind the viewer, with the same light, buildings, vegetation and ground as in the photo. The photo is part of the scene, not a poster, billboard or frame. If the photo is taken from a hill, a tower or an aircraft, the viewer is at that same height and sees the landscape far below and all around. Real open sky above, real ground below, empty foreground around the viewer." + Epoca(v);
         }
         static string Q(string s) { return s.Replace('\\', '/').Replace("\"", "'"); }
         const string ORDINE = "Fill the green spaces according to the image. Outpaint as a seamless 360 equirectangular panorama (2:1). Keep the horizon level. Match left and right edges. ";

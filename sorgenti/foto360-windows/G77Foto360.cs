@@ -149,11 +149,11 @@ namespace G77Foto360
         {
             Thread t = new Thread(delegate () { try { f(); } catch (Exception ex) { Status("Errore: " + ex.Message); Log(ex.ToString()); } }); t.IsBackground = true; t.Start();
         }
-        void Tutto() { FaiMigliora(); InstallaApk(); MandaVisore(); FaiScene(); }
+        void Tutto() { InstallaApk(); MandaVisore(); FaiScene(); }
         void FaiScene()
         {
             if (Scena.InCorso) { Scena.Ferma(); Status("Mi fermo: riprendero' da qui."); return; }
-            FaiMigliora(); int fatte = 0;
+            int fatte = 0;
             Scena.Tutte(delegate (string s) { Status(s); Log(s); }, delegate { if (++fatte % 5 == 0 && !passa) { string a = FindAdb(); if (a != null && FirstDevice(a) != null) InBg(MandaVisore); } });
             string adb = FindAdb(); if (fatte > 0 && adb != null && FirstDevice(adb) != null) { while (passa) Thread.Sleep(500); MandaVisore(); }
         }
@@ -306,7 +306,7 @@ namespace G77Foto360
     }
 
     // ---------------- Cartella delle foto ----------------
-    class Voce { public bool Prima; public int Id; public string Percorso, Nome, Chiave; public long Byte; }
+    class Voce { public int Turno; public int Id; public string Percorso, Nome, Chiave; public long Byte; }
     static class Foto
     {
         public static string Cartella; static List<string> noti = new List<string>();
@@ -344,7 +344,7 @@ namespace G77Foto360
                 return l.FindAll(delegate (Voce v) { bool c; if (!acolori.TryGetValue(v.Chiave, out c)) { try { c = Scena.AColori(v); } catch { return false; } acolori[v.Chiave] = c; File.AppendAllText(f, v.Chiave + (c ? " 1" : " 0") + "\r\n"); } return c; });
             }
         }
-        /* la stessa foto copiata in due cartelle conta una volta sola; quelle di Mozzo passano davanti alle altre */
+        /* la stessa foto copiata in due cartelle conta una volta sola; quelle di Mozzo passano davanti, poi Bergamo */
         static HashSet<string> prime = new HashSet<string>();
         static List<string> Unici(List<string> l)
         {
@@ -359,7 +359,7 @@ namespace G77Foto360
             lock (noti) foreach (string f in l)
                 {
                     FileInfo i = new FileInfo(f); int id = noti.IndexOf(f); if (id < 0) { id = noti.Count; noti.Add(f); }
-                    Voce v = new Voce(); v.Id = id; v.Percorso = f; v.Nome = i.Name; v.Byte = i.Length; v.Prima = prime.Contains(f);
+                    Voce v = new Voce(); v.Id = id; v.Percorso = f; v.Nome = i.Name; v.Byte = i.Length; v.Turno = prime.Contains(f) ? 0 : System.Text.RegularExpressions.Regex.IsMatch(i.Name, @"bergamo|atalanta|balzer|porta nuova|san vigilio|s\.? ?marco|ospedale maggiore|piazza (alpini|garibaldi)|piazzale alpini|(^|[^a-z])bg([^a-z]|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? 1 : 2;
                     using (System.Security.Cryptography.SHA1 h = System.Security.Cryptography.SHA1.Create()) v.Chiave = BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(f + "|" + i.Length + "|" + i.LastWriteTimeUtc.Ticks))).Replace("-", "").Substring(0, 24);
                     r.Add(v);
                 }
@@ -454,13 +454,14 @@ namespace G77Foto360
         }
         public static bool BiancoNero(Image i) { using (Bitmap p = Disegna(i, 48, 48, false, null)) { double s = 0; for (int y = 0; y < 48; y++) for (int x = 0; x < 48; x++) { Color c = p.GetPixel(x, y); s += Math.Abs(c.R - c.G) + Math.Abs(c.B - c.G); } return s / 2304 < 4; } }
         public static void Pulisci(string d) { if (Directory.Exists(d)) foreach (string f in Directory.GetFiles(d)) try { File.Delete(f); } catch { } Directory.CreateDirectory(d); }
-        public static void Tutte(Action<string> dico)
+        public static void Tutte(Action<string> dico) { Queste(dico, Foto.Vista()); }
+        public static void Queste(Action<string> dico, List<Voce> tutte)
         {
             string ia = Path.Combine(Program.AppDir(), "ia"), exe = Path.Combine(ia, "realesrgan-ncnn-vulkan.exe"); if (!File.Exists(exe)) { dico("Manca la cartella \"ia\": reinstalla con G77_Foto360_Setup.exe."); return; }
             string dA = Path.Combine(Foto.Dati(), "lavoro_a"), dB = Path.Combine(Foto.Dati(), "lavoro_b"); InCorso = true; int ko = 0;
             try
             {
-                List<Voce> tutte = Foto.Vista(), da = tutte.FindAll(delegate (Voce v) { return !File.Exists(Foto.FileMigliore(v)); }); int fatte = tutte.Count - da.Count; ImageCodecInfo jpg = Array.Find(ImageCodecInfo.GetImageEncoders(), delegate (ImageCodecInfo x) { return x.MimeType == "image/jpeg"; });
+                List<Voce> da = tutte.FindAll(delegate (Voce v) { return !File.Exists(Foto.FileMigliore(v)); }); int fatte = tutte.Count - da.Count; ImageCodecInfo jpg = Array.Find(ImageCodecInfo.GetImageEncoders(), delegate (ImageCodecInfo x) { return x.MimeType == "image/jpeg"; });
                 for (int k = 0; k < da.Count; k += 6)
                 {
                     dico("Miglioro le foto: " + fatte + " di " + tutte.Count + " pronte..."); Pulisci(dA); Pulisci(dB); List<Voce> g = da.GetRange(k, Math.Min(6, da.Count - k));

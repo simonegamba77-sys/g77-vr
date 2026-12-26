@@ -354,7 +354,7 @@ namespace G77Foto360
             t = Regex.Replace(t, @"chatgpt.*|\d{5,}(_\w+)*", " "); t = Regex.Replace(t, @"[^a-z\u00e0-\u00fa0-9]+", " ");
             t = Regex.Replace(t, @"\b(colou?r[ie]?|psp|sp)\b", " "); t = Regex.Replace(t, @"\s+", " ").Trim();
             return (grigia ? "Black and white vintage photograph" : "Color photograph") + (t.Contains("chernobyl") ? "" : " of a place in northern Italy") + (t.Length > 3 ? ", " + t : "")
-                + ". The viewer is standing there at that very moment. Continue the same place naturally in every direction, also behind the viewer, with the same light, buildings, vegetation and ground as in the photo. The photo is part of the scene, not a poster, billboard or frame. Real open sky above, real ground below, few people." + Epoca(v);
+                + ". The viewer is standing there at that very moment. Continue the same place naturally in every direction, also behind the viewer, with the same light, buildings, vegetation and ground as in the photo. The photo is part of the scene, not a poster, billboard or frame. If the photo is taken from a hill, a tower or an aircraft, the viewer is at that same height and sees the landscape far below and all around. Real open sky above, real ground below, few people." + Epoca(v);
         }
         static string Q(string s) { return s.Replace('\\', '/').Replace("\"", "'"); }
         const string ORDINE = "Fill the green spaces according to the image. Outpaint as a seamless 360 equirectangular panorama (2:1). Keep the horizon level. Match left and right edges. ";
@@ -423,14 +423,16 @@ namespace G77Foto360
             try
             {
                 string m = Cartella(), sd = Prepara(m, dico); List<Voce> tutte = Foto.Vista(), da = tutte.FindAll(delegate (Voce v) { return FilePronto(v) == null || DaRifare(v); });
-                /* prima Mozzo, poi le versioni a colori, poi le altre */
-                List<Voce> ord = new List<Voce>(); for (int g = 0; g < 4; g++) ord.AddRange(da.FindAll(delegate (Voce v) { return (v.Prima ? 0 : 2) + (Colorata(v) ? 0 : 1) == g; }));
+                /* prima Mozzo, poi Bergamo, poi le altre; in ogni gruppo prima le versioni a colori */
+                List<Voce> ord = new List<Voce>(); for (int g = 0; g < 6; g++) ord.AddRange(da.FindAll(delegate (Voce v) { return v.Turno * 2 + (Colorata(v) ? 0 : 1) == g; }));
                 int pronte = tutte.Count - da.Count; DateTime t0 = DateTime.Now;
                 foreach (Voce v in ord)
                 {
                     if (stop) break; if (File.Exists(Segno(v)) && FilePronto(v) != null) { pronte++; continue; }
                     string resta = n == 0 ? "" : " - mancano circa " + Durata((DateTime.Now - t0).TotalMinutes / n * (ord.Count - n - ko));
                     dico("Ricostruisco " + (pronte + 1) + " di " + tutte.Count + ": " + v.Nome + resta);
+                    /* si ripuliscono poche foto alla volta, appena prima di completarle */
+                    if (!File.Exists(Foto.FileMigliore(v)) && !Migliora.InCorso) { int q = ord.IndexOf(v); Migliora.Queste(delegate (string t) { }, ord.GetRange(q, Math.Min(6, ord.Count - q))); if (stop) break; }
                     try { Una(v, sd, m); pronte++; n++; difila = 0; if (fatta != null) fatta(); }
                     catch (OperationCanceledException) { break; }
                     catch (Exception e) { ko++; dico("Non riuscita: " + v.Nome + " - " + e.Message); if (++difila >= 3) { dico("Mi fermo dopo 3 errori di fila."); break; } }

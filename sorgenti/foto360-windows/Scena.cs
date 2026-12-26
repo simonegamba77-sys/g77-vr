@@ -29,11 +29,25 @@ namespace G77Foto360
             return File.Exists(f) && File.Exists(Path.ChangeExtension(f, ".txt")) ? f : null;
         }
         /* pezzo dell'elenco per l'app: chiave dello scenario, ritaglio della foto e apertura */
+        /* ritaglio della foto: toglie solo le cornici bianche o nere, senza toccare il file. Si calcola una volta sola */
+        static Dictionary<string, string> tagli;
         public static string Json(Voce v)
         {
-            string f = FilePronto(v);
-            return f == null ? "" : ",\"p\":\"" + v.Chiave + "\",\"r\":[" + File.ReadAllText(Path.ChangeExtension(f, ".txt")).Trim() + "],\"w\":" + new FileInfo(f).Length;
+            string f = Path.Combine(Foto.Dati(), "ritagli.txt"), r;
+            lock (Dir2)
+            {
+                if (tagli == null) { tagli = new Dictionary<string, string>(); if (File.Exists(f)) foreach (string x in File.ReadAllLines(f)) if (x.Length > 26 && x[24] == ' ') tagli[x.Substring(0, 24)] = x.Substring(25); }
+                if (!tagli.TryGetValue(v.Chiave, out r))
+                {
+                    try { double[] m; using (Bitmap b = Leggibile(v)) m = Margine(b); string[] q = new string[4]; for (int i = 0; i < 4; i++) q[i] = m[i].ToString("0.00000", CultureInfo.InvariantCulture); r = string.Join(",", q); }
+                    catch { r = "0,0,1,1"; }
+                    tagli[v.Chiave] = r; try { File.AppendAllText(f, v.Chiave + " " + r + "\r\n"); } catch { }
+                }
+            }
+            return ",\"r\":[" + r + "]";
         }
+        static readonly object Dir2 = new object();
+        static Bitmap Leggibile(Voce v) { try { return Migliora.Leggi(v.Percorso); } catch { return Migliora.Leggi(Foto.FileMigliore(v)); } }
         /* motori rimasti accesi da una chiusura brusca: occupano la scheda video e rallentano tutto. Solo i nostri, riconosciuti dalla cartella */
         public static void Ripulisci()
         {
@@ -301,7 +315,7 @@ namespace G77Foto360
         /* le webp Windows non le apre: si guardano dopo averle migliorate */
         public static bool DaVedere(Voce v) { return v.Percorso.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) && !File.Exists(Foto.FileMigliore(v)); }
         /* guardate a occhio una per una: stampe virate, bianco e nero e cartoline con piu' foto insieme */
-        const string TOLTE = "7C31AE06A434C9903FB0100D BAA619E0A8620A7B6CE98268 477853FFB6485C582BB0EA9B F0684DDBE502282F28FF9BCB 2F0ADEAB7DE5A36A87459499 719F9DBD895E6DF5527B43F3 D534444A057E0FAD7991C11E EE5D3F4CBFA5FA750DDEE499 2006F5041D378938008E7DC4 263AEBDA0A5BD04A74D86E0F 82D8E8C278FB28DF37688907 5F5DFCDE5F3407255BC570F6 C2E55BD7426AF6DE10451BFD FB03E2C1392F5056E0A82D95 A97EC8073E3DB474C5CA5C61 16172BB93AF11E93DD6B1741 218F22D34F26DE2BDA3DC5D8";
+        const string TOLTE = "CC82B91BD9AE6FC1203E4EA1 7C31AE06A434C9903FB0100D BAA619E0A8620A7B6CE98268 477853FFB6485C582BB0EA9B F0684DDBE502282F28FF9BCB 2F0ADEAB7DE5A36A87459499 719F9DBD895E6DF5527B43F3 D534444A057E0FAD7991C11E EE5D3F4CBFA5FA750DDEE499 2006F5041D378938008E7DC4 263AEBDA0A5BD04A74D86E0F 82D8E8C278FB28DF37688907 5F5DFCDE5F3407255BC570F6 C2E55BD7426AF6DE10451BFD FB03E2C1392F5056E0A82D95 A97EC8073E3DB474C5CA5C61 16172BB93AF11E93DD6B1741 218F22D34F26DE2BDA3DC5D8";
         public static bool AColori(Voce v) { if (TOLTE.Contains(v.Chiave)) return false; if (Colorata(v) || DaVedere(v)) return true; Bitmap b; try { b = Migliora.Leggi(v.Percorso); } catch { b = Migliora.Leggi(Foto.FileMigliore(v)); } using (b) return !Migliora.BiancoNero(b) && !Tinta(b) && !Virata(b); }
         /* stampa ingiallita, seppia o blu: un colore solo, che cambia soltanto con la luce */
         static bool Virata(Bitmap src)

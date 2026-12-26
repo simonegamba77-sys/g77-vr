@@ -97,7 +97,7 @@ namespace G77Foto360
     // ---------------- Finestra principale ----------------
     class MainForm : Form
     {
-        const string VERSIONE = "4.1"; TextBox log; Label status, cart; bool lavora;
+        const string VERSIONE = "4.2"; TextBox log; Label status, cart; 
         public MainForm(bool tutto)
         {
             Text = "G77 Foto 360 - by Simone Gamba"; avvioTutto = tutto;
@@ -113,8 +113,6 @@ namespace G77Foto360
             cart = new Label(); cart.AutoEllipsis = true; cart.SetBounds(24, 104, 512, 22); cart.ForeColor = Color.FromArgb(200, 200, 208); Controls.Add(cart);
             int y = 134;
             AddButton("Metti le foto nel visore", "Collega il Quest con il cavo USB: funziona anche se e' appoggiato", Color.FromArgb(10, 107, 224), ref y, delegate { InBg(MandaVisore); });
-            AddButton("Migliora le foto con l'IA", "Toglie grana e sfocatura; gli originali restano come sono", Color.FromArgb(126, 58, 190), ref y, delegate { InBg(FaiMigliora); });
-            AddButton("Ricostruisci tutto intorno", "L'IA completa cielo, lati e dietro. Premi di nuovo per fermare", Color.FromArgb(10, 122, 90), ref y, delegate { InBg(FaiScene); });
             AddButton("Guarda le foto sul PC", "Le stesse foto a 360 gradi nel browser", Color.FromArgb(58, 58, 60), ref y, delegate { try { Process.Start(Server.Pagina); Status("Aperto nel browser."); } catch (Exception ex) { Status("Errore: " + ex.Message); } });
             AddButton("Installa l'app sul Quest", "Mette l'icona G77 Foto 360 nella Libreria del visore", Color.FromArgb(58, 58, 60), ref y, delegate { InBg(InstallaApk); });
             AddButton("Cambia cartella delle foto", "Scegli da dove prendere le foto", Color.FromArgb(58, 58, 60), ref y, Cambia);
@@ -124,11 +122,9 @@ namespace G77Foto360
             log = new TextBox(); log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical; log.BorderStyle = BorderStyle.None;
             log.BackColor = Color.FromArgb(18, 18, 20); log.ForeColor = Color.FromArgb(200, 200, 208); log.Font = new Font("Consolas", 9f);
             log.SetBounds(24, y + 28, 512, 900 - y - 62); log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right; Controls.Add(log);
-            Label foot = new Label(); foot.Text = "G77 Foto 360 4.1  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
+            Label foot = new Label(); foot.Text = "G77 Foto 360 4.2  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
             foot.Location = new Point(24, 900 - 26); foot.Anchor = AnchorStyles.Bottom | AnchorStyles.Left; Controls.Add(foot);
-            /* a richiesta, a fine lavoro il PC si spegne: vale una volta sola */
-            casella = new CheckBox(); casella.Text = "Spegni il PC alla fine"; casella.ForeColor = Color.White; casella.AutoSize = true; casella.Font = new Font("Segoe UI", 9.5f); casella.Location = new Point(368, 900 - 30); casella.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            string sp = Path.Combine(Foto.Dati(), "spegni.txt"); casella.Checked = File.Exists(sp); casella.CheckedChanged += delegate { try { if (casella.Checked) File.WriteAllText(sp, "ok"); else File.Delete(sp); } catch (Exception ex) { Log(ex.Message); } }; Controls.Add(casella);
+            try { File.Delete(Path.Combine(Foto.Dati(), "spegni.txt")); } catch { } /* niente piu' lavori lunghi: il PC non si spegne da solo */
             Foto.Carica(); MostraCartella();
             Server.Arrivate = delegate (string n) { Log("Foto caricate nell'app: " + n); };
             string e = Server.Avvia(); if (e != null) { Status("Non riesco ad aprire il collegamento per le foto."); Log(e); }
@@ -167,24 +163,8 @@ namespace G77Foto360
                 cera = ce;
             }
         }
-        void Tutto() { InstallaApk(); MandaVisore(); FaiScene(); }
-        bool spengo, avvioTutto; CheckBox casella;
-        void FaiScene()
-        {
-            if (spengo) { spengo = false; Run(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/a"); Status("Spegnimento annullato."); return; }
-            if (Scena.InCorso) { Scena.Ferma(); Status("Mi fermo: riprendero' da qui."); return; }
-            int fatte = 0;
-            Scena.Tutte(delegate (string s) { Status(s); Log(s); }, delegate { if (++fatte % 5 == 0 && !passa) { string a = FindAdb(); if (a != null && FirstDevice(a) != null) InBg(MandaVisore); } });
-            string adb = FindAdb(); if (fatte > 0 && adb != null && FirstDevice(adb) != null) { while (passa) Thread.Sleep(500); try { MandaVisore(); } catch (Exception e) { Log("Copia nel visore: " + e.Message); } }
-            /* spegnimento a fine lavoro: vale una volta sola, solo se richiesto e solo se non e' stato fermato */
-            string sp = Path.Combine(Foto.Dati(), "spegni.txt");
-            if (File.Exists(sp) && Scena.Finite()) { BeginInvoke((MethodInvoker)delegate { casella.Checked = false; }); spengo = true; Status("Ho finito: spengo il PC tra 5 minuti. Per annullare premi il pulsante verde."); Run(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/s /t 300 /c \"G77 Foto 360 ha finito: il PC si spegne tra 5 minuti. Per annullare premi il pulsante verde del programma.\""); }
-        }
-        void FaiMigliora()
-        {
-            if (lavora) { Status("Sto gia' migliorando le foto."); return; }
-            lavora = true; try { Migliora.Tutte(delegate (string s) { Status(s); Log(s); }); } finally { lavora = false; }
-        }
+        void Tutto() { try { Scena.Ripulisci(); } catch { } InstallaApk(); MandaVisore(); }
+        bool avvioTutto;
         const string PK = "it.g77.foto360", DENTRO = "/sdcard/Android/data/it.g77.foto360/files";
         /* copia foto e foto migliorate dentro l'app con il cavo: funziona anche con il visore appoggiato e spento */
         bool passa;
@@ -204,8 +184,8 @@ namespace G77Foto360
                 Run(adb, sh + "am broadcast -a com.oculus.vrpowermanager.automation_disable"); Run(adb, "-s " + dev + " reverse --remove tcp:8777");
                 if (!Run(adb, sh + "dumpsys package " + PK).Contains("versionName=" + VERSIONE + "\n") && !Run(adb, sh + "dumpsys package " + PK).Contains("versionName=" + VERSIONE + "\r")) { InstallaApk(); if (!Run(adb, sh + "pm path " + PK).Contains("package:")) return; }
                 /* l'app nel visore riceve le foto dal cavo e le salva nella sua memoria privata; la chiave segreta passa solo dal cavo */
-                List<Voce> l = Foto.Vista(); if (Foto.SoloColori) l = l.FindAll(Scena.Pronta); /* nel visore solo foto gia' complete tutto intorno */
-                if (l.Count == 0) { Log("Nel visore le foto nuove arrivano appena sono pronte le prime."); return; }
+                Status("Preparo l'elenco delle foto..."); List<Voce> l = Foto.Vista();
+                if (l.Count == 0) { Status("Nessuna foto a colori nella cartella."); return; }
                 int mig = 0, k = 0, scene = 0, uniche = 0; string chiave = Guid.NewGuid().ToString("N"); Run(adb, sh + "rm -rf " + DENTRO);
                 string av = Run(adb, sh + "am start-foreground-service -n " + PK + "/.FotoService --es chiave " + chiave); Log(av); Thread.Sleep(1500);
                 string porta = Run(adb, "-s " + dev + " forward tcp:0 tcp:8787").Trim(), u = "http://127.0.0.1:" + porta, conta = "", errore = "";
@@ -216,14 +196,14 @@ namespace G77Foto360
                     HashSet<string> gia = new HashSet<string>(ha.Split('\n')), visti = new HashSet<string>(); StringBuilder tieni = new StringBuilder(), b = new StringBuilder("{\"lavora\":false,\"foto\":[");
                     foreach (Voce v in l)
                     {
-                        k++; string m = Foto.FileMigliore(v), sc = Scena.FilePronto(v); if (!File.Exists(m)) m = null; if (visti.Add(v.Chiave)) { uniche++; if (m != null) mig++; if (sc != null) scene++; }
+                        k++; string m = Foto.FileMigliore(v), sc = null; if (!File.Exists(m)) m = null; if (visti.Add(v.Chiave)) { uniche++; if (m != null) mig++; if (sc != null) scene++; }
                         string[,] f = { { v.Percorso, "foto/" + v.Chiave, "/foto/" }, { m, "migliorate/" + v.Chiave + ".jpg", "/migliorata/" }, { sc, "scene/" + v.Chiave + ".jpg", "/scena/" } };
                         for (int q = 0; q < 3; q++)
                         {
                             if (f[q, 0] == null) continue; tieni.Append(f[q, 1] + "\n"); if (gia.Contains(f[q, 1] + " " + new FileInfo(f[q, 0]).Length)) continue;
                             if (!Scena.InCorso) Status("Copio nel visore: " + k + " di " + l.Count); Manda(u + f[q, 2] + v.Chiave, chiave, File.ReadAllBytes(f[q, 0]));
                         }
-                        b.Append((k > 1 ? "," : "") + "{\"i\":\"" + v.Chiave + "\",\"n\":" + Server.J(v.Nome) + ",\"s\":" + v.Byte + ",\"m\":" + (m != null ? "\"" + v.Chiave + "\"" : "null") + (sc != null ? Scena.Json(v) : "") + "}");
+                        b.Append((k > 1 ? "," : "") + "{\"i\":\"" + v.Chiave + "\",\"n\":" + Server.J(v.Nome) + ",\"s\":" + v.Byte + ",\"m\":" + (m != null ? "\"" + v.Chiave + "\"" : "null") + Scena.Json(v) + "}");
                     }
                     Manda(u + "/lista.json", chiave, Encoding.ASCII.GetBytes(b.Append("]}").ToString())); Manda(u + "/tieni", chiave, Encoding.ASCII.GetBytes(tieni.ToString()));
                     /* la prova che conta: l'app dice quante foto riesce davvero a leggere, e una foto riletta dev'essere identica */
@@ -236,7 +216,7 @@ namespace G77Foto360
                 }
                 catch (Exception e) { errore = e.Message; }
                 Run(adb, "-s " + dev + " forward --remove tcp:" + porta); bool ok = errore == "" && conta == uniche + " " + mig + " " + scene;
-                string esito = ok ? "FATTO: " + l.Count + " foto e " + scene + " scenari nel visore, verificati." : "Le foto non sono arrivate tutte (vedi sotto)."; if (Scena.InCorso) Log(esito); else Status(esito);
+                string esito = ok ? "FATTO: " + l.Count + " foto a colori nel visore, verificate." : "Le foto non sono arrivate tutte (vedi sotto)."; if (Scena.InCorso) Log(esito); else Status(esito);
                 if (!ok) Log(errore + "\r\n" + Run(adb, sh + "logcat -d -t 40 -s G77Foto360:* AndroidRuntime:E ActivityManager:W"));
             }
             finally { passa = false; }
@@ -362,7 +342,7 @@ namespace G77Foto360
         static Dictionary<string, bool> acolori;
         public static List<Voce> Vista()
         {
-            List<Voce> l = Lista(); if (!SoloColori) return l; string f = Path.Combine(Dati(), "a_colori3.txt");
+            List<Voce> l = Lista(); if (!SoloColori) return l; string f = Path.Combine(Dati(), "a_colori4.txt");
             lock (noti)
             {
                 if (acolori == null) { acolori = new Dictionary<string, bool>(); if (File.Exists(f)) foreach (string r in File.ReadAllLines(f)) if (r.Length == 26) acolori[r.Substring(0, 24)] = r[25] == '1'; }
@@ -434,7 +414,7 @@ namespace G77Foto360
             else
             {
                 string radice = Path.GetFullPath(Path.Combine(Program.AppDir(), "web")) + Path.DirectorySeparatorChar, f = Path.GetFullPath(Path.Combine(radice, u.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)));
-                if (f.StartsWith(radice, StringComparison.OrdinalIgnoreCase)) { if (Directory.Exists(f)) f = Path.Combine(f, "index.html"); if (File.Exists(f)) { d = File.ReadAllBytes(f); string e = Path.GetExtension(f).ToLowerInvariant(); tipo = e == ".html" ? "text/html; charset=utf-8" : e == ".js" || e == ".mjs" ? "text/javascript; charset=utf-8" : e == ".wasm" ? "application/wasm" : e == ".png" ? "image/png" : e == ".json" ? "application/json" : tipo; } }
+                if (f.StartsWith(radice, StringComparison.OrdinalIgnoreCase)) { if (Directory.Exists(f)) f = Path.Combine(f, "index.html"); if (File.Exists(f)) { d = File.ReadAllBytes(f); string e = Path.GetExtension(f).ToLowerInvariant(); tipo = e == ".html" ? "text/html; charset=utf-8" : e == ".js" || e == ".mjs" ? "text/javascript; charset=utf-8" : e == ".wasm" ? "application/wasm" : e == ".jpg" ? "image/jpeg" : e == ".png" ? "image/png" : e == ".json" ? "application/json" : tipo; } }
             }
             if (d == null) Manda(n, "404 Not Found", "text/plain", Encoding.ASCII.GetBytes("non trovato"), orig, p[0]); else Manda(n, "200 OK", tipo, d, orig, p[0]);
         }

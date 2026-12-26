@@ -293,7 +293,9 @@ namespace G77Foto360
         static bool DaRifare(Voce v) { return FilePronto(v) != null && !File.Exists(Segno(v)); }
         /* le webp Windows non le apre: si guardano dopo averle migliorate */
         public static bool DaVedere(Voce v) { return v.Percorso.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) && !File.Exists(Foto.FileMigliore(v)); }
-        public static bool AColori(Voce v) { if (Colorata(v) || DaVedere(v)) return true; Bitmap b; try { b = Migliora.Leggi(v.Percorso); } catch { b = Migliora.Leggi(Foto.FileMigliore(v)); } using (b) return !Migliora.BiancoNero(b) && !Tinta(b) && !Virata(b); }
+        /* guardate a occhio una per una: stampe virate, bianco e nero e cartoline con piu' foto insieme */
+        const string TOLTE = "7C31AE06A434C9903FB0100D BAA619E0A8620A7B6CE98268 477853FFB6485C582BB0EA9B F0684DDBE502282F28FF9BCB 2F0ADEAB7DE5A36A87459499 719F9DBD895E6DF5527B43F3 D534444A057E0FAD7991C11E EE5D3F4CBFA5FA750DDEE499 2006F5041D378938008E7DC4 263AEBDA0A5BD04A74D86E0F 82D8E8C278FB28DF37688907 5F5DFCDE5F3407255BC570F6 C2E55BD7426AF6DE10451BFD FB03E2C1392F5056E0A82D95 A97EC8073E3DB474C5CA5C61 16172BB93AF11E93DD6B1741 218F22D34F26DE2BDA3DC5D8";
+        public static bool AColori(Voce v) { if (TOLTE.Contains(v.Chiave)) return false; if (Colorata(v) || DaVedere(v)) return true; Bitmap b; try { b = Migliora.Leggi(v.Percorso); } catch { b = Migliora.Leggi(Foto.FileMigliore(v)); } using (b) return !Migliora.BiancoNero(b) && !Tinta(b) && !Virata(b); }
         /* stampa ingiallita, seppia o blu: un colore solo, che cambia soltanto con la luce */
         static bool Virata(Bitmap src)
         {
@@ -320,7 +322,7 @@ namespace G77Foto360
                 if (A.Count <= 20) continue; double[] a = A.ToArray(), b = B.ToArray(); Array.Sort(a); Array.Sort(b); double ma = a[a.Length / 2], mb = b[b.Length / 2];
                 for (int i = 0; i < A.Count; i++) res += Math.Sqrt((A[i] - ma) * (A[i] - ma) + (B[i] - mb) * (B[i] - mb));
             }
-            double r = res / n, conc = Math.Sqrt(va * va + vb * vb) / Math.Max(1e-6, sc), cm = sc / n; return (r < 1.8 && conc >= .88) || (conc >= .965 && r / cm < .285);
+            double r = res / n, conc = Math.Sqrt(va * va + vb * vb) / Math.Max(1e-6, sc), cm = sc / n; return (r < 1.8 && conc >= .88) || r < 3.25 && conc >= .45 || conc >= .985 || (conc >= .965 && r / cm < .285);
         }
         /* di che anni e': dal nome del file (1961, anni 60, inizi 900...), altrimenti gli anni '50 per le foto d'epoca colorate */
         static int Anno(Voce v)

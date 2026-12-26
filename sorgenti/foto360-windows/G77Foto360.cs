@@ -100,7 +100,7 @@ namespace G77Foto360
         const string VERSIONE = "3.0"; TextBox log; Label status, cart; bool lavora;
         public MainForm(bool tutto)
         {
-            Text = "G77 Foto 360 - by Simone Gamba";
+            Text = "G77 Foto 360 - by Simone Gamba"; avvioTutto = tutto;
             Icon = Program.LoadIcon();
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(560, 900); MinimumSize = new Size(576, 800);
@@ -134,6 +134,7 @@ namespace G77Foto360
             string e = Server.Avvia(); if (e != null) { Status("Non riesco ad aprire il collegamento per le foto."); Log(e); }
             Log("Le foto restano sul tuo PC e nel tuo visore: non vengono messe su internet.");
             if (tutto) Shown += delegate { InBg(Tutto); };
+            Shown += delegate { InBg(Aspetta); };
         }
         /* la prima volta si guardano tutte le foto per sapere quali sono a colori: si fa in sottofondo */
         void MostraCartella()
@@ -153,8 +154,20 @@ namespace G77Foto360
         {
             Thread t = new Thread(delegate () { try { f(); } catch (Exception ex) { Status("Errore: " + ex.Message); Log(ex.ToString()); } }); t.IsBackground = true; t.Start();
         }
+        /* appena si ricollega il visore, le foto pronte partono da sole */
+        void Aspetta()
+        {
+            string adb = FindAdb(); if (adb == null) return; bool cera = avvioTutto;
+            for (; ; Thread.Sleep(15000))
+            {
+                if (passa) { cera = true; continue; }
+                bool ce = false; foreach (string l in Run(adb, "devices").Split('\n')) if (l.Trim().EndsWith("\tdevice")) ce = true;
+                if (ce && !cera) { Log("Visore collegato: copio le foto pronte."); try { MandaVisore(); } catch (Exception e) { Log("Copia nel visore: " + e.Message); ce = false; } }
+                cera = ce;
+            }
+        }
         void Tutto() { InstallaApk(); MandaVisore(); FaiScene(); }
-        bool spengo; CheckBox casella;
+        bool spengo, avvioTutto; CheckBox casella;
         void FaiScene()
         {
             if (spengo) { spengo = false; Run(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/a"); Status("Spegnimento annullato."); return; }

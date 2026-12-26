@@ -346,7 +346,7 @@ namespace G77Foto360
         static Dictionary<string, bool> acolori;
         public static List<Voce> Vista()
         {
-            List<Voce> l = Lista(); if (!SoloColori) return l; string f = Path.Combine(Dati(), "a_colori.txt");
+            List<Voce> l = Lista(); if (!SoloColori) return l; string f = Path.Combine(Dati(), "a_colori2.txt");
             lock (noti)
             {
                 if (acolori == null) { acolori = new Dictionary<string, bool>(); if (File.Exists(f)) foreach (string r in File.ReadAllLines(f)) if (r.Length == 26) acolori[r.Substring(0, 24)] = r[25] == '1'; }

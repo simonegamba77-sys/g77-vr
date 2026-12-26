@@ -267,13 +267,11 @@ namespace G77Foto360
         }
         /* scenari fatti con la versione di poco fa: basta togliere il filo, senza rifarli */
         const string UNICI = "church|tower|bell|campanile|castle|bridge|statue|monument|fountain|cathedral|dome";
-        static bool Ritocca(Voce v)
+        static bool Ritocca(Voce v, string m)
         {
-            string s6 = Path.Combine(Dir(), v.Chiave + ".ok6"), vi = Path.Combine(Dir(), v.Chiave + ".vista"), j = FilePronto(v), t = Path.Combine(Dir(), v.Chiave + ".txt"); if (!File.Exists(s6) || !File.Exists(vi) || j == null || !File.Exists(t)) return false;
-            if (Regex.IsMatch(File.ReadAllText(vi), "(?i)AROUND:.*(" + UNICI + ")")) return false;
-            string[] q = File.ReadAllText(t).Split(','); double tw = double.Parse(q[4], CultureInfo.InvariantCulture), th = double.Parse(q[5], CultureInfo.InvariantCulture); byte[] p; int st, w, h;
-            using (Bitmap b = Migliora.Leggi(j)) { w = b.Width; h = b.Height; p = Punti(b, out st); }
-            Cura(p, st, w, h, tw, th); string tmp = j + ".tmp.jpg"; using (Bitmap b = Immagine(p, w, h, st)) using (EncoderParameters ep = new EncoderParameters(1)) { ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 90L); b.Save(tmp, Array.Find(ImageCodecInfo.GetImageEncoders(), delegate (ImageCodecInfo x) { return x.MimeType == "image/jpeg"; }), ep); } File.Copy(tmp, j, true); File.Delete(tmp); File.WriteAllText(Segno(v), "ok"); return true;
+            string s7 = Path.Combine(Dir(), v.Chiave + ".ok7"), j = FilePronto(v); if (!File.Exists(s7) || j == null) return false;
+            using (Bitmap b = Migliora.Leggi(j)) if (Cartellone(b, m, Path.Combine(Foto.Dati(), "scena_lavoro"))) return false;
+            File.WriteAllText(Segno(v), "ok"); return true;
         }
         static double Stacco(byte[] p, int st, Bitmap foto, double tw, double th)
         {
@@ -287,13 +285,41 @@ namespace G77Foto360
             }
             return s / n / 48;
         }
-        static string Segno(Voce v) { return Path.Combine(Dir(), v.Chiave + ".ok7"); }
+        static string Segno(Voce v) { return Path.Combine(Dir(), v.Chiave + ".ok8"); }
         /* gli scenari delle versioni precedenti si rifanno: ora il mondo intorno e' della stessa epoca della foto */
         public static bool Finite() { return !InCorso && !stop; }
         public static void Annulla() { stop = false; }
-        public static bool Pronta(Voce v) { return FilePronto(v) != null && (File.Exists(Segno(v)) || File.Exists(Path.Combine(Dir(), v.Chiave + ".ok5")) || File.Exists(Path.Combine(Dir(), v.Chiave + ".ok6"))); }
+        public static bool Pronta(Voce v) { return FilePronto(v) != null && (File.Exists(Segno(v)) || File.Exists(Path.Combine(Dir(), v.Chiave + ".ok5")) || File.Exists(Path.Combine(Dir(), v.Chiave + ".ok6")) || File.Exists(Path.Combine(Dir(), v.Chiave + ".ok7"))); }
         static bool DaRifare(Voce v) { return FilePronto(v) != null && !File.Exists(Segno(v)); }
-        public static bool AColori(Voce v) { if (Colorata(v)) return true; Bitmap b; try { b = Migliora.Leggi(v.Percorso); } catch { b = Migliora.Leggi(Foto.FileMigliore(v)); } using (b) return !Migliora.BiancoNero(b) && !Tinta(b); }
+        public static bool AColori(Voce v) { if (Colorata(v)) return true; Bitmap b; try { b = Migliora.Leggi(v.Percorso); } catch { b = Migliora.Leggi(Foto.FileMigliore(v)); } using (b) return !Migliora.BiancoNero(b) && !Tinta(b) && !Virata(b); }
+        /* stampa ingiallita, seppia o blu: un colore solo, che cambia soltanto con la luce */
+        static bool Virata(Bitmap src)
+        {
+            double k = Math.Min(1.0, 300.0 / Math.Max(src.Width, src.Height)); int st, w = Math.Max(16, (int)(src.Width * k)), h = Math.Max(16, (int)(src.Height * k)), n = w * h; byte[] p;
+            using (Bitmap t = Migliora.Disegna(src, w, h, false, null)) p = Punti(t, out st);
+            double[][] q = { new double[n], new double[n], new double[n] };
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+                {
+                    int i = y * st + x * 3; double B = Li(p[i]), G = Li(p[i + 1]), R = Li(p[i + 2]);
+                    double X = Lf((.412453 * R + .35758 * G + .180423 * B) / .950456), Y = Lf(.212671 * R + .71516 * G + .072169 * B), Z = Lf((.019334 * R + .119193 * G + .950227 * B) / 1.088754);
+                    q[0][y * w + x] = 116 * Y - 16; q[1][y * w + x] = 500 * (X - Y); q[2][y * w + x] = 200 * (Y - Z);
+                }
+            for (int c = 0; c < 3; c++)
+            {
+                double[] o = new double[n];
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { double z = 0; for (int v = -4; v <= 4; v++) for (int u = -4; u <= 4; u++) z += q[c][Math.Max(0, Math.Min(h - 1, y + v)) * w + Math.Max(0, Math.Min(w - 1, x + u))]; o[y * w + x] = z / 81; }
+                q[c] = o;
+            }
+            double sc = 0, va = 0, vb = 0, res = 0;
+            for (int i = 0; i < n; i++) { sc += Math.Sqrt(q[1][i] * q[1][i] + q[2][i] * q[2][i]); va += q[1][i]; vb += q[2][i]; }
+            for (int f = 0; f < 10; f++)
+            {
+                List<double> A = new List<double>(), B = new List<double>(); for (int i = 0; i < n; i++) if (Math.Max(0, Math.Min(9, (int)(q[0][i] / 10))) == f) { A.Add(q[1][i]); B.Add(q[2][i]); }
+                if (A.Count <= 20) continue; double[] a = A.ToArray(), b = B.ToArray(); Array.Sort(a); Array.Sort(b); double ma = a[a.Length / 2], mb = b[b.Length / 2];
+                for (int i = 0; i < A.Count; i++) res += Math.Sqrt((A[i] - ma) * (A[i] - ma) + (B[i] - mb) * (B[i] - mb));
+            }
+            double r = res / n, conc = Math.Sqrt(va * va + vb * vb) / Math.Max(1e-6, sc), cm = sc / n; return r < 1.8 || (conc >= .965 && r / cm < .285);
+        }
         /* di che anni e': dal nome del file (1961, anni 60, inizi 900...), altrimenti gli anni '50 per le foto d'epoca colorate */
         static int Anno(Voce v)
         {
@@ -305,9 +331,10 @@ namespace G77Foto360
             return Colorata(v) ? 1955 : 0;
         }
         /* si descrive solo quello che ci dev'essere: a nominare le cose moderne, l'IA le disegna */
-        static string Epoca(Voce v)
+        static string Epoca(Voce v) { return Epoca(Anno(v)); }
+        static string Epoca(int a)
         {
-            int a = Anno(v); if (a == 0) return " Everything around belongs to the same years as the photo.";
+            if (a == 0) return " Everything around belongs to the same years as the photo.";
             string c = a < 1920 ? "dirt roads and cobblestones, horse-drawn carts, plain old houses with wooden shutters, people in early 1900s clothes" : a < 1946 ? "dirt roads and cobblestones, bicycles and horse carts, plain old houses with wooden shutters, people in 1930s clothes" : a < 1970 ? "quiet, almost empty streets of packed earth or plain old asphalt, bicycles, at most one small round vintage 1950s Fiat 600 car far away, old houses with wooden shutters, hand-painted shop signs, simple street lamps" : a < 1990 ? "quiet streets, a few boxy vintage 1970s cars like a Fiat 127, period shops and street lamps" : "quiet streets of the 1990s";
             return " The year is " + a + ", like a vintage photograph of the time brought back to life: " + c + ".";
         }
@@ -490,7 +517,7 @@ namespace G77Foto360
                 + ". The viewer is standing there at that very moment. Continue the same place naturally in every direction, also behind the viewer, with the same light, buildings, vegetation and ground as in the photo. The photo is part of the scene, not a poster, billboard or frame. If the photo is taken from a hill, a tower or an aircraft, the viewer is at that same height and sees the landscape far below and all around. Real open sky above, real ground below, empty foreground around the viewer." + Epoca(v);
         }
         /* il programma guarda la foto: da dove e' presa, che terreno e che cielo ci sono, che cosa c'e' intorno. Se non riesce, si usa solo il nome */
-        const string DOMANDE = "Look at this old photograph. The photographer stands inside the place. Answer with exactly five lines, in English, nothing else. VIEW: one word among street, square, courtyard, field, river, bridge, hillside, aerial, indoor. GROUND: one word among snow, grass, earth, gravel, cobblestone, asphalt, water, floor. SKY: the sky colour and weather in at most six words, or none. LIGHT: the light and season in at most six words. AROUND: in at most thirty words, what the photographer would see on the left, on the right and behind, consistent with the photo.";
+        const string DOMANDE = "Look at this old photograph. The photographer stands inside the place. Answer with exactly six lines, in English, nothing else. VIEW: one word among street, square, courtyard, field, river, bridge, hillside, aerial, indoor. GROUND: one word among snow, grass, earth, gravel, cobblestone, asphalt, water, floor. SKY: the sky colour and weather in at most six words, or none. LIGHT: the light and season in at most six words. AROUND: in at most thirty words, what the photographer would see on the left, on the right and behind, consistent with the photo. YEAR: your best guess of the year of the photo, four digits only.";
         static Dictionary<string, string> Guarda(Voce v, Bitmap foto, string m, string la)
         {
             Dictionary<string, string> r = new Dictionary<string, string>(); string f = Path.Combine(Dir(), v.Chiave + ".vista"), t = "";
@@ -504,7 +531,7 @@ namespace G77Foto360
                     StringBuilder o = new StringBuilder(); Esegui(exe, "-m \"" + Path.Combine(m, "qwen3vl.gguf") + "\" --mmproj \"" + Path.Combine(m, "mmproj.gguf") + "\" --image \"" + img + "\" -ngl 99 -c 4096 -n 200 --temp 0.1 -p \"" + DOMANDE + "\"", Path.GetDirectoryName(exe), o); if (stop) throw new OperationCanceledException();
                     t = o.ToString(); File.WriteAllText(Path.Combine(Foto.Dati(), "ultima_vista.txt"), t);
                 }
-                foreach (string c in new string[] { "VIEW", "GROUND", "SKY", "LIGHT", "AROUND" }) { MatchCollection mm = Regex.Matches(t, @"(?m)^\W*" + c + @"\W*:\W*([^\r\n]+)"); if (mm.Count > 0) { string x = Regex.Replace(mm[mm.Count - 1].Groups[1].Value, @"[^A-Za-z0-9 ,.;'-]+", " ").Trim(); if (x.Length > 260) x = x.Substring(0, 260); r[c] = x; } }
+                foreach (string c in new string[] { "VIEW", "GROUND", "SKY", "LIGHT", "AROUND", "YEAR" }) { MatchCollection mm = Regex.Matches(t, @"(?m)^\W*" + c + @"\W*:\W*([^\r\n]+)"); if (mm.Count > 0) { string x = Regex.Replace(mm[mm.Count - 1].Groups[1].Value, @"[^A-Za-z0-9 ,.;'-]+", " ").Trim(); if (x.Length > 260) x = x.Substring(0, 260); r[c] = x; } }
                 if (r.Count >= 4 && !File.Exists(f)) { StringBuilder z = new StringBuilder(); foreach (KeyValuePair<string, string> kv in r) z.Append(kv.Key + ": " + kv.Value + "\r\n"); File.WriteAllText(f, z.ToString()); }
                 if (r.Count < 4) r.Clear();
             }
@@ -512,11 +539,19 @@ namespace G77Foto360
             catch { r.Clear(); }
             return r;
         }
+        /* riguarda lo scenario finito: se la foto e' diventata un cartellone o un quadro, non va bene */
+        static bool Cartellone(Bitmap pano, string m, string la)
+        {
+            string exe = Path.Combine(m, "vedo", "llama-mtmd-cli.exe"), img = Path.Combine(la, "riguarda.jpg"); if (!File.Exists(exe)) return false; Directory.CreateDirectory(la);
+            using (Bitmap c = pano.Clone(new Rectangle((int)(pano.Width * .28), (int)(pano.Height * .24), (int)(pano.Width * .44), (int)(pano.Height * .52)), PixelFormat.Format24bppRgb)) using (Bitmap p = Migliora.Disegna(c, 896, 896 * c.Height / c.Width, false, null)) p.Save(img, ImageFormat.Jpeg);
+            StringBuilder o = new StringBuilder(); Esegui(exe, "-m \"" + Path.Combine(m, "qwen3vl.gguf") + "\" --mmproj \"" + Path.Combine(m, "mmproj.gguf") + "\" --image \"" + img + "\" -ngl 99 -c 4096 -n 12 --temp 0 -p \"Is there a large billboard, poster, printed panel or framed picture standing in the middle of this scene, showing a photograph with visible straight edges? Answer with one line only. PANEL: yes or PANEL: no\"", Path.GetDirectoryName(exe), o); if (stop) throw new OperationCanceledException();
+            return Regex.IsMatch(o.ToString(), @"(?im)^\W*(PANEL\W*)?yes\b");
+        }
         static string Descrivi(Voce v, bool grigia, Dictionary<string, string> g)
         {
             if (!g.ContainsKey("VIEW") || !g.ContainsKey("GROUND")) return Descrivi(v, grigia);
             string vi = g["VIEW"].ToLowerInvariant(), te = g["GROUND"].ToLowerInvariant(), ci = g.ContainsKey("SKY") ? g["SKY"].ToLowerInvariant() : "", lu = g.ContainsKey("LIGHT") ? g["LIGHT"].ToLowerInvariant() : "", ar = g.ContainsKey("AROUND") ? g["AROUND"] : "";
-            bool alto = Regex.IsMatch(vi, "aerial|hillside"), dentro = vi.Contains("indoor"), neve = te.Contains("snow") || lu.Contains("snow") || Regex.IsMatch(v.Nome, "neve|nevica", RegexOptions.IgnoreCase); int a = Anno(v);
+            bool alto = Regex.IsMatch(vi, "aerial|hillside"), dentro = vi.Contains("indoor"), neve = te.Contains("snow") || lu.Contains("snow") || Regex.IsMatch(v.Nome, "neve|nevica", RegexOptions.IgnoreCase); int a = Anno(v); Match ym; if (a == 0 && g.ContainsKey("YEAR") && (ym = Regex.Match(g["YEAR"], @"(1[89]\d\d|200\d)")).Success) a = int.Parse(ym.Value);
             string s = Descrivi(v, grigia); int q = s.IndexOf(". The viewer is"); s = s.Substring(0, q) + ". ";
             if (dentro) s += "The viewer is standing inside this same room at that very moment: the same walls, windows, furniture and ceiling continue all around, also behind the viewer, with the ceiling above and the floor below. ";
             else if (vi.Contains("aerial")) s += "The viewer floats high in the air at the same height as the camera: the same landscape lies far below in every direction, also behind the viewer and straight down, seen from above up to a distant horizon. ";
@@ -532,7 +567,7 @@ namespace G77Foto360
             s += "The photo is part of the scene, not a poster, billboard or frame. Empty foreground around the viewer.";
             if (a == 0) return s + " Everything around belongs to the same years as the photo.";
             if (alto || dentro || neve) return s + " The year is " + a + ", like a vintage photograph of the time brought back to life" + (dentro ? ", with furniture and clothes of those years." : a < 1920 ? ", with old farmhouses and dirt roads." : a < 1970 ? ", with small old houses with tiled roofs, farmhouses, fields and country roads." : ", with houses of those years, fields and roads.");
-            return s + Epoca(v);
+            return s + Epoca(a);
         }
         static string Q(string s) { return s.Replace('\\', '/').Replace("\"", "'"); }
         const string ORDINE = "Fill the green spaces according to the image. Outpaint as a seamless 360 equirectangular panorama (2:1). Keep the horizon level. Match left and right edges. ";
@@ -556,15 +591,18 @@ namespace G77Foto360
                 foreach (string n in new string[] { "krea2.gguf", "qwen3vl.gguf", "mmproj.gguf", "vae.safetensors", "lora/krea2_360.safetensors" }) k = k.Replace("\"" + n + "\"", "\"" + Q(Path.Combine(m, n)) + "\"");
                 k = k.Replace("\"in.png\"", "\"" + Q(tela) + "\"").Replace("\"out.png\"", "\"" + Q(esce) + "\"").Replace("prompts = [\"\"]", "prompts = [\"" + ORDINE + Q(Descrivi(v, grigia || tinta, visto)) + "\"]");
                 int st = 0; byte[] p = null; double meglio = 1e9;
+                bool pannello = false;
                 for (int giro = 0; giro < 2 && meglio > 1; giro++)
                 {
+                    /* se era venuto un cartellone, all'IA si da' solo il centro della foto: senza bordi e scritte non lo scambia per un quadro */
+                    if (pannello) using (Bitmap g = Migliora.Disegna(foto, foto.Width, foto.Height, grigia || tinta, null)) using (Bitmap c = g.Clone(new Rectangle((int)(g.Width * .1), (int)(g.Height * .1), (int)(g.Width * .8), (int)(g.Height * .8)), PixelFormat.Format24bppRgb)) using (Bitmap t = Tela(c, tw * .8, th * .8)) t.Save(tela, ImageFormat.Png);
                     if (File.Exists(esce)) File.Delete(esce);
                     File.WriteAllText(dgl, giro == 0 ? k : k.Replace("seed = 77\n", "seed = 178\n").Replace("seed = 77\r", "seed = 178\r"), new UTF8Encoding(false));
                     StringBuilder o = new StringBuilder(); int cod = Esegui(sd, "-M dgl --script \"" + dgl + "\"", m, o); if (stop) throw new OperationCanceledException();
                     File.WriteAllText(Path.Combine(Foto.Dati(), "ultimo_motore.txt"), o.ToString());
                     if (!File.Exists(esce)) { if (p != null) break; string e = o.ToString(); throw new Exception("il motore non ha disegnato (" + cod + "): " + e.Substring(Math.Max(0, e.Length - 500))); }
-                    int s1; byte[] p1; using (Bitmap b = Migliora.Leggi(esce)) { if (b.Width != W || b.Height != H) throw new Exception("misura inattesa"); p1 = Punti(b, out s1); }
-                    Verde(p1, s1); double q1 = Sporco(p1, s1, tw, th, grigia || tinta), q2 = Stacco(p1, s1, foto, tw, th), q = Math.Max(q1, q2); File.AppendAllText(Path.Combine(Foto.Dati(), "controlli.txt"), v.Chiave + " giro " + (giro + 1) + (grigia ? " grigia " : tinta ? " tinta " : " colori ") + q1.ToString("0.00", CultureInfo.InvariantCulture) + " stacco " + q2.ToString("0.00", CultureInfo.InvariantCulture) + " " + v.Nome + "\r\n");
+                    int s1; byte[] p1; using (Bitmap b = Migliora.Leggi(esce)) { if (b.Width != W || b.Height != H) throw new Exception("misura inattesa"); p1 = Punti(b, out s1); pannello = Cartellone(b, m, la); }
+                    Verde(p1, s1); double q1 = Sporco(p1, s1, tw, th, grigia || tinta), q2 = Stacco(p1, s1, foto, tw, th), q = Math.Max(q1, q2) + (pannello ? 5 : 0); File.AppendAllText(Path.Combine(Foto.Dati(), "controlli.txt"), v.Chiave + " giro " + (giro + 1) + (pannello ? " CARTELLONE" : "") + (grigia ? " grigia " : tinta ? " tinta " : " colori ") + q1.ToString("0.00", CultureInfo.InvariantCulture) + " stacco " + q2.ToString("0.00", CultureInfo.InvariantCulture) + " " + v.Nome + "\r\n");
                     if (q < meglio) { meglio = q; p = p1; st = s1; }
                 }
                 Filo(p, st, tw, th); if (tinta) Tonalita(p, st, foto); Accorda(p, st, foto, tw, th); Cura(p, st, W, H, tw, th); Ingrandisci(p, st, grigia, la, Path.Combine(Dir(), v.Chiave + ".jpg"));
@@ -608,7 +646,7 @@ namespace G77Foto360
                 foreach (Voce v in ord)
                 {
                     if (stop) break; if (File.Exists(Segno(v)) && FilePronto(v) != null) { pronte++; continue; }
-                    try { if (Ritocca(v)) { pronte++; if (fatta != null) fatta(); continue; } } catch (Exception e) { dico("Ritocco non riuscito: " + e.Message); }
+                    try { if (Ritocca(v, m)) { pronte++; continue; } } catch (OperationCanceledException) { break; } catch (Exception e) { dico("Ritocco non riuscito: " + e.Message); }
                     string resta = n == 0 ? "" : " - mancano circa " + Durata((DateTime.Now - t0).TotalMinutes / n * (ord.Count - n - ko));
                     dico("Ricostruisco " + (pronte + 1) + " di " + tutte.Count + ": " + v.Nome + resta);
                     /* si ripuliscono poche foto alla volta, appena prima di completarle */

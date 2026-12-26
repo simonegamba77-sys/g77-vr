@@ -109,7 +109,7 @@ vec2 piano(vec2 a){vec3 v=dir(a);vec2 m=v.xy/max(v.z,.02)/vec2(tw,th);return cla
 void main(){vec2 a=ang;vec3 c;vec2 t=tessera(a);vec3 giroT=texture2D(scena,vec2(a.x/(2.*PI)+.5,.5-a.y/PI)).rgb;
  /* una sola lettura per foto e continuazione: nessuna riga sul bordo */
  vec3 o=texture2D(foto,pano>.5?vec2(a.x/(2.*PI)+.5,.5-a.y/PI):ris>.5?rita(piano(a)):rita(t)).rgb,c1=texture2D(poco,t).rgb,c2=texture2D(tanto,t).rgb;c=o;
- if(ris>.5){vec3 v=dir(a);vec2 m=abs(v.xy/max(v.z,.02)/vec2(tw,th));float k=v.z<.02?1.:smoothstep(.92,1.,max(m.x,m.y));c=mix(o,giroT,k);}
+ if(ris>.5){vec3 v=dir(a);vec2 m=abs(v.xy/max(v.z,.02)/vec2(tw,th));float k=v.z<.02?1.:smoothstep(.76,.98,max(m.x,m.y));c=mix(o,giroT,k);}
  else if(pano<.5){float ex=max(0.,abs(a.x)-hw),ey=max(0.,abs(a.y)-hh),e=length(vec2(ex,ey)),s=intorno>1.5?0.:ex;
   if(e>0.){if(intorno<.5)c=vec3(0.);else{c=mix(o,c1,max(smoothstep(0.,.14,s),smoothstep(0.,.05,ey)));c=mix(c,c2,max(smoothstep(.1,.75,s),smoothstep(.02,.3,ey)));
    float z=smoothstep(max(hh+.12,.7),1.4,abs(a.y));c=mix(c,a.y>0.?su:giu,z);c*=mix(1.,intorno>1.5?.9:.74,smoothstep(.02,1.,e));}}}

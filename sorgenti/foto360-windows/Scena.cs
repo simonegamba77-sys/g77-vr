@@ -44,7 +44,7 @@ namespace G77Foto360
                     tagli[v.Chiave] = r; try { File.AppendAllText(f, v.Chiave + " " + r + "\r\n"); } catch { }
                 }
             }
-            return ",\"r\":[" + r + "]";
+            return ",\"k\":\"" + v.Chiave + "\",\"r\":[" + r + "]";
         }
         static readonly object Dir2 = new object();
         static Bitmap Leggibile(Voce v) { try { return Migliora.Leggi(v.Percorso); } catch { return Migliora.Leggi(Foto.FileMigliore(v)); } }
@@ -315,7 +315,7 @@ namespace G77Foto360
         /* le webp Windows non le apre: si guardano dopo averle migliorate */
         public static bool DaVedere(Voce v) { return v.Percorso.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) && !File.Exists(Foto.FileMigliore(v)); }
         /* guardate a occhio una per una: stampe virate, bianco e nero e cartoline con piu' foto insieme */
-        const string TOLTE = "CC82B91BD9AE6FC1203E4EA1 7C31AE06A434C9903FB0100D BAA619E0A8620A7B6CE98268 477853FFB6485C582BB0EA9B F0684DDBE502282F28FF9BCB 2F0ADEAB7DE5A36A87459499 719F9DBD895E6DF5527B43F3 D534444A057E0FAD7991C11E EE5D3F4CBFA5FA750DDEE499 2006F5041D378938008E7DC4 263AEBDA0A5BD04A74D86E0F 82D8E8C278FB28DF37688907 5F5DFCDE5F3407255BC570F6 C2E55BD7426AF6DE10451BFD FB03E2C1392F5056E0A82D95 A97EC8073E3DB474C5CA5C61 16172BB93AF11E93DD6B1741 218F22D34F26DE2BDA3DC5D8";
+        const string TOLTE = "5BFF36A773A66F8CECDA7A0C BB4E526E5C8AC118E005A8EE F3A3E2A480348F0F5336D5FD 8C0A34FA02775AC129B7CE7C E8D8810E96ECA60C7D9AA94C 8C741F8050112052B8DDAD3F CC450C7469249F80509F3117 D77C4D21E442B1A4F2068DB8 2877C04DAB4C41A6084F8C64 7ED32702C03DD03D3E682E8F D6A556DDEB2CB27D8BA81FB1 D48BB9DFBD127F584AD91CD7 F49F12D10E4CE882599A8F72 CC82B91BD9AE6FC1203E4EA1 7C31AE06A434C9903FB0100D BAA619E0A8620A7B6CE98268 477853FFB6485C582BB0EA9B F0684DDBE502282F28FF9BCB 2F0ADEAB7DE5A36A87459499 719F9DBD895E6DF5527B43F3 D534444A057E0FAD7991C11E EE5D3F4CBFA5FA750DDEE499 2006F5041D378938008E7DC4 263AEBDA0A5BD04A74D86E0F 82D8E8C278FB28DF37688907 5F5DFCDE5F3407255BC570F6 C2E55BD7426AF6DE10451BFD FB03E2C1392F5056E0A82D95 A97EC8073E3DB474C5CA5C61 16172BB93AF11E93DD6B1741 218F22D34F26DE2BDA3DC5D8";
         public static bool AColori(Voce v) { if (TOLTE.Contains(v.Chiave)) return false; if (Colorata(v) || DaVedere(v)) return true; Bitmap b; try { b = Migliora.Leggi(v.Percorso); } catch { b = Migliora.Leggi(Foto.FileMigliore(v)); } using (b) return !Migliora.BiancoNero(b) && !Tinta(b) && !Virata(b); }
         /* stampa ingiallita, seppia o blu: un colore solo, che cambia soltanto con la luce */
         static bool Virata(Bitmap src)

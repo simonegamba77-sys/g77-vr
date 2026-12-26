@@ -1,6 +1,6 @@
-﻿G77 Foto 360 4.4  -  by Simone Gamba
+﻿G77 Foto 360 4.5  -  by Simone Gamba
 ===============================================================
-Entra nelle tue foto a colori: la foto e' grande davanti a te, dritta e in rilievo, una volta sola.
+Entra nelle tue foto a colori: la foto e' grande e vicina, dritta e in rilievo, una volta sola.
 In alto c'e' il cielo e in basso il terreno, con i colori della foto.
 
 NEL VISORE
@@ -10,9 +10,10 @@ NEL VISORE
 
 COMANDI
 Grilletto: apre e chiude il pannello      Levetta destra/sinistra: foto dopo/prima
+Levetta avanti/indietro: avvicina o allontana la foto (resta ricordato)
 Impugnatura: tutte le foto                 A o X, click levetta: ricentra
 B o Y: pannello; tenuto premuto un secondo: esce dalla VR
-Nel pannello: "Piu' piccola / Piu' grande", "Tutte le foto", "Esci"
+Nel pannello: "Piu' vicina", "Tutte le foto", "Esci"
 
 LE FOTO NON VENGONO RIELABORATE e gli originali non si toccano mai. Cielo e terreno sono
 aggiunti attorno alla foto e non sono parte della foto. Niente viene messo su internet.

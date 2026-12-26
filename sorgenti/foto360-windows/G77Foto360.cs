@@ -126,6 +126,9 @@ namespace G77Foto360
             log.SetBounds(24, y + 28, 512, 900 - y - 62); log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right; Controls.Add(log);
             Label foot = new Label(); foot.Text = "G77 Foto 360 3.0  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
             foot.Location = new Point(24, 900 - 26); foot.Anchor = AnchorStyles.Bottom | AnchorStyles.Left; Controls.Add(foot);
+            /* a richiesta, a fine lavoro il PC si spegne: vale una volta sola */
+            casella = new CheckBox(); casella.Text = "Spegni il PC alla fine"; casella.ForeColor = Color.White; casella.AutoSize = true; casella.Font = new Font("Segoe UI", 9.5f); casella.Location = new Point(368, 900 - 30); casella.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            string sp = Path.Combine(Foto.Dati(), "spegni.txt"); casella.Checked = File.Exists(sp); casella.CheckedChanged += delegate { try { if (casella.Checked) File.WriteAllText(sp, "ok"); else File.Delete(sp); } catch (Exception ex) { Log(ex.Message); } }; Controls.Add(casella);
             Foto.Carica(); MostraCartella();
             Server.Arrivate = delegate (string n) { Log("Foto caricate nell'app: " + n); };
             string e = Server.Avvia(); if (e != null) { Status("Non riesco ad aprire il collegamento per le foto."); Log(e); }
@@ -151,7 +154,7 @@ namespace G77Foto360
             Thread t = new Thread(delegate () { try { f(); } catch (Exception ex) { Status("Errore: " + ex.Message); Log(ex.ToString()); } }); t.IsBackground = true; t.Start();
         }
         void Tutto() { InstallaApk(); MandaVisore(); FaiScene(); }
-        bool spengo;
+        bool spengo; CheckBox casella;
         void FaiScene()
         {
             if (spengo) { spengo = false; Run(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/a"); Status("Spegnimento annullato."); return; }
@@ -161,7 +164,7 @@ namespace G77Foto360
             string adb = FindAdb(); if (fatte > 0 && adb != null && FirstDevice(adb) != null) { while (passa) Thread.Sleep(500); try { MandaVisore(); } catch (Exception e) { Log("Copia nel visore: " + e.Message); } }
             /* spegnimento a fine lavoro: vale una volta sola, solo se richiesto e solo se non e' stato fermato */
             string sp = Path.Combine(Foto.Dati(), "spegni.txt");
-            if (File.Exists(sp) && Scena.Finite()) { File.Delete(sp); spengo = true; Status("Ho finito: spengo il PC tra 5 minuti. Per annullare premi il pulsante verde."); Run(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/s /t 300 /c \"G77 Foto 360 ha finito: il PC si spegne tra 5 minuti. Per annullare premi il pulsante verde del programma.\""); }
+            if (File.Exists(sp) && Scena.Finite()) { BeginInvoke((MethodInvoker)delegate { casella.Checked = false; }); spengo = true; Status("Ho finito: spengo il PC tra 5 minuti. Per annullare premi il pulsante verde."); Run(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/s /t 300 /c \"G77 Foto 360 ha finito: il PC si spegne tra 5 minuti. Per annullare premi il pulsante verde del programma.\""); }
         }
         void FaiMigliora()
         {

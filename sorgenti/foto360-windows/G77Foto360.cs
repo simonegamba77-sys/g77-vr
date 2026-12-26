@@ -24,6 +24,7 @@ namespace G77Foto360
         [STAThread]
         static void Main(string[] args)
         {
+            if (args.Length == 4 && args[0] == "/provavista") { File.WriteAllText(Path.Combine(args[2], "richiesta.txt"), Scena.ProvaVista(args[1], args[2], File.ReadAllText(args[3]))); return; }
             if (args.Length == 3 && args[0] == "/provascena") { Scena.Prova(args[1], args[2]); return; }
             bool tutto = Array.IndexOf(args, "/tutto") >= 0;
             int p = Array.IndexOf(args, "/prova");
@@ -150,12 +151,17 @@ namespace G77Foto360
             Thread t = new Thread(delegate () { try { f(); } catch (Exception ex) { Status("Errore: " + ex.Message); Log(ex.ToString()); } }); t.IsBackground = true; t.Start();
         }
         void Tutto() { InstallaApk(); MandaVisore(); FaiScene(); }
+        bool spengo;
         void FaiScene()
         {
+            if (spengo) { spengo = false; Run(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/a"); Status("Spegnimento annullato."); return; }
             if (Scena.InCorso) { Scena.Ferma(); Status("Mi fermo: riprendero' da qui."); return; }
             int fatte = 0;
             Scena.Tutte(delegate (string s) { Status(s); Log(s); }, delegate { if (++fatte % 5 == 0 && !passa) { string a = FindAdb(); if (a != null && FirstDevice(a) != null) InBg(MandaVisore); } });
-            string adb = FindAdb(); if (fatte > 0 && adb != null && FirstDevice(adb) != null) { while (passa) Thread.Sleep(500); MandaVisore(); }
+            string adb = FindAdb(); if (fatte > 0 && adb != null && FirstDevice(adb) != null) { while (passa) Thread.Sleep(500); try { MandaVisore(); } catch (Exception e) { Log("Copia nel visore: " + e.Message); } }
+            /* spegnimento a fine lavoro: vale una volta sola, solo se richiesto e solo se non e' stato fermato */
+            string sp = Path.Combine(Foto.Dati(), "spegni.txt");
+            if (File.Exists(sp) && Scena.Finite()) { File.Delete(sp); spengo = true; Status("Ho finito: spengo il PC tra 5 minuti. Per annullare premi il pulsante verde."); Run(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/s /t 300 /c \"G77 Foto 360 ha finito: il PC si spegne tra 5 minuti. Per annullare premi il pulsante verde del programma.\""); }
         }
         void FaiMigliora()
         {

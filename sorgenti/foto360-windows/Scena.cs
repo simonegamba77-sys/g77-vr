@@ -96,6 +96,16 @@ namespace G77Foto360
             Scarica(h + "Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf", Path.Combine(m, "mmproj.gguf"), 453974304, "modello vista", dico);
             Scarica(h + "Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf", Path.Combine(m, "qwen3vl.gguf"), 2497281664, "modello testi", dico);
             Scarica(h + "realrebelai/KREA-2_GGUFs/resolve/main/TURBO/Krea-2-Turbo-Q4_K_M.gguf", Path.Combine(m, "krea2.gguf"), 7216993376, "modello immagini 2", dico);
+            /* occhi del programma (llama.cpp, stesso modello di vista gia' scaricato): se manca, si va avanti lo stesso */
+            string ve = Path.Combine(m, "vedo"), vz = "llama-b12939-bin-win-vulkan-x64.zip";
+            if (!File.Exists(Path.Combine(ve, "pronto.ok")))
+                try
+                {
+                    Directory.CreateDirectory(ve); Scarica("https://github.com/ggml-org/llama.cpp/releases/download/b12939/" + vz, Path.Combine(m, vz), 0, "occhi del programma", dico); StringBuilder o = new StringBuilder();
+                    if (Esegui(Sys("tar.exe"), "-xf \"" + Path.Combine(m, vz) + "\" -C \"" + ve + "\"", null, o) == 0) { foreach (string f in Directory.GetFiles(ve, "*", SearchOption.AllDirectories)) if (Path.GetDirectoryName(f) != ve) File.Copy(f, Path.Combine(ve, Path.GetFileName(f)), true); File.WriteAllText(Path.Combine(ve, "pronto.ok"), "ok"); }
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception e) { dico("Occhi del programma non disponibili: " + e.Message); }
             return Path.Combine(sd, "sd-cli.exe");
         }
 
@@ -240,9 +250,11 @@ namespace G77Foto360
             }
             return s / n / 48;
         }
-        static string Segno(Voce v) { return Path.Combine(Dir(), v.Chiave + ".ok5"); }
+        static string Segno(Voce v) { return Path.Combine(Dir(), v.Chiave + ".ok6"); }
         /* gli scenari delle versioni precedenti si rifanno: ora il mondo intorno e' della stessa epoca della foto */
-        public static bool Pronta(Voce v) { return FilePronto(v) != null && File.Exists(Segno(v)); }
+        public static bool Finite() { return !InCorso && !stop; }
+        public static void Annulla() { stop = false; }
+        public static bool Pronta(Voce v) { return FilePronto(v) != null && (File.Exists(Segno(v)) || File.Exists(Path.Combine(Dir(), v.Chiave + ".ok5"))); }
         static bool DaRifare(Voce v) { return FilePronto(v) != null && !File.Exists(Segno(v)); }
         public static bool AColori(Voce v) { if (Colorata(v)) return true; Bitmap b; try { b = Migliora.Leggi(v.Percorso); } catch { b = Migliora.Leggi(Foto.FileMigliore(v)); } using (b) return !Migliora.BiancoNero(b) && !Tinta(b); }
         /* di che anni e': dal nome del file (1961, anni 60, inizi 900...), altrimenti gli anni '50 per le foto d'epoca colorate */
@@ -338,55 +350,94 @@ namespace G77Foto360
             }
         }
         /* niente stacco di luce tra foto e scenario: la differenza sul bordo si scioglie verso l'esterno */
+        static double Dolce(double a, double b, double x) { double t = Math.Max(0, Math.Min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+        /* cielo dello scenario: tutto quello che, partendo da sopra la testa, e' collegato e ha colore di cielo */
+        static float[] Cielo(byte[] p, int st)
+        {
+            byte[] q = new byte[W * H]; int alto = (int)(H * .52); int[] pila = new int[W * H]; int n = 0;
+            Func<int, int, bool> e = delegate (int x, int y)
+            {
+                int B = 0, G = 0, Rr = 0, k = 0; for (int v = -2; v <= 2; v += 2) for (int u = -2; u <= 2; u += 2) { int j = Math.Max(0, Math.Min(H - 1, y + v)) * st + (x + u + W) % W * 3; B += p[j]; G += p[j + 1]; Rr += p[j + 2]; k++; }
+                int i = y * st + x * 3; return B >= Rr - 12 * k && G > 35 * k && Math.Abs(p[i] - B / k) < 14 && Math.Abs(p[i + 1] - G / k) < 14 && Math.Abs(p[i + 2] - Rr / k) < 14;
+            };
+            for (int x = 0; x < W; x += 8) if (e(x, 2)) { q[2 * W + x] = 1; pila[n++] = 2 * W + x; }
+            while (n > 0)
+            {
+                int i = pila[--n], x = i % W, y = i / W;
+                for (int k = 0; k < 4; k++) { int xx = (x + (k == 0 ? 1 : k == 1 ? W - 1 : 0)) % W, yy = y + (k == 2 ? 1 : k == 3 ? -1 : 0); if (yy < 0 || yy >= alto) continue; int j = yy * W + xx; if (q[j] == 0) { if (e(xx, yy)) { q[j] = 1; pila[n++] = j; } else q[j] = 2; } }
+            }
+            float[] a = new float[W * H], b = new float[W * H]; const int r = 7;
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { int c = 0; for (int u = -r; u <= r; u++) if (q[y * W + (x + u + W) % W] == 1) c++; a[y * W + x] = c / (2f * r + 1); }
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { float c = 0; for (int u = -r; u <= r; u++) c += a[Math.Max(0, Math.Min(H - 1, y + u)) * W + x]; b[y * W + x] = c / (2f * r + 1); }
+            return b;
+        }
+        /* niente riquadro: subito dentro e subito fuori dal bordo lo scenario prende la luce della foto; nel cielo la differenza si scioglie su tutta la volta */
         static void Accorda(byte[] p, int st, Bitmap foto, double tw, double th)
         {
             const int n = 60, N = 4 * n, gw = 256, gh = 128; int fw = 256, fh = Math.Max(8, 256 * foto.Height / foto.Width), fs;
             byte[] f; using (Bitmap r = Migliora.Disegna(foto, fw, fh, false, null)) f = Punti(r, out fs);
-            double[,] d = new double[N, 3], dir = new double[N, 3], e = new double[N, 3];
-            for (int i = 0; i < N; i++)
+            double[,] dir = new double[N, 3]; bool[] ci = new bool[N], su = new bool[N]; int nc = 0; double[][,] D = { new double[N, 3], new double[N, 3] };
+            for (int k = 0; k < 2; k++) for (int i = 0; i < N; i++)
+                {
+                    double o = k == 0 ? 1.05 : .9, w2 = k == 0 ? .97 : .9, t = -1 + 2.0 * (i % n) / n, a = i < n ? t : i < 2 * n ? 1 : i < 3 * n ? -t : -1, b = i < n ? -1 : i < 2 * n ? t : i < 3 * n ? 1 : -t;
+                    double X = a * tw * o, Y = b * th * o, lon = Math.Atan(X), lat = Math.Atan2(Y, Math.Sqrt(1 + X * X)); double[] S = new double[3], Q = new double[3];
+                    int sx = (int)((lon / 2 / Math.PI + .5) * W), sy = (int)((.5 - lat / Math.PI) * H), px = (int)((.5 + a * w2 / 2) * fw), py = (int)((.5 - b * w2 / 2) * fh);
+                    for (int c = 0; c < 3; c++)
+                    {
+                        for (int v = -4; v <= 4; v++) for (int u = -6; u <= 6; u++) S[c] += p[Math.Max(0, Math.Min(H - 1, sy + v)) * st + (sx + u + W) % W * 3 + c] / 117.0;
+                        for (int v = -4; v <= 4; v++) for (int u = -4; u <= 4; u++) Q[c] += f[Math.Max(0, Math.Min(fh - 1, py + v)) * fs + Math.Max(0, Math.Min(fw - 1, px + u)) * 3 + c] / 81.0;
+                        D[k][i, c] = Q[c] - S[c];
+                    }
+                    if (k > 0) continue;
+                    su[i] = b > .1; ci[i] = su[i] && Q[0] * .114 + Q[1] * .587 + Q[2] * .299 > 115 && Q[0] >= Q[2] - 12 && S[0] >= S[2] - 12 && S[1] > 35; if (ci[i]) nc++;
+                    double bx = a * tw, by = b * th, L = Math.Sqrt(1 + bx * bx + by * by); dir[i, 0] = bx / L; dir[i, 1] = by / L; dir[i, 2] = 1 / L;
+                }
+            bool usa = nc >= 20; float[][] C = new float[2][], V = new float[2][]; float[] sm = usa ? Cielo(p, st) : null;
+            for (int k = 0; k < 2; k++)
             {
-                double t = -1 + 2.0 * (i % n) / n, a = i < n ? t : i < 2 * n ? 1 : i < 3 * n ? -t : -1, b = i < n ? -1 : i < 2 * n ? t : i < 3 * n ? 1 : -t;
-                double X = a * tw * 1.05, Y = b * th * 1.05, lon = Math.Atan(X), lat = Math.Atan2(Y, Math.Sqrt(1 + X * X));
-                int sx = (int)((lon / 2 / Math.PI + .5) * W), sy = (int)((.5 - lat / Math.PI) * H), px = (int)((.5 + a * .97 / 2) * fw), py = (int)((.5 - b * .97 / 2) * fh);
+                double[,] d = D[k], e = new double[N, 3], z2 = new double[N, 3];
                 for (int c = 0; c < 3; c++)
                 {
-                    double s = 0, q = 0; int k = 0, l = 0;
-                    for (int v = -4; v <= 4; v++) for (int u = -6; u <= 6; u++) { int yy = Math.Max(0, Math.Min(H - 1, sy + v)); s += p[yy * st + (sx + u + W) % W * 3 + c]; k++; }
-                    for (int v = -4; v <= 4; v++) for (int u = -4; u <= 4; u++) { int xx = Math.Max(0, Math.Min(fw - 1, px + u)), yy = Math.Max(0, Math.Min(fh - 1, py + v)); q += f[yy * fs + xx * 3 + c]; l++; }
-                    d[i, c] = q / l - s / k;
+                    double[] g = new double[N];
+                    for (int i = 0; i < N; i++) { double[] z = new double[13]; for (int j = -6; j <= 6; j++) z[j + 6] = d[(i + j + N) % N, c]; Array.Sort(z); g[i] = z[6]; }
+                    for (int i = 0; i < N; i++) { double s = 0; for (int j = -4; j <= 4; j++) s += g[(i + j + N) % N]; e[i, c] = Math.Max(-55, Math.Min(55, s / 9)); z2[i, c] = Math.Max(-130, Math.Min(130, d[i, c])); }
                 }
-                double bx = a * tw, by = b * th, L = Math.Sqrt(1 + bx * bx + by * by); dir[i, 0] = bx / L; dir[i, 1] = by / L; dir[i, 2] = 1 / L;
-            }
-            for (int c = 0; c < 3; c++)
-            {
-                double[] g = new double[N];
-                for (int i = 0; i < N; i++) { double[] z = new double[13]; for (int k = -6; k <= 6; k++) z[k + 6] = d[(i + k + N) % N, c]; Array.Sort(z); g[i] = Math.Max(-55, Math.Min(55, z[6])); }
-                for (int i = 0; i < N; i++) { double s = 0; for (int k = -4; k <= 4; k++) s += g[(i + k + N) % N]; e[i, c] = s / 9; }
-            }
-            for (int i = 0; i < N; i++) { double lu = e[i, 0] * .114 + e[i, 1] * .587 + e[i, 2] * .299; for (int c = 0; c < 3; c++) e[i, c] = lu + Math.Max(-14, Math.Min(14, e[i, c] - lu)); }
-            float[] C = new float[(gw + 1) * gh * 3];
-            for (int y = 0; y < gh; y++) for (int x = 0; x <= gw; x++)
+                for (int i = 0; i < N; i++)
                 {
-                    double lat = (.5 - (y + .5) / gh) * Math.PI, lon = ((double)x / gw - .5) * 2 * Math.PI, vx = Math.Sin(lon) * Math.Cos(lat), vy = Math.Sin(lat), vz = Math.Cos(lon) * Math.Cos(lat), sw = 0, a0 = 9; double[] s = new double[3];
-                    for (int i = 0; i < N; i++)
-                    {
-                        double an = Math.Acos(Math.Max(-1, Math.Min(1, vx * dir[i, 0] + vy * dir[i, 1] + vz * dir[i, 2]))), q = 1 / (an * an + .0006);
-                        if (an < a0) a0 = an; sw += q; for (int c = 0; c < 3; c++) s[c] += q * e[i, c];
-                    }
-                    for (int c = 0; c < 3; c++) C[(y * (gw + 1) + x) * 3 + c] = (float)(s[c] / sw * Math.Exp(-(a0 / .4) * (a0 / .4)));
+                    double lu = e[i, 0] * .114 + e[i, 1] * .587 + e[i, 2] * .299, l2 = z2[i, 0] * .114 + z2[i, 1] * .587 + z2[i, 2] * .299, q = su[i] && !ci[i] ? .35 : 1;
+                    for (int c = 0; c < 3; c++) { e[i, c] = (lu + Math.Max(-14, Math.Min(14, e[i, c] - lu))) * q; z2[i, c] = l2 + Math.Max(-60, Math.Min(60, z2[i, c] - l2)); }
                 }
+                C[k] = new float[(gw + 1) * gh * 3]; V[k] = new float[(gw + 1) * gh * 3];
+                for (int y = 0; y < gh; y++) for (int x = 0; x <= gw; x++)
+                    {
+                        double lat = (.5 - (y + .5) / gh) * Math.PI, lon = ((double)x / gw - .5) * 2 * Math.PI, vx = Math.Sin(lon) * Math.Cos(lat), vy = Math.Sin(lat), vz = Math.Cos(lon) * Math.Cos(lat), sw = 0, a0 = 9, s2 = 0, a2 = 9; double[] s = new double[3], r = new double[3];
+                        for (int i = 0; i < N; i++)
+                        {
+                            double an = Math.Acos(Math.Max(-1, Math.Min(1, vx * dir[i, 0] + vy * dir[i, 1] + vz * dir[i, 2]))), q = 1 / (an * an + .0006);
+                            if (an < a0) a0 = an; sw += q; for (int c = 0; c < 3; c++) s[c] += q * e[i, c];
+                            if (ci[i]) { q = 1 / (an * an + .004); if (an < a2) a2 = an; s2 += q; for (int c = 0; c < 3; c++) r[c] += q * z2[i, c]; }
+                        }
+                        for (int c = 0; c < 3; c++) { int j = (y * (gw + 1) + x) * 3 + c; C[k][j] = (float)(s[c] / sw * Math.Exp(-(a0 / .4) * (a0 / .4))); if (usa) V[k][j] = (float)(r[c] / s2 * Math.Exp(-(a2 / 1.3) * (a2 / 1.3))); }
+                    }
+            }
             for (int y = 0; y < H; y++)
             {
                 double lat = (.5 - (y + .5) / H) * Math.PI, gy = Math.Max(0, Math.Min(gh - 1.001, (y + .5) / H * gh - .5)); int iy = (int)gy; double fy = gy - iy;
                 for (int x = 0; x < W; x++)
                 {
-                    double lon = ((x + .5) / W - .5) * 2 * Math.PI, z = Math.Cos(lat) * Math.Cos(lon);
-                    if (z > 1e-3 && Math.Abs(Math.Cos(lat) * Math.Sin(lon) / z) < tw * .55 && Math.Abs(Math.Sin(lat) / z) < th * .55) continue;
-                    double gx = (x + .5) / W * gw; int ix = Math.Min(gw - 1, (int)gx); double fx = gx - ix; int j = (iy * (gw + 1) + ix) * 3, j2 = j + (gw + 1) * 3, i = y * st + x * 3;
+                    double lon = ((x + .5) / W - .5) * 2 * Math.PI, z = Math.Cos(lat) * Math.Cos(lon), m = z > 1e-3 ? Math.Max(Math.Abs(Math.Cos(lat) * Math.Sin(lon) / z) / tw, Math.Abs(Math.Sin(lat) / z) / th) : 9;
+                    if (m < .55) continue;
+                    double fuori = Dolce(.97, 1.03, m), k = usa ? sm[y * W + x] : 0, gx = (x + .5) / W * gw; int ix = Math.Min(gw - 1, (int)gx); double fx = gx - ix; int j = (iy * (gw + 1) + ix) * 3, j2 = j + (gw + 1) * 3, i = y * st + x * 3;
                     for (int c = 0; c < 3; c++)
                     {
-                        double q = (C[j + c] * (1 - fx) + C[j + 3 + c] * fx) * (1 - fy) + (C[j2 + c] * (1 - fx) + C[j2 + 3 + c] * fx) * fy;
-                        p[i + c] = (byte)Math.Max(0, Math.Min(255, p[i + c] + q + .5));
+                        double tot = 0;
+                        for (int q = 0; q < 2; q++)
+                        {
+                            double pe = q == 0 ? fuori : 1 - fuori; if (pe <= 0) continue; float[] A = C[q], B = V[q];
+                            tot += pe * (1 - k) * ((A[j + c] * (1 - fx) + A[j + 3 + c] * fx) * (1 - fy) + (A[j2 + c] * (1 - fx) + A[j2 + 3 + c] * fx) * fy);
+                            if (k > 0) tot += pe * k * ((B[j + c] * (1 - fx) + B[j + 3 + c] * fx) * (1 - fy) + (B[j2 + c] * (1 - fx) + B[j2 + 3 + c] * fx) * fy);
+                        }
+                        p[i + c] = (byte)Math.Max(0, Math.Min(255, p[i + c] + tot + .5));
                     }
                 }
             }
@@ -400,6 +451,49 @@ namespace G77Foto360
             t = Regex.Replace(t, @"\b(colou?r[ie]?|psp|sp)\b", " "); t = Regex.Replace(t, @"\s+", " ").Trim();
             return (grigia ? "Black and white vintage photograph" : "Color photograph") + (t.Contains("chernobyl") ? "" : (Regex.IsMatch(t, "pellegrino|zogno|bracca|trescore|roncola") ? " of a mountain valley near Bergamo, northern Italy" : " of a small town on the plain near Bergamo, northern Italy, with low green hills far on the horizon")) + (t.Length > 3 ? ", " + t : "")
                 + ". The viewer is standing there at that very moment. Continue the same place naturally in every direction, also behind the viewer, with the same light, buildings, vegetation and ground as in the photo. The photo is part of the scene, not a poster, billboard or frame. If the photo is taken from a hill, a tower or an aircraft, the viewer is at that same height and sees the landscape far below and all around. Real open sky above, real ground below, empty foreground around the viewer." + Epoca(v);
+        }
+        /* il programma guarda la foto: da dove e' presa, che terreno e che cielo ci sono, che cosa c'e' intorno. Se non riesce, si usa solo il nome */
+        const string DOMANDE = "Look at this old photograph. The photographer stands inside the place. Answer with exactly five lines, in English, nothing else. VIEW: one word among street, square, courtyard, field, river, bridge, hillside, aerial, indoor. GROUND: one word among snow, grass, earth, gravel, cobblestone, asphalt, water, floor. SKY: the sky colour and weather in at most six words, or none. LIGHT: the light and season in at most six words. AROUND: in at most thirty words, what the photographer would see on the left, on the right and behind, consistent with the photo.";
+        static Dictionary<string, string> Guarda(Voce v, Bitmap foto, string m, string la)
+        {
+            Dictionary<string, string> r = new Dictionary<string, string>(); string f = Path.Combine(Dir(), v.Chiave + ".vista"), t = "";
+            try
+            {
+                if (File.Exists(f)) t = File.ReadAllText(f);
+                else
+                {
+                    string exe = Path.Combine(m, "vedo", "llama-mtmd-cli.exe"); if (!File.Exists(exe)) return r;
+                    string img = Path.Combine(la, "vista.jpg"); double k = Math.Min(1, 896.0 / Math.Max(foto.Width, foto.Height)); using (Bitmap p = Migliora.Disegna(foto, (int)(foto.Width * k), (int)(foto.Height * k), false, null)) p.Save(img, ImageFormat.Jpeg);
+                    StringBuilder o = new StringBuilder(); Esegui(exe, "-m \"" + Path.Combine(m, "qwen3vl.gguf") + "\" --mmproj \"" + Path.Combine(m, "mmproj.gguf") + "\" --image \"" + img + "\" -ngl 99 -c 4096 -n 200 --temp 0.1 -p \"" + DOMANDE + "\"", Path.GetDirectoryName(exe), o); if (stop) throw new OperationCanceledException();
+                    t = o.ToString(); File.WriteAllText(Path.Combine(Foto.Dati(), "ultima_vista.txt"), t);
+                }
+                foreach (string c in new string[] { "VIEW", "GROUND", "SKY", "LIGHT", "AROUND" }) { MatchCollection mm = Regex.Matches(t, @"(?m)^\W*" + c + @"\W*:\W*([^\r\n]+)"); if (mm.Count > 0) { string x = Regex.Replace(mm[mm.Count - 1].Groups[1].Value, @"[^A-Za-z0-9 ,.;'-]+", " ").Trim(); if (x.Length > 260) x = x.Substring(0, 260); r[c] = x; } }
+                if (r.Count >= 4 && !File.Exists(f)) { StringBuilder z = new StringBuilder(); foreach (KeyValuePair<string, string> kv in r) z.Append(kv.Key + ": " + kv.Value + "\r\n"); File.WriteAllText(f, z.ToString()); }
+                if (r.Count < 4) r.Clear();
+            }
+            catch (OperationCanceledException) { throw; }
+            catch { r.Clear(); }
+            return r;
+        }
+        static string Descrivi(Voce v, bool grigia, Dictionary<string, string> g)
+        {
+            if (!g.ContainsKey("VIEW") || !g.ContainsKey("GROUND")) return Descrivi(v, grigia);
+            string vi = g["VIEW"].ToLowerInvariant(), te = g["GROUND"].ToLowerInvariant(), ci = g.ContainsKey("SKY") ? g["SKY"].ToLowerInvariant() : "", lu = g.ContainsKey("LIGHT") ? g["LIGHT"].ToLowerInvariant() : "", ar = g.ContainsKey("AROUND") ? g["AROUND"] : "";
+            bool alto = Regex.IsMatch(vi, "aerial|hillside"), dentro = vi.Contains("indoor"), neve = te.Contains("snow") || lu.Contains("snow") || Regex.IsMatch(v.Nome, "neve|nevica", RegexOptions.IgnoreCase); int a = Anno(v);
+            string s = Descrivi(v, grigia); int q = s.IndexOf(". The viewer is"); s = s.Substring(0, q) + ". ";
+            if (dentro) s += "The viewer is standing inside this same room at that very moment: the same walls, windows, furniture and ceiling continue all around, also behind the viewer, with the ceiling above and the floor below. ";
+            else if (vi.Contains("aerial")) s += "The viewer floats high in the air at the same height as the camera: the same landscape lies far below in every direction, also behind the viewer and straight down, seen from above up to a distant horizon. ";
+            else if (alto) s += "The viewer stands on a high open hillside at the same height as the camera: the same landscape lies far below in every direction, also behind, up to a distant horizon, with only grass and a few trees near the viewer. ";
+            else s += "The viewer is standing there at that very moment, and the same place continues naturally in every direction, also behind the viewer. ";
+            if (neve) s += "Winter: thick white snow covers all the ground under the viewer and everything around and behind, roads, fields, roofs and bare trees, in every direction. ";
+            else if (!dentro && !alto) s += "The ground under and around the viewer is " + te + ", the same as in the photo. ";
+            if (ar.Length > 8) s += ar.TrimEnd('.', ' ') + ". ";
+            if (!dentro && ci.Length > 2 && !ci.StartsWith("none")) s += "The whole sky is " + ci.TrimEnd('.') + ", exactly the same tone and brightness as in the photo, up to the zenith. ";
+            if (lu.Length > 2) s += "Light: " + lu.TrimEnd('.') + ". ";
+            s += "The photo is part of the scene, not a poster, billboard or frame. Empty foreground around the viewer.";
+            if (a == 0) return s + " Everything around belongs to the same years as the photo.";
+            if (alto || dentro || neve) return s + " The year is " + a + ", like a vintage photograph of the time brought back to life" + (dentro ? ", with furniture and clothes of those years." : a < 1920 ? ", with old farmhouses and dirt roads." : a < 1970 ? ", with small old houses with tiled roofs, farmhouses, fields and country roads." : ", with houses of those years, fields and roads.");
+            return s + Epoca(v);
         }
         static string Q(string s) { return s.Replace('\\', '/').Replace("\"", "'"); }
         const string ORDINE = "Fill the green spaces according to the image. Outpaint as a seamless 360 equirectangular panorama (2:1). Keep the horizon level. Match left and right edges. ";
@@ -416,11 +510,12 @@ namespace G77Foto360
             }
             using (foto)
             {
+                Dictionary<string, string> visto = Guarda(v, foto, m, la);
                 Apertura(foto.Width, foto.Height, out tw, out th);
                 using (Bitmap g = Migliora.Disegna(foto, foto.Width, foto.Height, grigia || tinta, null)) using (Bitmap t = Tela(g, tw, th)) t.Save(tela, ImageFormat.Png);
                 string k = File.ReadAllText(Path.Combine(Program.AppDir(), "scena.dgl"));
                 foreach (string n in new string[] { "krea2.gguf", "qwen3vl.gguf", "mmproj.gguf", "vae.safetensors", "lora/krea2_360.safetensors" }) k = k.Replace("\"" + n + "\"", "\"" + Q(Path.Combine(m, n)) + "\"");
-                k = k.Replace("\"in.png\"", "\"" + Q(tela) + "\"").Replace("\"out.png\"", "\"" + Q(esce) + "\"").Replace("prompts = [\"\"]", "prompts = [\"" + ORDINE + Q(Descrivi(v, grigia || tinta)) + "\"]");
+                k = k.Replace("\"in.png\"", "\"" + Q(tela) + "\"").Replace("\"out.png\"", "\"" + Q(esce) + "\"").Replace("prompts = [\"\"]", "prompts = [\"" + ORDINE + Q(Descrivi(v, grigia || tinta, visto)) + "\"]");
                 int st = 0; byte[] p = null; double meglio = 1e9;
                 for (int giro = 0; giro < 2 && meglio > 1; giro++)
                 {
@@ -486,6 +581,12 @@ namespace G77Foto360
             }
             catch (OperationCanceledException) { dico("Fermato: riprendera' da qui."); }
             finally { InCorso = false; SetThreadExecutionState(0x80000000); }
+        }
+        /* per le prove automatiche: legge la risposta e scrive la richiesta */
+        public static string ProvaVista(string foto, string dove, string testo)
+        {
+            Voce v = new Voce(); v.Percorso = foto; v.Nome = Path.GetFileName(foto); v.Chiave = "PROVA"; Directory.CreateDirectory(Dir()); string f = Path.Combine(Dir(), "PROVA.vista"); File.WriteAllText(f, testo);
+            try { using (Bitmap b = Migliora.Leggi(foto)) return Descrivi(v, false, Guarda(v, b, dove, dove)); } finally { File.Delete(f); }
         }
         /* per le prove automatiche: tutto quello che non richiede la scheda video */
         public static void Prova(string foto, string dove)

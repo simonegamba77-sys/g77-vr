@@ -30,7 +30,7 @@ jobs:
           $pr = Start-Process .\G77_Foto360.exe -ArgumentList '/prova', "`"$PWD\prova`"" -PassThru; Start-Sleep 4
           $l = Invoke-RestMethod http://localhost:8777/lista.json; if ($l.foto.Count -ne 1 -or $l.foto[0].n -ne "perché no.png") { throw "lista sbagliata" }
           $f = Invoke-WebRequest "http://127.0.0.1:8777/foto/$($l.foto[0].i)"; if ($f.RawContentLength -ne (Get-Item "prova\perché no.png").Length) { throw "foto sbagliata" }
-          foreach ($u in 'foto360/','foto360/app.js','lib/three.js','foto360/ai/profondita.onnx') { if ((Invoke-WebRequest "http://localhost:8777/$u").StatusCode -ne 200) { throw $u } }
+          foreach ($u in 'foto360/','foto360/visore/','foto360/visore/visore.js','foto360/app.js','lib/three.js','foto360/ai/profondita.onnx') { if ((Invoke-WebRequest "http://localhost:8777/$u").StatusCode -ne 200) { throw $u } }
           foreach ($u in '..%2f..%2fG77Foto360.cs','web/../../G77_Foto360.exe') { $c = curl.exe -s -o NUL -w '%{http_code}' --path-as-is "http://localhost:8777/$u"; if ($c -eq '200') { throw "uscita dalla cartella: $u" } }
           $c = curl.exe -s -o NUL -w '%{http_code}' -H 'Origin: https://estraneo.example' http://localhost:8777/lista.json; if ($c -ne '403') { throw "origine estranea accettata" }
           # anche con la porta 8777 occupata deve funzionare

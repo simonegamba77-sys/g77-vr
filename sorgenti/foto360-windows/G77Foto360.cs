@@ -97,7 +97,7 @@ namespace G77Foto360
     // ---------------- Finestra principale ----------------
     class MainForm : Form
     {
-        const string VERSIONE = "3.0"; TextBox log; Label status, cart; bool lavora;
+        const string VERSIONE = "4.0"; TextBox log; Label status, cart; bool lavora;
         public MainForm(bool tutto)
         {
             Text = "G77 Foto 360 - by Simone Gamba"; avvioTutto = tutto;
@@ -124,7 +124,7 @@ namespace G77Foto360
             log = new TextBox(); log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical; log.BorderStyle = BorderStyle.None;
             log.BackColor = Color.FromArgb(18, 18, 20); log.ForeColor = Color.FromArgb(200, 200, 208); log.Font = new Font("Consolas", 9f);
             log.SetBounds(24, y + 28, 512, 900 - y - 62); log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right; Controls.Add(log);
-            Label foot = new Label(); foot.Text = "G77 Foto 360 3.0  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
+            Label foot = new Label(); foot.Text = "G77 Foto 360 4.0  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
             foot.Location = new Point(24, 900 - 26); foot.Anchor = AnchorStyles.Bottom | AnchorStyles.Left; Controls.Add(foot);
             /* a richiesta, a fine lavoro il PC si spegne: vale una volta sola */
             casella = new CheckBox(); casella.Text = "Spegni il PC alla fine"; casella.ForeColor = Color.White; casella.AutoSize = true; casella.Font = new Font("Segoe UI", 9.5f); casella.Location = new Point(368, 900 - 30); casella.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
@@ -228,7 +228,7 @@ namespace G77Foto360
                     /* la prova che conta: l'app dice quante foto riesce davvero a leggere, e una foto riletta dev'essere identica */
                     using (WebClient w = new WebClient())
                     {
-                        conta = w.DownloadString(u + "/conta").Trim(); int voci = w.DownloadString(u + "/lista.json").Split(new string[] { "\"i\":" }, StringSplitOptions.None).Length - 1; bool pagina = w.DownloadString(u + "/foto360/").Contains("G77 Foto 360");
+                        conta = w.DownloadString(u + "/conta").Trim(); int voci = w.DownloadString(u + "/lista.json").Split(new string[] { "\"i\":" }, StringSplitOptions.None).Length - 1; bool pagina = w.DownloadString(u + "/foto360/visore/").Contains("G77 Foto 360");
                         bool uguale = l.Count == 0 || Convert.ToBase64String(w.DownloadData(u + "/foto/" + l[l.Count - 1].Chiave)) == Convert.ToBase64String(File.ReadAllBytes(l[l.Count - 1].Percorso));
                         Log("L'app nel visore legge: " + conta + " (foto, migliorate, scenari) - elenco " + voci + " - pagina " + (pagina ? "ok" : "NO") + " - copia identica " + (uguale ? "ok" : "NO")); if (voci != l.Count || !pagina || !uguale) errore = "controllo finale non superato";
                     }
@@ -394,7 +394,7 @@ namespace G77Foto360
     // ---------------- Piccolo server: risponde solo a questo PC (e al visore attraverso il cavo USB) ----------------
     static class Server
     {
-        public const int Visore = 8777; /* porta vista dal visore, sempre uguale */ public static int Porta = 8777; public static string Pagina { get { return "http://localhost:" + Porta + "/foto360/?pc=1"; } } public static Action<string> Arrivate; static TcpListener t;
+        public const int Visore = 8777; /* porta vista dal visore, sempre uguale */ public static int Porta = 8777; public static string Pagina { get { return "http://localhost:" + Porta + "/foto360/visore/"; } } public static Action<string> Arrivate; static TcpListener t;
         public static string Avvia()
         {
             /* se la porta e' gia' usata da un altro programma si prende la successiva libera */
@@ -417,7 +417,7 @@ namespace G77Foto360
             if (!ospite || !mia) { Manda(n, "403 Forbidden", "text/plain", Encoding.ASCII.GetBytes("no"), "", p[0]); return; }
             if (p[0] == "OPTIONS") { Manda(n, "204 No Content", "text/plain", new byte[0], orig, p[0]); return; }
             byte[] d = null; string tipo = "application/octet-stream"; int id;
-            if (u == "/") { byte[] v = Encoding.ASCII.GetBytes("HTTP/1.1 302 Found\r\nLocation: /foto360/?pc=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); n.Write(v, 0, v.Length); return; }
+            if (u == "/") { byte[] v = Encoding.ASCII.GetBytes("HTTP/1.1 302 Found\r\nLocation: /foto360/visore/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); n.Write(v, 0, v.Length); return; }
             if (u == "/lista.json")
             {
                 StringBuilder b = new StringBuilder("{\"lavora\":" + (Migliora.InCorso || Scena.InCorso ? "true" : "false") + ",\"foto\":["); bool primo = true;

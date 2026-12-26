@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>G77 Foto 360</title><link rel="icon" href="../icona.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{background:#0b0b0d;color:#f5f5f7;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+#splash{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .7s}#splash img{width:128px}#splash b{font-size:28px}#splash span{color:#a1a1a6;font-size:18px}
+header{display:flex;align-items:center;gap:14px;padding:16px 22px;border-bottom:1px solid #26262a}header img{width:46px}header h1{font-size:22px}header small{display:block;color:#98989f;font-size:14px;font-weight:400}
+main{max-width:1300px;margin:0 auto;padding:22px 18px 60px}
+button{font:inherit;font-weight:650;color:#fff;border:0;border-radius:18px;cursor:pointer;background:#2c2c2e;padding:14px 20px}button:hover{background:#3a3a3d}button:focus-visible{outline:3px solid #ffb340;outline-offset:2px}
+#vr{width:100%;font-size:27px;padding:28px;border-radius:24px;background:#0a6be0}#vr:hover{background:#0a84ff}#vr:disabled{background:#26262a;color:#98989f;cursor:default}
+#stato{color:#b5b5bb;font-size:18px;line-height:1.5;padding:16px 4px 20px}
+#g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.c{padding:0;overflow:hidden;text-align:left;border-radius:16px;background:#1a1a1d}.c canvas{display:block;width:100%;height:150px;background:#26262a}.c b{display:block;font-size:15px;line-height:1.3;padding:10px 12px 13px}
+#vista{display:none;position:fixed;inset:0;background:#000;z-index:10}#vista.on{display:block}#cv{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#vista div{position:absolute;left:0;right:0;bottom:0;padding:40px 16px 18px;display:flex;gap:10px;justify-content:center;align-items:center;background:linear-gradient(transparent,rgba(0,0,0,.8))}#titolo{font-size:18px;min-width:260px;text-align:center}
+</style></head><body>
+<div id="splash"><img src="../icona.png" alt="G77"><b>G77 Foto 360</b><span>by Simone Gamba</span></div>
+<header><img src="../icona.png" alt="G77"><h1>G77 Foto 360<small>by Simone Gamba</small></h1></header>
+<main><button id="vr" disabled>Un momento…</button><p id="stato" role="status"></p><div id="g"></div></main>
+<div id="vista"><canvas id="cv"></canvas><div><button id="pr" aria-label="Foto precedente">◀</button><span id="titolo"></span><button id="ne" aria-label="Foto successiva">▶</button><button id="x">Chiudi</button></div></div>
+<script type="module" src="visore.js"></script></body></html>

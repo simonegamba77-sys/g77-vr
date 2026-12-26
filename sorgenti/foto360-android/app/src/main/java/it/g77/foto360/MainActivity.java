@@ -23,7 +23,7 @@ import android.widget.Toast;
  * le tue foto a 360 gradi.
  */
 public class MainActivity extends Activity {
-    static final String URL = "http://localhost:" + Server.PORTA + "/foto360/";
+    static final String URL = "http://localhost:" + Server.PORTA + "/foto360/visore/";
     private boolean opened = false;
 
     @Override

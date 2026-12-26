@@ -37,6 +37,10 @@ jobs:
           $p2 = Start-Process .\G77_Foto360.exe -ArgumentList '/prova', "`"$PWD\prova`"" -PassThru; Start-Sleep 4
           $l = curl.exe -s -H 'Host: 127.0.0.1:8777' -H 'Origin: https://simonegamba77-sys.github.io' http://127.0.0.1:48777/lista.json | ConvertFrom-Json; if ($l.foto.Count -ne 1) { throw "porta di riserva non funziona" }; Stop-Process $p2
           Start-Process .\G77_Foto360.exe -ArgumentList '/provascena', "`"$PWD\G77_Foto360.png`"", "`"$PWD\prova`"" -Wait; if (-not (Test-Path prova\accordata.png)) { throw 'prova scenario fallita' }; Write-Host ('SCENA ' + (Get-Content prova\misure.txt) + ' ' + (Get-Content prova\controllo.txt)); New-Item -ItemType Directory -Force out | Out-Null; Copy-Item prova\tela.png, prova\accordata.png out\
+          Add-Type -AssemblyName System.Drawing; New-Item -ItemType Directory prova\cornice -Force | Out-Null
+          $b = New-Object Drawing.Bitmap 1000,1000; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::Black); $g.FillRectangle([Drawing.Brushes]::White, 12, 12, 976, 976); $g.FillRectangle([Drawing.Brushes]::SteelBlue, 25, 25, 950, 950); $g.FillEllipse([Drawing.Brushes]::Sienna, 200, 300, 500, 500); $g.Dispose(); $b.Save("$PWD\prova\cornice\c.png"); $b.Dispose()
+          Start-Process .\G77_Foto360.exe -ArgumentList '/provascena', "`"$PWD\prova\cornice\c.png`"", "`"$PWD\prova\cornice`"" -Wait; $q = (Get-Content prova\cornice\misure.txt) -split ' '; Write-Host "CORNICE $q"
+          if ([double]$q[0] -lt 0.025 -or [double]$q[1] -lt 0.025 -or [double]$q[2] -gt 0.975 -or [double]$q[3] -gt 0.975 -or [double]$q[0] -gt 0.05) { throw 'cornice non tagliata' }
           Stop-Process $pr; Remove-Item prova -Recurse -Force; Write-Host "PROVA OK"
           $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $iscc) { choco install innosetup -y --no-progress | Out-Null; $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }

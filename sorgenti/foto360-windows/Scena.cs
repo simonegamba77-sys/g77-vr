@@ -114,7 +114,8 @@ namespace G77Foto360
         }
 
         /* cornice di carta bianca e didascalia stampata: lo scenario parte dalla scena, non dalla carta */
-        static double[] Margine(Bitmap src)
+        static double[] Margine(Bitmap src) { double[] m = Carta(src); return m[0] > 0 || m[2] < 1 ? m : Cornice(src); }
+        static double[] Carta(Bitmap src)
         {
             double[] tutto = { 0, 0, 1, 1 }; double k = Math.Min(1.0, 420.0 / Math.Max(src.Width, src.Height * 1.4));
             int st; byte[] d; int w, h;
@@ -141,6 +142,42 @@ namespace G77Foto360
             for (int q = 0; q < h * .02 && riga(u, l + 2, r - 2) > .12; q++) u++;
             for (int q = 0; q < h * .02 && riga(o - 1, l + 2, r - 2) > .12; q++) o--;
             return new double[] { (l + 1.5) / w, (u + 1.5) / h, (r - 1.5) / w, (o - 1.5) / h };
+        }
+        /* cornici nere, bianche o doppie attorno alla stampa: si sbucciano una dopo l'altra, da tutti i lati */
+        static int Sbuccia(int p, int d, int salta, double lim, int fine, Func<int, double> f)
+        {
+            for (int j = 0; j <= salta; j++)
+            {
+                int q = p + j * d, z = q;
+                while ((d > 0 ? z : fine - z) < lim && f(d > 0 ? z : z - 1) > .93) z += d;
+                if (z != q) return z;
+            }
+            return p;
+        }
+        static double[] Cornice(Bitmap src)
+        {
+            double k = Math.Min(1.0, 420.0 / Math.Max(src.Width, src.Height * 1.4)); int st; byte[] d; int w, h;
+            using (Bitmap t = Migliora.Disegna(src, Math.Max(8, (int)(src.Width * k)), Math.Max(8, (int)(src.Height * k)), false, null)) { w = t.Width; h = t.Height; d = Punti(t, out st); }
+            int l = 0, r = w, u = 0, o = h; bool fatto = false;
+            for (int g = 0; g < 4; g++)
+            {
+                bool ok = false; int salta = fatto ? 2 : 0;
+                for (int tono = 0; tono < 2; tono++)
+                {
+                    bool nero = tono == 0; int l0 = l, r0 = r, u0 = u, o0 = o, m = Math.Max(1, (o - u) / 12), n = Math.Max(1, (r - l) / 12);
+                    Func<int, int, bool> e = delegate (int x, int y) { int i = y * st + x * 3; return nero ? d[i] < 42 && d[i + 1] < 42 && d[i + 2] < 42 : d[i] > 212 && d[i + 1] > 212 && d[i + 2] > 212; };
+                    Func<int, double> cx = delegate (int x) { int c = 0; for (int y = u0 + m; y < o0 - m; y++) if (e(x, y)) c++; return (double)c / Math.Max(1, o0 - u0 - 2 * m); };
+                    Func<int, double> cy = delegate (int y) { int c = 0; for (int x = l0 + n; x < r0 - n; x++) if (e(x, y)) c++; return (double)c / Math.Max(1, r0 - l0 - 2 * n); };
+                    int a = Sbuccia(l, 1, salta, w * .2, w, cx), b = Sbuccia(r, -1, salta, w * .2, w, cx), c1 = Sbuccia(u, 1, salta, h * .2, h, cy), c2 = Sbuccia(o, -1, salta, h * .2, h, cy);
+                    int A = a - l, B = r - b, C = c1 - u, E = o - c2; bool lr = Math.Min(A, B) >= 2 && Math.Max(A, B) <= Math.Max(6, 3 * Math.Min(A, B)), ud = Math.Min(C, E) >= 2 && Math.Max(C, E) <= Math.Max(6, 3 * Math.Min(C, E));
+                    bool tutti = Math.Min(Math.Min(A, B), Math.Min(C, E)) >= 1 && Math.Max(Math.Max(A, B), Math.Max(C, E)) >= 2;
+                    if (!tutti && !(nero && (lr || ud))) continue;
+                    if (tutti || lr) { l = a; r = b; } if (tutti || ud) { u = c1; o = c2; } ok = fatto = true;
+                }
+                if (!ok) break;
+            }
+            if (!fatto) return new double[] { 0, 0, 1, 1 };
+            return new double[] { l > 0 ? (l + 2.0) / w : 0, u > 0 ? (u + 2.0) / h : 0, r < w ? (r - 2.0) / w : 1, o < h ? (o - 2.0) / h : 1 };
         }
         static Bitmap Ritaglia(Bitmap b, double[] m)
         {
@@ -203,7 +240,7 @@ namespace G77Foto360
             }
             return s / n / 48;
         }
-        static string Segno(Voce v) { return Path.Combine(Dir(), v.Chiave + ".ok4"); }
+        static string Segno(Voce v) { return Path.Combine(Dir(), v.Chiave + ".ok5"); }
         /* gli scenari delle versioni precedenti si rifanno: ora il mondo intorno e' della stessa epoca della foto */
         public static bool Pronta(Voce v) { return FilePronto(v) != null && File.Exists(Segno(v)); }
         static bool DaRifare(Voce v) { return FilePronto(v) != null && !File.Exists(Segno(v)); }

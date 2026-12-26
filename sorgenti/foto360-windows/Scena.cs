@@ -34,6 +34,13 @@ namespace G77Foto360
             string f = FilePronto(v);
             return f == null ? "" : ",\"p\":\"" + v.Chiave + "\",\"r\":[" + File.ReadAllText(Path.ChangeExtension(f, ".txt")).Trim() + "],\"w\":" + new FileInfo(f).Length;
         }
+        /* motori rimasti accesi da una chiusura brusca: occupano la scheda video e rallentano tutto. Solo i nostri, riconosciuti dalla cartella */
+        public static void Ripulisci()
+        {
+            string a = Path.GetFullPath(Cartella()), b = Path.GetFullPath(Path.Combine(Program.AppDir(), "ia"));
+            foreach (string n in new string[] { "sd-cli", "llama-mtmd-cli", "realesrgan-ncnn-vulkan" }) foreach (Process p in Process.GetProcessesByName(n))
+                    try { string f = p.MainModule.FileName; if (f.StartsWith(a, StringComparison.OrdinalIgnoreCase) || f.StartsWith(b, StringComparison.OrdinalIgnoreCase)) { p.Kill(); p.WaitForExit(5000); } } catch { }
+        }
         public static void Ferma() { stop = true; try { if (ora != null) ora.Kill(); } catch { } }
 
         // ---------------- motore e modelli ----------------
@@ -59,7 +66,7 @@ namespace G77Foto360
                 DataReceivedEventHandler h = delegate (object a, DataReceivedEventArgs e) { if (e.Data != null) lock (o) if (o.Length < 200000) o.AppendLine(e.Data); };
                 p.OutputDataReceived += h; p.ErrorDataReceived += h; p.Start(); ora = p;
                 try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
-                p.BeginOutputReadLine(); p.BeginErrorReadLine(); p.WaitForExit(); ora = null; return p.ExitCode;
+                p.BeginOutputReadLine(); p.BeginErrorReadLine(); if (!p.WaitForExit(20 * 60000)) { try { p.Kill(); } catch { } p.WaitForExit(5000); ora = null; return -99; } p.WaitForExit(); ora = null; return p.ExitCode;
             }
         }
         static void Scarica(string url, string f, long byt, string nome, Action<string> dico)
@@ -322,7 +329,7 @@ namespace G77Foto360
                 if (A.Count <= 20) continue; double[] a = A.ToArray(), b = B.ToArray(); Array.Sort(a); Array.Sort(b); double ma = a[a.Length / 2], mb = b[b.Length / 2];
                 for (int i = 0; i < A.Count; i++) res += Math.Sqrt((A[i] - ma) * (A[i] - ma) + (B[i] - mb) * (B[i] - mb));
             }
-            double r = res / n, conc = Math.Sqrt(va * va + vb * vb) / Math.Max(1e-6, sc), cm = sc / n; return (r < 1.8 && conc >= .88) || r < 3.25 && conc >= .45 || conc >= .985 || (conc >= .965 && r / cm < .285);
+            double r = res / n, conc = Math.Sqrt(va * va + vb * vb) / Math.Max(1e-6, sc), cm = sc / n; return (r < 1.8 && conc >= .88) || r < 3.25 && conc >= .6 || conc >= .985 || (conc >= .965 && r / cm < .285);
         }
         /* di che anni e': dal nome del file (1961, anni 60, inizi 900...), altrimenti gli anni '50 per le foto d'epoca colorate */
         static int Anno(Voce v)
@@ -640,7 +647,7 @@ namespace G77Foto360
         static string Durata(double min) { return min < 90 ? Math.Max(1, (int)min) + " minuti" : (min / 60).ToString("0.0") + " ore"; }
         public static void Tutte(Action<string> dico, Action fatta)
         {
-            InCorso = true; stop = false; int ko = 0, n = 0, difila = 0; SetThreadExecutionState(0x80000001);
+            Ripulisci(); InCorso = true; stop = false; int ko = 0, n = 0, difila = 0; SetThreadExecutionState(0x80000001);
             try
             {
                 string m = Cartella(), sd = Prepara(m, dico); List<Voce> tutte = Foto.Vista(), da = tutte.FindAll(delegate (Voce v) { return FilePronto(v) == null || DaRifare(v); });

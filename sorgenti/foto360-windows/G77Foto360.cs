@@ -133,6 +133,7 @@ namespace G77Foto360
             Server.Arrivate = delegate (string n) { Log("Foto caricate nell'app: " + n); };
             string e = Server.Avvia(); if (e != null) { Status("Non riesco ad aprire il collegamento per le foto."); Log(e); }
             Log("Le foto restano sul tuo PC e nel tuo visore: non vengono messe su internet.");
+            FormClosing += delegate { if (Scena.InCorso) Scena.Ferma(); };
             if (tutto) Shown += delegate { InBg(Tutto); };
             Shown += delegate { InBg(Aspetta); };
         }

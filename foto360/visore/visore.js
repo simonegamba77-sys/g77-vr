@@ -1,7 +1,7 @@
 /* G77 Foto 360 per il visore - by Simone Gamba
-   Davanti c'e' la tua foto, dritta e con l'orizzonte all'altezza dei tuoi occhi; dietro la stessa foto; sopra il cielo
-   e sotto un terreno piatto alla distanza vera dei tuoi piedi.
-   Le foto non vengono rielaborate. In memoria c'e' solo quella che guardi e la prossima. */
+   Come la prima versione: la foto grande intorno a te, in rilievo, che continua fino dietro senza giunture.
+   In alto pero' c'e' il cielo, non la foto capovolta; in basso c'e' il terreno. Nessuna foto viene rielaborata.
+   In memoria c'e' solo quella che guardi e la prossima. */
 import * as THREE from "../../lib/three.js";
 const $=s=>document.querySelector(s),dorme=ms=>new Promise(r=>setTimeout(r,ms));
 let L=[],i=0,sess=null,vrOk=false,vista=false;
@@ -26,7 +26,7 @@ function sgombra(tieni){for(const[k,p]of pronte)if(!tieni.includes(k)){pronte.de
 const cv=$("#cv"),R=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:"high-performance"});R.xr.enabled=true;R.xr.setReferenceSpaceType("local");R.setClearColor(0);
 const scena=new THREE.Scene(),cam=new THREE.PerspectiveCamera(75,1,.05,200);
 const nera=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);nera.needsUpdate=true;
-const U={foto:{value:nera},bordo:{value:nera},cielo:{value:nera},suolo:{value:nera},rit:{value:new THREE.Vector4(0,0,1,1)},g:{value:new THREE.Vector3(4,1,1.4)},oriz:{value:.5},alto:{value:new THREE.Color()},basso:{value:new THREE.Color()},nuv:{value:1},met:{value:1},luce:{value:0}};
+const U={foto:{value:nera},bordo:{value:nera},cielo:{value:nera},suolo:{value:nera},rit:{value:new THREE.Vector4(0,0,1,1)},hw:{value:1},hh:{value:.8},giri:{value:1},prof:{value:nera},ril:{value:0},ciel:{value:new THREE.Color()},oriz:{value:.5},alto:{value:new THREE.Color()},basso:{value:new THREE.Color()},nuv:{value:1},met:{value:1},luce:{value:0}};
 /* colori ai bordi della foto: servono a far continuare il cielo e il terreno con la stessa luce. La foto non si tocca */
 function bordi(b,r,neve,chiuso){const W=64,H=48,c=document.createElement("canvas");c.width=W;c.height=H;const h=c.getContext("2d",{willReadFrequently:true});h.imageSmoothingQuality="high";h.drawImage(b,r[0]*b.width,r[1]*b.height,(r[2]-r[0])*b.width,(r[3]-r[1])*b.height,0,0,W,H);
  const p=h.getImageData(0,0,W,H).data,at=(x,y)=>{const k=(y*W+x)*4;return[p[k]/255,p[k+1]/255,p[k+2]/255]},lum=q=>.3*q[0]+.59*q[1]+.11*q[2];
@@ -41,25 +41,30 @@ function bordi(b,r,neve,chiuso){const W=64,H=48,c=document.createElement("canvas
  const su=x=>{let n=0;const t=[0,0,0];for(let y=0;y<3;y++)if(ciel(x,y)){n++;const q=at(x,y);for(let k=0;k<3;k++)t[k]+=q[k]}return n>1?[...t.map(q=>q/n),1]:[...cielo,0]};su.o=(x,q)=>d.set(q,(W+x)*4);liscia(su,4);
  const giu=x=>{const t=[0,0,0];for(let y=H-4;y<H;y++){const q=at(x,y);for(let k=0;k<3;k++)t[k]+=q[k]/4}return[...t,1]};giu.o=(x,q)=>d.set(q,x*4);liscia(giu,7);
  if(neve)for(let k=0;k<3;k++)m[k]=Math.max(m[k],.78+.02*k);return{d,cielo,terra:m,tipo,chiuso,grigio:Math.max(...cielo)-Math.min(...cielo)<.07}}
-/* il posto: terra piatta a 1,6 m sotto gli occhi, pareti dritte lontane. Niente curve: ogni foto e' un piano */
-const ALT=1.6;
-const geo=(()=>{const NX=128,NY=128,p=[],u=[],x=[];for(let b=0;b<=NY;b++)for(let a=0;a<=NX;a++){const lo=(a/NX-.5)*2*Math.PI,la=(.5-b/NY)*Math.PI;p.push(Math.sin(lo)*Math.cos(la),Math.sin(la),-Math.cos(lo)*Math.cos(la));u.push(a/NX,b/NY)}for(let b=0;b<NY;b++)for(let a=0;a<NX;a++){const q=b*(NX+1)+a;x.push(q,q+1,q+NX+1,q+1,q+NX+2,q+NX+1)}const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(u,2));g.setIndex(x);return g})();
+const ALT=1.6,A=.7,NX=240,NY=180;
+/* il 70% dei punti sta sulla foto, il resto tutto intorno */
+const geo=(()=>{const g=new THREE.BufferGeometry(),p=new Float32Array((NX+1)*(NY+1)*3),x=[];let k=0;for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++){p[k++]=i/NX*2-1;p[k++]=j/NY*2-1;p[k++]=0}for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const q=j*(NX+1)+i;x.push(q,q+NX+1,q+1,q+1,q+NX+1,q+NX+2)}g.setAttribute("position",new THREE.BufferAttribute(p,3));g.setIndex(x);return g})();
+const comune=`const float PI=3.14159265;uniform float hw,hh,giri;uniform vec4 rit;
+/* dal bordo destro, dietro di te, fino al bordo sinistro, senza giunture; in alto e in basso NON si specchia */
+vec2 tessera(vec2 a){float x=abs(a.x)<=hw?.5+.5*a.x/hw:1.+(a.x>0.?a.x-hw:a.x+2.*PI-hw)/(2.*PI-2.*hw)*giri;return vec2(1.-abs(mod(x,2.)-1.),.5-.5*tan(clamp(a.y,-1.45,1.45))/tan(hh));}`;
 const sfera=new THREE.Mesh(geo,new THREE.ShaderMaterial({uniforms:U,side:THREE.DoubleSide,depthTest:false,depthWrite:false,toneMapped:false,
- vertexShader:`varying vec3 d;void main(){vec3 e=normalize(position);float r=min(9./max(max(abs(e.x),abs(e.z)),.001),14.);if(e.y<0.)r=min(r,${ALT}/-e.y);d=e*r;gl_Position=projectionMatrix*modelViewMatrix*vec4(d,1.);}`,
- fragmentShader:`uniform sampler2D foto,bordo,cielo,suolo;uniform vec4 rit;uniform vec3 g;uniform vec3 alto,basso;uniform float nuv,met,luce,oriz;varying vec3 d;
-void main(){vec3 e=normalize(d);float P=6.2831853/g.x,s=floor(atan(d.x,-d.z)/P+.5),A=s*P;
- vec2 N=vec2(sin(A),-cos(A)),S=vec2(cos(A),sin(A));/* parete davanti a questo punto, e la sua destra */
- float z=max(dot(d.xz,N),1e-3),X=dot(d.xz,S)/z,Y=d.y/z,m=mod(abs(s),2.);
- vec3 dx=dFdx(d),dy=dFdy(d);float zx=dot(dx.xz,N),zy=dot(dy.xz,N);
- vec2 k=vec2(.5/g.y,-.5*g.z/g.y);vec2 gx=vec2((dot(dx.xz,S)-X*zx)/z,(dx.y-Y*zx)/z)*k,gy=vec2((dot(dy.xz,S)-X*zy)/z,(dy.y-Y*zy)/z)*k;
- float x=.5+X*k.x,v=oriz+Y*k.y;if(m>.5){x=1.-x;gx.x=-gx.x;gy.x=-gy.x;}
- vec2 q=rit.zw-rit.xy;vec3 c=textureGrad(foto,rit.xy+q*vec2(.007+.986*x,clamp(v,.004,.996)),gx*q,gy*q).rgb;
- if(v<.3){vec4 b=texture2D(bordo,vec2(x,.75));float el=atan(d.y,length(d.xz)),et=atan(oriz/-k.y*z/length(d.xz)),t=clamp((el-et)/(1.5708-et),0.,1.);
+ vertexShader:`${comune}uniform sampler2D prof;uniform float ril;varying vec2 ang;
+float giro(float s,float h,float m){float a=abs(s);return sign(s)*(a<${A}?a/${A}*h:h+(a-${A})/${(1-A).toFixed(2)}*(m-h));}
+float d0(vec2 q){return texture2D(prof,mix(rit.xy,rit.zw,clamp(q,.004,.996))).r;}
+void main(){float lon=giro(position.x,hw,PI),lat=giro(position.y,hh,PI*.5);ang=vec2(lon,lat);
+ vec2 q=tessera(vec2(lon,clamp(lat,-hh,hh)));float su=max(0.,lat-hh),giu=max(0.,-lat-hh),d=d0(q);d=mix(d,.14,smoothstep(0.,.5,su));
+ float r=1./mix(1./3.6,mix(1./34.,1./1.55,d),ril);
+ if(lat<0.)r=mix(r,min(r,${ALT}/max(sin(-lat),.05)),smoothstep(0.,.25,giu));
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(vec3(sin(lon)*cos(lat),sin(lat),-cos(lon)*cos(lat))*r,1.);}`,
+ fragmentShader:`${comune}uniform sampler2D foto,bordo,cielo,suolo;uniform vec3 alto,basso,ciel;uniform float nuv,met,luce;varying vec2 ang;
+void main(){vec2 a=ang,t=tessera(a);vec3 c=texture2D(foto,mix(rit.xy,rit.zw,clamp(t,.003,.997))).rgb;
+ vec3 e=vec3(sin(a.x)*cos(a.y),sin(a.y),-cos(a.x)*cos(a.y));
+ if(t.y<.16){vec4 b=texture2D(bordo,vec2(t.x,.75));float h=clamp((a.y-hh)/(1.5708-hh),0.,1.);
   vec2 w=e.xz/max(length(e.xz),1e-4)*(acos(clamp(e.y,-1.,1.))/1.5707963)*.5+.5;float n=texture2D(cielo,w).r*nuv;
-  vec3 u=mix(b.rgb,alto,smoothstep(0.,.7,t));u=mix(u,mix(vec3(1.),u,.12)*max(max(b.r,b.g),max(b.b,.8)),n*smoothstep(-.02,.25,t)*.9);
-  c=mix(c,u,1.-smoothstep(0.,mix(.09,.05,b.a),v));}
- if(v>.7){vec3 b=mix(texture2D(bordo,vec2(x,.25)).rgb,basso,.5);vec2 w=d.xz/max(-d.y,.05)*${ALT}/met;float n=texture2D(suolo,w).r;
-  vec3 u=mix(b,basso,smoothstep(1.,1.6,v))*mix(1.,n*2.,.95);c=mix(c,u,smoothstep(.86,.995,v));}
+  vec3 u=mix(mix(ciel,b.rgb,b.a),ciel,smoothstep(0.,.35,h));u=mix(u,alto,smoothstep(.1,.9,h));u=mix(u,mix(vec3(1.),u,.12)*max(max(u.r,u.g),max(u.b,.8)),n*smoothstep(0.,.3,h)*.9);
+  c=mix(c,u,1.-smoothstep(0.,mix(.1,.05,b.a),t.y));}
+ if(t.y>.8){vec3 b=texture2D(bordo,vec2(t.x,.25)).rgb;vec2 w=e.xz/max(-e.y,.05)*${ALT}/met;float n=texture2D(suolo,w).r;
+  vec3 u=mix(b,basso,.35+.65*smoothstep(.95,1.35,t.y))*mix(1.,n*2.,.6);c=mix(c,u,smoothstep(.88,1.,t.y));}
  gl_FragColor=vec4(c*luce,1.);}`}));
 sfera.frustumCulled=false;sfera.renderOrder=0;const mondo=new THREE.Group();mondo.add(sfera);scena.add(mondo);
 /* cielo e terreni: una sola volta, in scala di grigi (poca memoria), con tutta la nitidezza */
@@ -67,12 +72,16 @@ const mater={};function materia(n){return mater[n]=mater[n]||fetch(n+".jpg").the
 const METRI={erba:3,terra:3.6,asfalto:3.2,neve:4.5};
 let largo=true;try{largo=localStorage.getItem("g77-grande")!=="0"}catch(e){}
 /* quattro lati come una piazza: davanti la foto, dietro la stessa, ai fianchi il suo proseguimento. Piu' piccola (o foto alta e stretta): sei lati, a misura d'uomo */
-let alt={};try{alt=JSON.parse(localStorage.getItem("g77-altezza"))||{}}catch(e){}
-const oriz=f=>{const k=chiave(f);if(k in alt)return alt[k];const o=OR[k];return(Array.isArray(o)?o[0]:o||52)/100};
-function misura(f,b){const w=(f.r[2]-f.r[0])*b.width,h=(f.r[3]-f.r[1])*b.height,n=largo&&w/h>.95?4:6;U.g.value.set(n,Math.tan(Math.PI/n),w/h);U.oriz.value=oriz(f)}
-/* levetta su/giu': alza o abbassa la foto, e l'altezza resta ricordata */
-function alza(d){if(!attuale)return;U.oriz.value=Math.max(.05,Math.min(.95,U.oriz.value+d));alt[chiave(attuale.f)]=+U.oriz.value.toFixed(3)}
-function ricorda(){try{localStorage.setItem("g77-altezza",JSON.stringify(alt))}catch(e){}}
+function misura(f,b){const as=(f.r[2]-f.r[0])*b.width/((f.r[3]-f.r[1])*b.height);let hw=Math.min(1.12,Math.tan(.86)*as)*(largo?1:.72),hh=Math.atan(hw/as);if(hh>1.2){hh=1.2;hw=Math.min(hw,Math.tan(hh)*as)}U.hw.value=hw;U.hh.value=hh;const k=(Math.PI-hw)/hw;U.giri.value=Math.max(1,2*Math.round((k-1)/2)+1)}
+/* vicino e lontano: si calcola nel visore, una foto alla volta, senza fermare la pagina. Sposta solo la distanza, mai i colori */
+let lav=null,occ=null,attesa=[];const fondi=new Map();
+/* un calcolo alla volta: scorrendo in fretta si tengono solo le ultime due richieste */
+function rilievo(f){const k=f.p+f.w;if(!fondi.has(k))fondi.set(k,new Promise(ok=>{attesa.push({f,k,ok});while(attesa.length>2){const v=attesa.shift();fondi.delete(v.k);v.ok(null)}giraLav()}));return fondi.get(k)}
+function giraLav(){if(occ||!attesa.length)return;const a=occ=attesa.shift(),fine=d=>{if(occ!==a)return;occ=null;if(!d)fondi.delete(a.k);a.ok(d);giraLav()};
+ if(!lav){lav=new Worker("../profondita.js");lav.onmessage=e=>lav.fine(e.data.prof||null);lav.onerror=()=>lav.fine(null)}lav.fine=fine;
+ fetch(url(a.f)).then(r=>r.blob()).then(blob=>lav.postMessage({id:1,blob}),()=>fine(null))}
+function metti(d){const t=new THREE.DataTexture(d,256,256,THREE.RedFormat);t.unpackAlignment=1;t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;if(U.prof.value!==nera)U.prof.value.dispose();U.prof.value=t;U.ril.value=0;rilM=.72}
+let rilM=0;
 const tex=(b,giro)=>{const t=new THREE.Texture(b);t.flipY=false;t.colorSpace=THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());if(giro)t.wrapS=THREE.RepeatWrapping;t.needsUpdate=true;return t};
 let attuale=null,luceM=0,giroN=0,carico=false,centra=false,mostrata=null,errore="";
 async function mostra(){const f=L[i];if(!f)return;const n=++giroN,k=f.p+f.w;carico=true;errore="";disegna();titolo();
@@ -80,8 +89,8 @@ async function mostra(){const f=L[i];if(!f)return;const n=++giroN,k=f.p+f.w;cari
   luceM=0;for(let a=0;a<40&&U.luce.value>.02;a++)await dorme(12);if(n!==giroN)return;
   const[ci,su]=await Promise.all([materia("cielo"),materia(o.b.tipo)]);if(n!==giroN)return;const a=tex(o.a),s=new THREE.DataTexture(o.b.d,64,2,THREE.RGBAFormat,THREE.FloatType);s.type=THREE.HalfFloatType;s.image.data=Uint16Array.from(o.b.d,q=>THREE.DataUtils.toHalfFloat(q));s.minFilter=s.magFilter=THREE.LinearFilter;s.needsUpdate=true;R.initTexture(a);for(const x of["foto","bordo"])if(U[x].value!==nera)U[x].value.dispose();
   U.foto.value=a;U.bordo.value=s;U.cielo.value=ci;U.suolo.value=su;U.met.value=METRI[o.b.tipo];U.rit.value.set(...f.r.slice(0,4));misura(f,o.a);attuale={f,a:{width:o.a.width,height:o.a.height}};
-  const q=o.b.cielo;U.alto.value.setRGB(...(o.b.chiuso?q:o.b.grigio?q.map(z=>z*.9):[q[0]*.66,q[1]*.8,Math.min(1,q[2]*.97)]),THREE.LinearSRGBColorSpace);U.nuv.value=o.b.chiuso?0:o.b.grigio?.6:.9;U.basso.value.setRGB(...o.b.terra,THREE.LinearSRGBColorSpace);mostrata=k;centra=true;luceM=1;
-  if(L.length>1){const p=L[(i+1)%L.length];await dorme(400);if(n!==giroN)return;sgombra([k,p.p+p.w]);prendi(p).catch(()=>{})}
+  const q=o.b.cielo;U.alto.value.setRGB(...(o.b.chiuso?q:o.b.grigio?q.map(z=>z*.9):[q[0]*.66,q[1]*.8,Math.min(1,q[2]*.97)]),THREE.LinearSRGBColorSpace);U.nuv.value=o.b.chiuso?0:o.b.grigio?.6:.9;U.basso.value.setRGB(...o.b.terra,THREE.LinearSRGBColorSpace);U.ciel.value.setRGB(...q,THREE.LinearSRGBColorSpace);U.ril.value=0;rilM=0;mostrata=k;centra=true;luceM=1;rilievo(f).then(d=>{if(d&&n===giroN)metti(d)});
+  if(L.length>1){const p=L[(i+1)%L.length];await dorme(400);if(n!==giroN)return;sgombra([k,p.p+p.w]);prendi(p).catch(()=>{});rilievo(p)}
  }catch(e){console.error(e);if(n===giroN){errore="Questa foto non si apre: passa alla prossima";luceM=1}}
  finally{if(n===giroN){carico=false;disegna()}}}
 const vai=d=>{if(!L.length)return;i=(i+d+L.length)%L.length;mostra()};
@@ -129,11 +138,11 @@ function cicloVR(t){const x=R.xr.getCamera();vp.setFromMatrixPosition(x.matrixWo
   if(on){rc.ray.origin.setFromMatrixPosition(m.c.matrixWorld);rc.ray.direction.set(0,0,-1).transformDirection(m.c.matrixWorld);let h=menu?rc.intersectObject(pan,false)[0]:null;
    if(h){const X=h.uv.x*PW,Y=(1-h.uv.y)*PH,k=tasti.find(k=>X>=k.x&&X<=k.x+k.w&&Y>=k.y&&Y<=k.y+k.h);m.col=k?{id:k.id}:{};if(k)id=k.id}else if(modo==="tutte"){h=rc.intersectObjects(quadri,false)[0];if(h){m.col={foto:h.object.userData.i};car=h.object}}
    m.l.scale.z=h?h.distance:1.6;if(h){m.p.visible=true;m.p.position.copy(h.point)}}
-  const gp=m.src&&m.src.gamepad;if(gp){const B=k=>!!(gp.buttons[k]&&gp.buttons[k].pressed),P=k=>B(k)&&!m.b[k],ax=gp.axes.length>3?gp.axes[2]:0;if(P(1))modo==="tutte"?chiudiTutte():apriTutte();if(P(3)||P(4)){centra=true;posto=true}if(P(5)&&modo==="foto"){menu=!menu;posto=true;disegna()}if(Math.abs(ax)>.7&&!m.b.ax)modo==="tutte"?sfoglia(ax>0?1:-1):vai(ax>0?1:-1);m.b.ax=Math.abs(ax)>(m.b.ax?.4:.7);const ay=gp.axes.length>3?gp.axes[3]:0;if(modo==="foto"&&Math.abs(ay)>.6&&Math.abs(ax)<.5){alza(-ay*.0025);m.b.ay=true}else if(m.b.ay){m.b.ay=false;ricorda()}bb=bb||B(5);for(let k=0;k<6;k++)m.b[k]=B(k)}}
+  const gp=m.src&&m.src.gamepad;if(gp){const B=k=>!!(gp.buttons[k]&&gp.buttons[k].pressed),P=k=>B(k)&&!m.b[k],ax=gp.axes.length>3?gp.axes[2]:0;if(P(1))modo==="tutte"?chiudiTutte():apriTutte();if(P(3)||P(4)){centra=true;posto=true}if(P(5)&&modo==="foto"){menu=!menu;posto=true;disegna()}if(Math.abs(ax)>.7&&!m.b.ax)modo==="tutte"?sfoglia(ax>0?1:-1):vai(ax>0?1:-1);m.b.ax=Math.abs(ax)>(m.b.ax?.4:.7);bb=bb||B(5);for(let k=0;k<6;k++)m.b[k]=B(k)}}
  if(!bb)tieniB=0;else if(!tieniB)tieniB=t;else if(t-tieniB>1000){tieniB=0;esci();return}
  if(id!==sopra){sopra=id;disegna()}for(const m of quadri)m.scale.setScalar(m===car?1.1:1)}
 let yaw=0,pit=0,mos=null,prima=0;
-function ciclo(t){const dt=Math.min(.05,(t-prima)/1000||.016);prima=t;U.luce.value+=(luceM-U.luce.value)*(1-Math.exp(-dt*(luceM?8:22)));if(!luceM&&U.luce.value<.03)U.luce.value=0;
+function ciclo(t){const dt=Math.min(.05,(t-prima)/1000||.016);prima=t;U.luce.value+=(luceM-U.luce.value)*(1-Math.exp(-dt*(luceM?8:22)));if(!luceM&&U.luce.value<.03)U.luce.value=0;U.ril.value+=(rilM-U.ril.value)*(1-Math.exp(-dt*3));
  if(R.xr.isPresenting)cicloVR(t);else{const w=cv.clientWidth||2,h=cv.clientHeight||2,d=Math.min(2,devicePixelRatio||1);if(R.getPixelRatio()!==d)R.setPixelRatio(d);if(cv.width!==(w*d|0)||cv.height!==(h*d|0))R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();cam.rotation.set(pit,yaw,0,"YXZ");if(centra){centra=false;yaw=pit=0}sfera.visible=true}
  R.render(scena,cam)}
 
@@ -147,7 +156,7 @@ $("#vr").onclick=()=>vrOk?entra():apriQui();$("#pr").onclick=()=>vai(-1);$("#ne"
 cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);mos=[e.clientX,e.clientY]});cv.addEventListener("pointerup",()=>mos=null);cv.addEventListener("pointercancel",()=>mos=null);cv.addEventListener("pointermove",e=>{if(!mos)return;const k=cam.fov/cv.clientHeight*Math.PI/180;yaw+=(e.clientX-mos[0])*k;pit=Math.max(-1.5,Math.min(1.5,pit+(e.clientY-mos[1])*k));mos=[e.clientX,e.clientY]});cv.addEventListener("wheel",e=>{e.preventDefault();cam.fov=Math.max(30,Math.min(95,cam.fov*(1+Math.sign(e.deltaY)*.07)))},{passive:false});
 addEventListener("keydown",e=>{if(!vista)return;if(e.key==="ArrowLeft")vai(-1);if(e.key==="ArrowRight")vai(1);if(e.key==="Escape")$("#x").click()});
 
-window.G77={U,misura,alza,R,cam,ciclo,mostra,vai,apriTutte,chiudiTutte,disegna,muro,pan,mini,pronte,get L(){return L},get i(){return i},get carico(){return carico},gira:(y,p)=>{yaw=y;pit=p}};
+window.G77={U,misura,R,cam,ciclo,mostra,vai,apriTutte,chiudiTutte,disegna,muro,pan,mini,pronte,get L(){return L},get i(){return i},get carico(){return carico},gira:(y,p)=>{yaw=y;pit=p}};
 (async()=>{setTimeout(()=>{const s=$("#splash");s.style.opacity=0;setTimeout(()=>s.remove(),700)},1800);
  /* le versioni vecchie tenevano qui dentro tutte le copie delle foto, anche quelle in bianco e nero: via */
  try{indexedDB.deleteDatabase("g77-foto360")}catch(e){}

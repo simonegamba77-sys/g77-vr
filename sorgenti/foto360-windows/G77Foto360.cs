@@ -97,7 +97,7 @@ namespace G77Foto360
     // ---------------- Finestra principale ----------------
     class MainForm : Form
     {
-        const string VERSIONE = "4.3"; TextBox log; Label status, cart; 
+        const string VERSIONE = "4.4"; TextBox log; Label status, cart; 
         public MainForm(bool tutto)
         {
             Text = "G77 Foto 360 - by Simone Gamba"; avvioTutto = tutto;
@@ -122,7 +122,7 @@ namespace G77Foto360
             log = new TextBox(); log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical; log.BorderStyle = BorderStyle.None;
             log.BackColor = Color.FromArgb(18, 18, 20); log.ForeColor = Color.FromArgb(200, 200, 208); log.Font = new Font("Consolas", 9f);
             log.SetBounds(24, y + 28, 512, 900 - y - 62); log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right; Controls.Add(log);
-            Label foot = new Label(); foot.Text = "G77 Foto 360 4.3  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
+            Label foot = new Label(); foot.Text = "G77 Foto 360 4.4  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
             foot.Location = new Point(24, 900 - 26); foot.Anchor = AnchorStyles.Bottom | AnchorStyles.Left; Controls.Add(foot);
             try { File.Delete(Path.Combine(Foto.Dati(), "spegni.txt")); } catch { } /* niente piu' lavori lunghi: il PC non si spegne da solo */
             Foto.Carica(); MostraCartella();

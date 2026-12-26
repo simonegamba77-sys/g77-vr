@@ -1,7 +1,7 @@
-﻿G77 Foto 360 4.3  -  by Simone Gamba
+﻿G77 Foto 360 4.4  -  by Simone Gamba
 ===============================================================
-Entra nelle tue foto a colori: la foto davanti a te, dritta e ad altezza d'occhi, la stessa foto dietro,
-sopra un cielo nitido e sotto un terreno nitido, intonati ai colori della foto.
+Entra nelle tue foto a colori: la foto e' grande intorno a te, in rilievo, e continua fino dietro.
+In alto c'e' il cielo e in basso il terreno, con i colori della foto.
 
 NEL VISORE
 1. Collega il Quest al PC con il cavo USB: il programma installa l'app e copia le foto da solo.
@@ -10,7 +10,6 @@ NEL VISORE
 
 COMANDI
 Grilletto: apre e chiude il pannello      Levetta destra/sinistra: foto dopo/prima
-Levetta su/giu': alza o abbassa la foto (resta ricordato)
 Impugnatura: tutte le foto                 A o X, click levetta: ricentra
 B o Y: pannello; tenuto premuto un secondo: esce dalla VR
 Nel pannello: "Piu' piccola / Piu' grande", "Tutte le foto", "Esci"

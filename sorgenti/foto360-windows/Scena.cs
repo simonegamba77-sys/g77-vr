@@ -205,6 +205,7 @@ namespace G77Foto360
         }
         static string Segno(Voce v) { return Path.Combine(Dir(), v.Chiave + ".ok3"); }
         /* gli scenari delle versioni precedenti si rifanno: ora il mondo intorno e' della stessa epoca della foto */
+        public static bool Pronta(Voce v) { return FilePronto(v) != null && File.Exists(Segno(v)); }
         static bool DaRifare(Voce v) { return FilePronto(v) != null && !File.Exists(Segno(v)); }
         public static bool AColori(Voce v) { if (Colorata(v)) return true; Bitmap b; try { b = Migliora.Leggi(v.Percorso); } catch { b = Migliora.Leggi(Foto.FileMigliore(v)); } using (b) return !Migliora.BiancoNero(b) && !Tinta(b); }
         /* di che anni e': dal nome del file se c'e' scritto, altrimenti quelli che si vedono nella foto */
@@ -422,8 +423,8 @@ namespace G77Foto360
             try
             {
                 string m = Cartella(), sd = Prepara(m, dico); List<Voce> tutte = Foto.Vista(), da = tutte.FindAll(delegate (Voce v) { return FilePronto(v) == null || DaRifare(v); });
-                /* prima gli originali, poi le versioni a colori */
-                List<Voce> ord = da.FindAll(delegate (Voce v) { return !Colorata(v); }); ord.AddRange(da.FindAll(Colorata));
+                /* prima Mozzo, poi le versioni a colori, poi le altre */
+                List<Voce> ord = new List<Voce>(); for (int g = 0; g < 4; g++) ord.AddRange(da.FindAll(delegate (Voce v) { return (v.Prima ? 0 : 2) + (Colorata(v) ? 0 : 1) == g; }));
                 int pronte = tutte.Count - da.Count; DateTime t0 = DateTime.Now;
                 foreach (Voce v in ord)
                 {

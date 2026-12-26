@@ -181,7 +181,9 @@ namespace G77Foto360
                 Run(adb, sh + "am broadcast -a com.oculus.vrpowermanager.automation_disable"); Run(adb, "-s " + dev + " reverse --remove tcp:8777");
                 if (!Run(adb, sh + "dumpsys package " + PK).Contains("versionName=" + VERSIONE)) { InstallaApk(); if (!Run(adb, sh + "pm path " + PK).Contains("package:")) return; }
                 /* l'app nel visore riceve le foto dal cavo e le salva nella sua memoria privata; la chiave segreta passa solo dal cavo */
-                List<Voce> l = Foto.Vista(); int mig = 0, k = 0, scene = 0, uniche = 0; string chiave = Guid.NewGuid().ToString("N"); Run(adb, sh + "rm -rf " + DENTRO);
+                List<Voce> l = Foto.Vista(); if (Foto.SoloColori) l = l.FindAll(Scena.Pronta); /* nel visore solo foto gia' complete tutto intorno */
+                if (l.Count == 0) { Log("Nel visore le foto nuove arrivano appena sono pronte le prime."); return; }
+                int mig = 0, k = 0, scene = 0, uniche = 0; string chiave = Guid.NewGuid().ToString("N"); Run(adb, sh + "rm -rf " + DENTRO);
                 string av = Run(adb, sh + "am start-foreground-service -n " + PK + "/.FotoService --es chiave " + chiave); Log(av); Thread.Sleep(1500);
                 string porta = Run(adb, "-s " + dev + " forward tcp:0 tcp:8787").Trim(), u = "http://127.0.0.1:" + porta, conta = "", errore = "";
                 try
@@ -304,7 +306,7 @@ namespace G77Foto360
     }
 
     // ---------------- Cartella delle foto ----------------
-    class Voce { public int Id; public string Percorso, Nome, Chiave; public long Byte; }
+    class Voce { public bool Prima; public int Id; public string Percorso, Nome, Chiave; public long Byte; }
     static class Foto
     {
         public static string Cartella; static List<string> noti = new List<string>();
@@ -342,13 +344,22 @@ namespace G77Foto360
                 return l.FindAll(delegate (Voce v) { bool c; if (!acolori.TryGetValue(v.Chiave, out c)) { try { c = Scena.AColori(v); } catch { return false; } acolori[v.Chiave] = c; File.AppendAllText(f, v.Chiave + (c ? " 1" : " 0") + "\r\n"); } return c; });
             }
         }
+        /* la stessa foto copiata in due cartelle conta una volta sola; quelle di Mozzo passano davanti alle altre */
+        static HashSet<string> prime = new HashSet<string>();
+        static List<string> Unici(List<string> l)
+        {
+            Dictionary<string, string> visti = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); List<string> r = new List<string>(), corti = new List<string>(l); HashSet<string> p = new HashSet<string>(), tieni = new HashSet<string>();
+            corti.Sort(delegate (string a, string b) { return a.Length.CompareTo(b.Length); });
+            foreach (string f in corti) { string k = Path.GetFileName(f) + "|" + new FileInfo(f).Length, c; if (!visti.TryGetValue(k, out c)) { visti[k] = c = f; tieni.Add(f); } if (f.IndexOf("mozzo", StringComparison.OrdinalIgnoreCase) >= 0) p.Add(c); }
+            foreach (string f in l) if (tieni.Contains(f)) r.Add(f); prime = p; return r;
+        }
         public static List<Voce> Lista()
         {
-            List<string> l = new List<string>(); if (Cartella != null) Cerca(Cartella, l); foreach (string a in Altre()) { List<string> n = new List<string>(); Cerca(a, n); foreach (string x in n) if (!l.Contains(x)) l.Add(x); } l.Sort(StringComparer.CurrentCultureIgnoreCase); List<Voce> r = new List<Voce>();
+            List<string> l = new List<string>(); if (Cartella != null) Cerca(Cartella, l); foreach (string a in Altre()) { List<string> n = new List<string>(); Cerca(a, n); foreach (string x in n) if (!l.Contains(x)) l.Add(x); } l.Sort(StringComparer.CurrentCultureIgnoreCase); l = Unici(l); List<Voce> r = new List<Voce>();
             lock (noti) foreach (string f in l)
                 {
                     FileInfo i = new FileInfo(f); int id = noti.IndexOf(f); if (id < 0) { id = noti.Count; noti.Add(f); }
-                    Voce v = new Voce(); v.Id = id; v.Percorso = f; v.Nome = i.Name; v.Byte = i.Length;
+                    Voce v = new Voce(); v.Id = id; v.Percorso = f; v.Nome = i.Name; v.Byte = i.Length; v.Prima = prime.Contains(f);
                     using (System.Security.Cryptography.SHA1 h = System.Security.Cryptography.SHA1.Create()) v.Chiave = BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(f + "|" + i.Length + "|" + i.LastWriteTimeUtc.Ticks))).Replace("-", "").Substring(0, 24);
                     r.Add(v);
                 }

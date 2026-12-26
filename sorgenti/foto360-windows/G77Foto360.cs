@@ -161,7 +161,7 @@ namespace G77Foto360
             for (; ; Thread.Sleep(15000))
             {
                 if (passa) { cera = true; continue; }
-                bool ce = false; foreach (string l in Run(adb, "devices").Split('\n')) if (l.Trim().EndsWith("\tdevice")) ce = true;
+                bool ce = Run(adb, "devices").Contains("\tdevice") && FirstDevice(adb) != null;
                 if (ce && !cera) { Log("Visore collegato: copio le foto pronte."); try { MandaVisore(); } catch (Exception e) { Log("Copia nel visore: " + e.Message); ce = false; } }
                 cera = ce;
             }
@@ -313,13 +313,15 @@ namespace G77Foto360
             }
         }
 
+        /* solo un visore Quest: telefoni e altri dispositivi collegati non si toccano */
+        const string VISORI = @"Quest|oculus|product:(hollywood|eureka|panther|seacliff|monterey)";
         string FirstDevice(string adb)
         {
-            string outp = Run(adb, "devices");
+            string outp = Run(adb, "devices -l");
             foreach (string line in outp.Split('\n'))
             {
                 string l = line.Trim();
-                if (l.EndsWith("\tdevice")) return l.Split('\t')[0];
+                if (System.Text.RegularExpressions.Regex.IsMatch(l, @"^\S+\s+device\s") && System.Text.RegularExpressions.Regex.IsMatch(l, VISORI, System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return System.Text.RegularExpressions.Regex.Split(l, @"\s+")[0];
             }
             if (outp.Contains("unauthorized")) Log("Il visore chiede il permesso: indossalo e premi Consenti al debug USB.");
             return null;

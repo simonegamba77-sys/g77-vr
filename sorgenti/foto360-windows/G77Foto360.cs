@@ -97,7 +97,7 @@ namespace G77Foto360
     // ---------------- Finestra principale ----------------
     class MainForm : Form
     {
-        const string VERSIONE = "4.0"; TextBox log; Label status, cart; bool lavora;
+        const string VERSIONE = "4.1"; TextBox log; Label status, cart; bool lavora;
         public MainForm(bool tutto)
         {
             Text = "G77 Foto 360 - by Simone Gamba"; avvioTutto = tutto;
@@ -124,7 +124,7 @@ namespace G77Foto360
             log = new TextBox(); log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical; log.BorderStyle = BorderStyle.None;
             log.BackColor = Color.FromArgb(18, 18, 20); log.ForeColor = Color.FromArgb(200, 200, 208); log.Font = new Font("Consolas", 9f);
             log.SetBounds(24, y + 28, 512, 900 - y - 62); log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right; Controls.Add(log);
-            Label foot = new Label(); foot.Text = "G77 Foto 360 4.0  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
+            Label foot = new Label(); foot.Text = "G77 Foto 360 4.1  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
             foot.Location = new Point(24, 900 - 26); foot.Anchor = AnchorStyles.Bottom | AnchorStyles.Left; Controls.Add(foot);
             /* a richiesta, a fine lavoro il PC si spegne: vale una volta sola */
             casella = new CheckBox(); casella.Text = "Spegni il PC alla fine"; casella.ForeColor = Color.White; casella.AutoSize = true; casella.Font = new Font("Segoe UI", 9.5f); casella.Location = new Point(368, 900 - 30); casella.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
@@ -201,7 +201,7 @@ namespace G77Foto360
             try
             {
                 Run(adb, sh + "am broadcast -a com.oculus.vrpowermanager.automation_disable"); Run(adb, "-s " + dev + " reverse --remove tcp:8777");
-                if (!Run(adb, sh + "dumpsys package " + PK).Contains("versionName=" + VERSIONE)) { InstallaApk(); if (!Run(adb, sh + "pm path " + PK).Contains("package:")) return; }
+                if (!Run(adb, sh + "dumpsys package " + PK).Contains("versionName=" + VERSIONE + "\n") && !Run(adb, sh + "dumpsys package " + PK).Contains("versionName=" + VERSIONE + "\r")) { InstallaApk(); if (!Run(adb, sh + "pm path " + PK).Contains("package:")) return; }
                 /* l'app nel visore riceve le foto dal cavo e le salva nella sua memoria privata; la chiave segreta passa solo dal cavo */
                 List<Voce> l = Foto.Vista(); if (Foto.SoloColori) l = l.FindAll(Scena.Pronta); /* nel visore solo foto gia' complete tutto intorno */
                 if (l.Count == 0) { Log("Nel visore le foto nuove arrivano appena sono pronte le prime."); return; }
@@ -245,7 +245,7 @@ namespace G77Foto360
             string adb = FindAdb(); if (adb == null) { Status("Non trovo adb: installa Android Studio con l'SDK."); return; }
             string apk = Path.Combine(Program.AppDir(), "G77_Foto360.apk"); if (!File.Exists(apk)) { Status("Manca G77_Foto360.apk nella cartella del programma."); return; }
             string dev = FirstDevice(adb); if (dev == null) { Status("Nessun visore collegato con il cavo USB."); return; }
-            Status("Installo l'app sul visore..."); string r = Run(adb, "-s " + dev + " install -r \"" + apk + "\"");
+            Status("Installo l'app sul visore..."); if (Run(adb, "-s " + dev + " shell dumpsys activity activities").Contains(":8787/foto360/")) Run(adb, "-s " + dev + " shell am force-stop com.oculus.browser"); string r = Run(adb, "-s " + dev + " install -r \"" + apk + "\"");
             if (r.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")) { Run(adb, "-s " + dev + " uninstall it.g77.foto360"); r = Run(adb, "-s " + dev + " install \"" + apk + "\""); }
             Log(r); Status(r.Contains("Success") ? "Installata: Libreria > Origini sconosciute > G77 Foto 360" : "Installazione non riuscita (vedi sotto).");
         }

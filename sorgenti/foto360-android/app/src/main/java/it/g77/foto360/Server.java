@@ -68,7 +68,7 @@ public abstract class Server {
             else if (u.equals("/lista.json")) { byte[] b = "{\"lavora\":false,\"foto\":[]}".getBytes("UTF-8"); d = new ByteArrayInputStream(b); n = b.length; }
             tipo = u.equals("/lista.json") ? "application/json" : u.startsWith("/f") ? tipo : "image/jpeg";
         } else {
-            String f = u.equals("/") ? "foto360/index.html" : u.substring(1); if (f.endsWith("/")) f += "index.html"; d = web(f);
+            String f = u.equals("/") || u.equals("/foto360/") || u.equals("/foto360/index.html") ? "foto360/apri.html" : u.substring(1); if (f.endsWith("/")) f += "index.html"; d = web(f);
             tipo = f.endsWith(".html") ? "text/html; charset=utf-8" : f.endsWith(".js") || f.endsWith(".mjs") ? "text/javascript; charset=utf-8" : f.endsWith(".wasm") ? "application/wasm" : f.endsWith(".png") ? "image/png" : f.endsWith(".json") ? "application/json" : tipo;
         }
         if (d == null) manda(o, "404 Not Found", "text/plain", 0, new ByteArrayInputStream(new byte[0]), p[0]); else try { manda(o, "200 OK", tipo, n, d, p[0]); } finally { d.close(); }

@@ -97,7 +97,7 @@ namespace G77Foto360
     // ---------------- Finestra principale ----------------
     class MainForm : Form
     {
-        const string VERSIONE = "4.6"; TextBox log; Label status, cart; 
+        const string VERSIONE = "4.7"; TextBox log; Label status, cart; 
         public MainForm(bool tutto)
         {
             Text = "G77 Foto 360 - by Simone Gamba"; avvioTutto = tutto;
@@ -122,7 +122,7 @@ namespace G77Foto360
             log = new TextBox(); log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical; log.BorderStyle = BorderStyle.None;
             log.BackColor = Color.FromArgb(18, 18, 20); log.ForeColor = Color.FromArgb(200, 200, 208); log.Font = new Font("Consolas", 9f);
             log.SetBounds(24, y + 28, 512, 900 - y - 62); log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right; Controls.Add(log);
-            Label foot = new Label(); foot.Text = "G77 Foto 360 4.6  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
+            Label foot = new Label(); foot.Text = "G77 Foto 360 4.7  ·  by Simone Gamba"; foot.ForeColor = Color.FromArgb(130, 130, 138); foot.AutoSize = true;
             foot.Location = new Point(24, 900 - 26); foot.Anchor = AnchorStyles.Bottom | AnchorStyles.Left; Controls.Add(foot);
             try { File.Delete(Path.Combine(Foto.Dati(), "spegni.txt")); } catch { } /* niente piu' lavori lunghi: il PC non si spegne da solo */
             Foto.Carica(); MostraCartella();
@@ -334,7 +334,7 @@ namespace G77Foto360
         }
         /* altre cartelle da unire alla principale (una per riga) */
         static string FileAltre() { return Path.Combine(Dati(), "altre_cartelle.txt"); }
-        public static List<string> Altre() { List<string> r = new List<string>(); if (File.Exists(FileAltre())) foreach (string c in File.ReadAllLines(FileAltre())) if (c.Trim() != "" && Directory.Exists(c.Trim())) r.Add(c.Trim()); return r; }
+        public static List<string> Altre() { List<string> r = new List<string>(); if (File.Exists(FileAltre())) foreach (string c in File.ReadAllLines(FileAltre())) if (c.Trim() != "" && Directory.Exists(c.Trim())) r.Add(c.Trim()); /* le foto colorate si trovano da sole */ string q = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"Downloads\G77 Foto 360\Foto a colori"); if (Directory.Exists(q) && r.FindIndex(delegate (string x) { return string.Equals(x, q, StringComparison.OrdinalIgnoreCase); }) < 0) r.Add(q); return r; }
         public static void Aggiungi(string c) { List<string> r = Altre(); if (r.FindIndex(delegate (string x) { return string.Equals(x, c, StringComparison.OrdinalIgnoreCase); }) < 0) r.Add(c); File.WriteAllLines(FileAltre(), r.ToArray()); }
         static string FileSolo() { return Path.Combine(Dati(), "solo_colori.txt"); }
         public static bool SoloColori { get { return !File.Exists(FileSolo()) || File.ReadAllText(FileSolo()).Trim() != "0"; } set { File.WriteAllText(FileSolo(), value ? "1" : "0"); } }

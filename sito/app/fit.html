@@ -175,8 +175,8 @@ const fmt=(v,d=0)=>Number(v||0).toLocaleString("it-IT",{minimumFractionDigits:d,
 const EX={};D.ex.forEach(e=>EX[e[0]]=e);
 const FOOD={};D.foods.forEach(f=>FOOD[f[0]]={id:f[0],nome:f[1],cat:f[2],kcal:f[3],p:f[4],c:f[5],f:f[6],porz:f[7],unita:f[8]});
 const FERM=new Set(D.ferm),PLX=new Set(D.plantx);
-const exImg=k=>IMG.ex[k]?"data:image/png;base64,"+IMG.ex[k]:"";
-const fdImg=k=>IMG.food[k]?"data:image/png;base64,"+IMG.food[k]:"";
+let exImg=k=>IMG.ex[k]?"data:image/png;base64,"+IMG.ex[k]:"";
+let fdImg=k=>IMG.food[k]?"data:image/png;base64,"+IMG.food[k]:"";
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const shift=(s,n)=>{const d=new Date(s+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 const niceDate=s=>new Date(s+"T12:00:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});
@@ -854,6 +854,267 @@ function oggiPlus(){const d=today(),t=targets(),g=X().obiettivi,tot=dayTot(d),mv
   requestAnimationFrame(frame);
   sp.onclick=()=>{end=Math.min(end,(performance.now()-T0)/1000+.3)};
 })();
+
+
+/* ================= G77 Fit 3.1 · Pacchetto Coach · by Simone Gamba =================
+   Coach che crea la scheda su misura, mappa muscolare, editor delle schede, misure del corpo,
+   volume settimanale, progressi per esercizio, alimenti personalizzati, nuovi esercizi e alimenti. */
+
+/* ---------- mappa muscolare ---------- */
+const MUS_PRIMARY={Petto:["petto"],Schiena:["dorsali"],Spalle:["spalle"],Bicipiti:["bicipiti"],Tricipiti:["tricipiti"],Gambe:["quadricipiti"],Glutei:["glutei"],Core:["addome"],Cardio:["quadricipiti","polpacci"],Stretching:[]};
+const MUS_OVR={deadlift:["lombari","femorali"],rack_pull:["lombari","trapezi"],deficit_dl:["lombari","femorali"],sumo_dl:["glutei","quadricipiti"],rdl:["femorali"],good_morning:["femorali","lombari"],leg_curl:["femorali"],seated_leg_curl:["femorali"],nordic_curl:["femorali"],
+ kb_swing:["femorali","glutei"],single_leg_bridge:["glutei","femorali"],calf:["polpacci"],calf_bw:["polpacci"],seated_calf:["polpacci"],superman:["lombari"],bird_dog:["lombari","addome"],russian:["obliqui"],side_plank:["obliqui"],bicycle:["obliqui","addome"],oblique_crunch:["obliqui"],
+ upright_row:["trapezi","spalle"],face_pull:["spalle","trapezi"],rear_fly:["spalle","trapezi"],band_pullapart:["spalle","trapezi"],farmer_walk:["avambracci","trapezi"],reverse_curl:["avambracci","bicipiti"],chinup:["bicipiti","dorsali"],
+ str_hamstring:["femorali"],str_quad:["quadricipiti"],str_chest:["petto"],str_triceps:["tricipiti"],str_hipflexor:["quadricipiti"],str_calf:["polpacci"],str_cat:["lombari"],str_child:["lombari","dorsali"],str_cobra:["addome"],
+ burpee:["petto","quadricipiti"],jumping_jack:["spalle","polpacci"],run:["quadricipiti","polpacci"],high_knees:["quadricipiti","addome"],mountain:["addome","spalle"],handstand:["spalle","tricipiti"],l_sit:["addome","tricipiti"],
+ pullover:["dorsali","petto"],straight_pulldown:["dorsali"],hip_thrust:["glutei","femorali"],kickback:["glutei"],cable_kickback:["glutei"],roman_squat:["quadricipiti"],ext_rotation:["spalle"]};
+const MUS_WORDS=[["petto","petto"],["pettoral","petto"],["dorsal","dorsali"],["schiena","dorsali"],["spalle","spalle"],["deltoid","spalle"],["trapez","trapezi"],["bicipit","bicipiti"],["tricipit","tricipiti"],["avambracc","avambracci"],["presa","avambracci"],
+ ["addom","addome"],["core","addome"],["obliqu","obliqui"],["lombar","lombari"],["quadricip","quadricipiti"],["femoral","femorali"],["glute","glutei"],["polpacc","polpacci"]];
+function exMuscles(id){const e=EX[id];if(!e)return [[],[]];const p=MUS_OVR[id]||MUS_PRIMARY[e[2]]||[];const s=new Set();String(e[6]||"").toLowerCase().split(/[,;]/).forEach(t=>MUS_WORDS.forEach(([w,m])=>{if(t.includes(w)&&!p.includes(m))s.add(m)}));return [p,[...s]]}
+const MM_F={trapezi:'<path d="M68,50 L74,46 L86,46 L92,50 L80,58 Z"/>',spalle:'<ellipse cx="51" cy="69" rx="12" ry="11"/><ellipse cx="109" cy="69" rx="12" ry="11"/>',petto:'<path d="M79,62 L60,63 Q52,76 57,90 Q68,97 79,93 Z"/><path d="M81,62 L100,63 Q108,76 103,90 Q92,97 81,93 Z"/>',
+ bicipiti:'<ellipse cx="44" cy="99" rx="8" ry="17"/><ellipse cx="116" cy="99" rx="8" ry="17"/>',avambracci:'<ellipse cx="38" cy="139" rx="7" ry="20"/><ellipse cx="122" cy="139" rx="7" ry="20"/>',addome:'<rect x="69" y="97" width="22" height="56" rx="7"/>',
+ obliqui:'<ellipse cx="61" cy="124" rx="6" ry="24"/><ellipse cx="99" cy="124" rx="6" ry="24"/>',quadricipiti:'<ellipse cx="66" cy="201" rx="13" ry="36"/><ellipse cx="94" cy="201" rx="13" ry="36"/>',polpacci:'<ellipse cx="66" cy="276" rx="8" ry="25"/><ellipse cx="94" cy="276" rx="8" ry="25"/>'};
+const MM_B={trapezi:'<path d="M80,47 L60,61 L80,100 L100,61 Z"/>',spalle:MM_F.spalle,dorsali:'<path d="M62,70 Q52,98 66,128 L79,118 L79,101 Z"/><path d="M98,70 Q108,98 94,128 L81,118 L81,101 Z"/>',tricipiti:MM_F.bicipiti,avambracci:MM_F.avambracci,
+ lombari:'<rect x="70" y="119" width="20" height="34" rx="6"/>',glutei:'<ellipse cx="68" cy="170" rx="13" ry="14"/><ellipse cx="92" cy="170" rx="13" ry="14"/>',femorali:'<ellipse cx="66" cy="216" rx="12" ry="30"/><ellipse cx="94" cy="216" rx="12" ry="30"/>',polpacci:'<ellipse cx="66" cy="276" rx="9" ry="24"/><ellipse cx="94" cy="276" rx="9" ry="24"/>'};
+const MM_SIL='<g fill="#26262b"><ellipse cx="80" cy="26" rx="15" ry="18"/><rect x="72" y="40" width="16" height="12" rx="4"/><path d="M52,56 Q80,48 108,56 L104,150 Q80,160 56,150 Z"/><path d="M56,148 L104,148 L106,180 L82,186 L78,186 L54,180 Z"/><path d="M40,64 Q34,110 30,160 L40,162 Q48,112 56,72 Z"/><path d="M120,64 Q126,110 130,160 L120,162 Q112,112 104,72 Z"/><circle cx="34" cy="168" r="7"/><circle cx="126" cy="168" r="7"/><path d="M54,176 L78,180 L74,310 L60,310 Z"/><path d="M106,176 L82,180 L86,310 L100,310 Z"/><ellipse cx="66" cy="318" rx="10" ry="6"/><ellipse cx="94" cy="318" rx="10" ry="6"/></g>';
+function mmView(shapes,p,s,x){return `<g transform="translate(${x},0)">${MM_SIL}${Object.entries(shapes).map(([g,h])=>`<g fill="${p.includes(g)?"#30d158":s.includes(g)?"#0a84ff":"#3d3d44"}">${h}</g>`).join("")}</g>`}
+function muscleSVG(p,s,labels=true){return `<svg viewBox="0 0 340 340" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">${mmView(MM_F,p,s,0)}${mmView(MM_B,p,s,180)}${labels?`<text x="80" y="336" text-anchor="middle" font-size="11" fill="#8e8e93" font-family="sans-serif">Fronte</text><text x="260" y="336" text-anchor="middle" font-size="11" fill="#8e8e93" font-family="sans-serif">Retro</text>`:""}</svg>`}
+const MUS_NAMES={petto:"Petto",dorsali:"Dorsali",spalle:"Spalle",trapezi:"Trapezi",bicipiti:"Bicipiti",tricipiti:"Tricipiti",avambracci:"Avambracci",addome:"Addome",obliqui:"Obliqui",lombari:"Lombari",quadricipiti:"Quadricipiti",femorali:"Femorali",glutei:"Glutei",polpacci:"Polpacci"};
+function muscleCard(id){const [p,s]=exMuscles(id);if(!p.length&&!s.length)return "";
+  return `<div class="card" style="margin:10px 0"><div class="eyebrow">Muscoli coinvolti</div><div style="max-width:300px;margin:6px auto 0">${muscleSVG(p,s)}</div>
+   <div style="font-size:12px;text-align:center;margin-top:4px"><b style="color:#30d158">●</b> ${p.map(x=>MUS_NAMES[x]).join(", ")}${s.length?` &nbsp; <b style="color:#0a84ff">●</b> ${s.map(x=>MUS_NAMES[x]).join(", ")}`:""}</div></div>`}
+// immagine sostitutiva (mappa muscolare) per esercizi senza illustrazione
+function mmImg(id){const [p,s]=exMuscles(id);const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 462 165"><rect width="462" height="165" fill="#1a1d22"/><g transform="translate(66,4) scale(.47)">${mmView(MM_F,p,s,0)}</g><g transform="translate(320,4) scale(.47)">${mmView(MM_B,p,s,0)}</g><text x="231" y="88" text-anchor="middle" font-size="15" font-weight="700" fill="#30d158" font-family="sans-serif">${(MUS_NAMES[p[0]]||EX[id]?.[2]||"").toUpperCase()}</text></svg>`;return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)}
+
+/* ---------- nuovi esercizi (illustrati con la mappa muscolare) ---------- */
+[["scrollate_db","Scrollate con manubri","Schiena","Manubri","Principiante","","Trapezi, avambracci",["In piedi, manubri lungo i fianchi, braccia distese.","Solleva le spalle verso le orecchie senza piegare i gomiti.","Tieni un secondo in alto e scendi lentamente."],"Non ruotare le spalle: su e giù in verticale."],
+ ["scrollate_bb","Scrollate con bilanciere","Schiena","Bilanciere","Principiante","","Trapezi, avambracci",["Bilanciere davanti alle cosce, presa poco più larga dei fianchi.","Solleva le spalle in verticale.","Scendi controllando il peso."],"Usa le fasce se la presa cede prima dei trapezi."],
+ ["hyperext","Hyperextension (iperestensioni)","Schiena","Macchinario","Principiante","","Glutei, femorali",["Anche appoggiate al cuscinetto, caviglie bloccate, braccia incrociate al petto.","Scendi flettendo le anche con la schiena neutra.","Risali fino ad allineare busto e gambe, senza inarcare."],"Stringi i glutei in alto: protegge la zona lombare."],
+ ["lat_assist","Trazioni assistite","Schiena","Macchinario","Principiante","","Bicipiti",["Imposta il contrappeso o aggancia un elastico alla sbarra.","Tira il petto verso la sbarra stringendo le scapole.","Scendi lento fino a braccia quasi tese."],"Riduci l'aiuto ogni 2 settimane: presto farai trazioni libere."],
+ ["pushup_incline","Piegamenti inclinati (mani rialzate)","Petto","Corpo libero","Principiante","","Tricipiti, spalle",["Mani su una panca o un tavolo stabile, corpo in linea.","Porta il petto verso il bordo piegando i gomiti a 45 gradi.","Spingi fino a braccia tese."],"Più il rialzo è alto, più è facile: abbassalo man mano."],
+ ["kb_row","Rematore con kettlebell","Schiena","Kettlebell","Principiante","","Bicipiti",["Busto inclinato in avanti, schiena piatta, kettlebell sotto la spalla.","Tira verso il fianco tenendo il gomito vicino al corpo.","Scendi lento allungando il dorsale."],"Il movimento parte dalla scapola, non dal braccio."],
+ ["kb_press","Distensione con kettlebell","Spalle","Kettlebell","Intermedio","","Tricipiti, core",["Kettlebell in posizione rack, appoggiata all'avambraccio.","Spingi sopra la testa fino a braccio teso.","Riporta in rack controllando."],"Contrai glutei e addome: il busto non deve inclinarsi."],
+ ["abductor","Abductor machine","Glutei","Macchinario","Principiante","","",["Seduto, cuscinetti all'esterno delle ginocchia.","Apri le gambe spingendo con i glutei.","Richiudi lentamente senza far sbattere i pesi."],"Busto leggermente in avanti per sentire di più il gluteo medio."],
+ ["monster_walk","Camminata laterale con elastico","Glutei","Elastico","Principiante","","Quadricipiti",["Elastico sopra le ginocchia o alle caviglie, mezzo squat.","Fai passi laterali mantenendo la tensione.","10-15 passi per lato, poi torna indietro."],"Ottimo riscaldamento prima di squat e affondi."],
+ ["woodchopper","Woodchopper al cavo","Core","Macchinario","Intermedio","","Obliqui, spalle",["Cavo alto di lato, presa a due mani.","Tira in diagonale verso il fianco opposto ruotando il busto.","Ritorna controllato e ripeti, poi cambia lato."],"Ruota dalle anche e dal busto, le braccia restano quasi tese."],
+ ["wrist_curl","Curl dei polsi","Bicipiti","Manubri","Principiante","","Avambracci",["Avambracci sulla panca, palmi in alto, polsi oltre il bordo.","Fletti i polsi verso l'alto.","Scendi lento lasciando rotolare il manubrio sulle dita."],"Carichi leggeri e tante ripetizioni (15-20)."],
+ ["calf_machine","Calf machine in piedi","Gambe","Macchinario","Principiante","","Polpacci",["Spalle sotto i cuscinetti, avampiedi sul bordo.","Sali sulle punte il più possibile.","Scendi sotto il livello del gradino per allungare."],"Fermati 1 secondo in alto e in basso: niente rimbalzi."]
+].forEach(e=>{if(!EX[e[0]]){e[5]=e[0];D.ex.push(e);EX[e[0]]=e}});
+Object.assign(MUS_OVR,{scrollate_db:["trapezi"],scrollate_bb:["trapezi"],hyperext:["lombari","glutei"],abductor:["glutei"],monster_walk:["glutei"],woodchopper:["obliqui"],wrist_curl:["avambracci"],calf_machine:["polpacci"]});
+{const old=exImg;exImg=k=>(k&&IMG.ex[k])?old(k):mmImg(k)}
+// le nuove schede salvano l'id: per immagini vuote l'immagine si cerca per id
+const exPic=id=>{const e=EX[id];return e&&e[5]&&IMG.ex[e[5]]?"data:image/png;base64,"+IMG.ex[e[5]]:mmImg(id)};
+
+/* ---------- nuovi alimenti + alimenti personalizzati ---------- */
+if(!D.fcats.includes("Piatti pronti e condimenti"))D.fcats.push("Piatti pronti e condimenti");
+[["coscia_pollo","Coscia di pollo senza pelle","Carne e pesce",125,19,0,5,150,"1 coscia"],["vitello","Fettina di vitello","Carne e pesce",107,20,0,3,150,"1 fettina"],["cotto","Prosciutto cotto","Carne e pesce",132,20,1,5,50,"3 fette"],
+ ["speck","Speck","Carne e pesce",303,28,0,21,40,"4 fette"],["salame","Salame","Carne e pesce",392,26,1,31,30,"5 fette"],["mortadella","Mortadella","Carne e pesce",317,15,0,28,40,"2 fette"],["tonno_fresco","Tonno fresco","Carne e pesce",108,24,0,1,150,"1 trancio"],
+ ["orata","Orata","Carne e pesce",121,20,0,4,150,"1 filetto"],["branzino","Branzino","Carne e pesce",97,18,0,2.5,150,"1 filetto"],["hamburger","Hamburger di manzo","Carne e pesce",240,17,0,19,100,"1 hamburger"],["wurstel","Würstel","Carne e pesce",270,12,2,24,50,"1 würstel"],
+ ["greco_intero","Yogurt greco intero","Latticini",97,9,4,5,170,"1 vasetto"],["skyr","Skyr","Latticini",63,11,4,0.2,150,"1 vasetto"],["mozz_light","Mozzarella light","Latticini",163,20,1,9,125,"1 mozzarella"],["grana","Grana Padano","Latticini",384,33,0,28,20,"1 cucchiaio"],["feta","Feta","Latticini",264,14,4,21,50,"1 porzione"],
+ ["pasta_int","Pasta integrale (cruda)","Cereali",340,13,66,2.5,80,"1 porzione"],["basmati","Riso basmati (crudo)","Cereali",354,8,78,0.9,80,"1 porzione"],["piadina","Piadina","Cereali",318,8,51,9,70,"1 piadina"],["cracker_int","Cracker integrali","Cereali",420,11,69,11,25,"1 pacchetto"],["muesli","Muesli","Cereali",380,10,64,8,50,"1 tazza"],
+ ["ceci_sc","Ceci in scatola (sgocciolati)","Legumi",119,7,17,2.5,120,"1/2 scatola"],["fagioli_sc","Fagioli in scatola (sgocciolati)","Legumi",95,6.5,14,0.5,120,"1/2 scatola"],["edamame","Edamame","Legumi",121,12,9,5,100,"1 ciotola"],
+ ["melone","Melone","Frutta",34,0.8,8,0.2,200,"1 fetta"],["zucchero","Zucchero","Grassi e dolci",392,0,100,0,5,"1 cucchiaino"],["ciocc_latte","Cioccolato al latte","Grassi e dolci",535,8,59,30,20,"2 quadretti"],
+ ["latte_avena","Bevanda di avena","Bevande",45,1,7,1.5,200,"1 bicchiere"],["cappuccino","Cappuccino","Bevande",46,2.5,4,2,150,"1 tazza"],
+ ["lasagne","Lasagne","Piatti pronti e condimenti",160,8,14,8,300,"1 porzione"],["sushi","Sushi misto","Piatti pronti e condimenti",150,6,28,1.5,250,"8 pezzi"],["kebab","Kebab","Piatti pronti e condimenti",215,13,18,10,300,"1 panino"],["patatine","Patatine fritte","Piatti pronti e condimenti",312,3.4,41,15,150,"1 porzione"],
+ ["ketchup","Ketchup","Piatti pronti e condimenti",112,1.7,26,0.1,15,"1 cucchiaio"],["maionese","Maionese","Piatti pronti e condimenti",680,1,0.6,75,15,"1 cucchiaio"],["pesto","Pesto alla genovese","Piatti pronti e condimenti",520,5,5,52,30,"2 cucchiai"],["sugo","Sugo di pomodoro","Piatti pronti e condimenti",35,1.3,6,0.6,100,"1 porzione"]
+].forEach(f=>{if(!FOOD[f[0]]){D.foods.push(f);FOOD[f[0]]={id:f[0],nome:f[1],cat:f[2],kcal:f[3],p:f[4],c:f[5],f:f[6],porz:f[7],unita:f[8]}}});
+const FCOL={"Carne e pesce":"#ff6b5a","Latticini":"#e8e2d0","Cereali":"#e0b25b","Legumi":"#b3874f","Verdura":"#4cd964","Frutta":"#ff9f0a","Frutta secca":"#a0724a","Grassi e dolci":"#bf5af2","Bevande":"#64d2ff","Integratori":"#0a84ff","Piatti pronti e condimenti":"#ff375f","I miei alimenti":"#30d158"};
+{const old=fdImg;fdImg=k=>{if(IMG.food&&IMG.food[k])return old(k);const f=FOOD[k];const col=FCOL[f?.cat]||"#8e8e93",ch=(f?.nome||"?").charAt(0).toUpperCase();
+  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52"><rect width="52" height="52" rx="12" fill="#232327"/><circle cx="26" cy="26" r="18" fill="${col}" opacity=".25"/><text x="26" y="33" text-anchor="middle" font-size="20" font-weight="800" fill="${col}" font-family="sans-serif">${ch}</text></svg>`)}}
+DEF_X.cibi=[];
+function syncCustomFoods(){(X().cibi||[]).forEach(f=>{FOOD[f.id]={...f,cat:"I miei alimenti"}});if(X().cibi.length&&!D.fcats.includes("I miei alimenti"))D.fcats.push("I miei alimenti")}
+{const old=render;render=function(){syncCustomFoods();const vw=$("#view");if(vw)vw.onchange=null;old()}}
+window.addEventListener("visibilitychange",()=>{if(document.hidden)flush()});window.addEventListener("pagehide",()=>flush());
+function newFoodSheet(onDone,nome=""){
+  sheet("Nuovo alimento",`<p class="muted" style="margin-top:0;font-size:13px">Valori per 100 g, li trovi sull'etichetta.</p><div class="stack"><label class="lab">Nome<input class="f" id="nf-n" value="${esc(nome)}"></label>
+   <div class="grid2"><label class="lab">Calorie (kcal)<input class="f num" id="nf-k" inputmode="decimal"></label><label class="lab">Proteine (g)<input class="f num" id="nf-p" inputmode="decimal"></label>
+   <label class="lab">Carboidrati (g)<input class="f num" id="nf-c" inputmode="decimal"></label><label class="lab">Grassi (g)<input class="f num" id="nf-f" inputmode="decimal"></label>
+   <label class="lab">Porzione tipica (g)<input class="f num" id="nf-g" inputmode="numeric" value="100"></label></div><button class="btn pri" id="nf-ok">Salva alimento</button></div>`,(b,close)=>{
+    const n=k=>parseFloat(String(b.querySelector(k).value).replace(",","."))||0;
+    b.querySelector("#nf-ok").onclick=()=>{const nm=b.querySelector("#nf-n").value.trim();if(!nm){toast("Scrivi il nome");return}
+      const f={id:"my_"+uid(),nome:nm,kcal:n("#nf-k"),p:n("#nf-p"),c:n("#nf-c"),f:n("#nf-f"),porz:n("#nf-g")||100,unita:""};X().cibi.push(f);markDirty("extra");syncCustomFoods();close();toast("Alimento salvato");onDone&&onDone(f)}})}
+{const old=pickFood;pickFood=function(d,m){old(d,m);const b=[...document.querySelectorAll(".sheet .bd")].at(-1);if(!b)return;
+  const bt=document.createElement("button");bt.className="btn sm";bt.style.marginTop="8px";bt.textContent="+ Crea un alimento nuovo";b.insertBefore(bt,b.querySelector("#fl"));
+  bt.onclick=()=>{const q=b.querySelector("#fq").value;b.closest(".sheet").remove();newFoodSheet(()=>pickFood(d,m),q)}}}
+
+/* ---------- Coach: programma su misura ---------- */
+const CO_GOALS=[["dimagrimento","Dimagrimento","Perdere grasso mantenendo i muscoli",0],["massa","Massa muscolare","Aumentare i muscoli",3],["tonificazione","Tonificazione","Definire e rassodare",1],["forza","Forza","Più forte su squat, panca, stacco",2],["salute","Salute e benessere","Stare bene e muoversi di più",2]];
+const CO_PLACES=[["palestra","Palestra"],["casa","Casa (manubri, elastici)"],["corpo","Corpo libero"]];
+const CO_EQ={palestra:null,casa:["Manubri","Corpo libero","Elastico","Kettlebell","Sbarra","Ruota"],corpo:["Corpo libero","Sbarra"]};
+const CO_COMPOUND=new Set("bench_bb bench_db incline_db incline_bb decline_bb pause_bench floor_press close_bench chest_press pushup pushup_knee pushup_incline decline_pushup dips dips_tri pullup chinup lat_pull lat_close lat_assist bb_row db_row cable_row tbar_row pendlay_row inverted_row band_row kb_row deadlift sumo_dl rack_pull rdl ohp_bb ohp_db military push_press arnold pike_pushup kb_press squat_bb front_squat pause_squat box_squat hack_squat goblet_squat squat_bw sumo_squat lunge bulgarian leg_press step_up band_squat hip_thrust kb_swing band_press".split(" "));
+const CO_T={fullA:["quadricipiti","petto","dorsali","spalle","femorali","addome","bicipiti","tricipiti"],fullB:["femorali","dorsali","petto","spalle","quadricipiti","obliqui","tricipiti","polpacci"],fullC:["quadricipiti","spalle","dorsali","petto","glutei","addome","bicipiti","polpacci"],
+ push:["petto","spalle","petto","tricipiti","spalle","tricipiti","addome","petto"],pull:["dorsali","dorsali","trapezi","bicipiti","spalle","bicipiti","lombari","avambracci"],legs:["quadricipiti","femorali","glutei","quadricipiti","polpacci","addome","femorali","obliqui"],
+ upper:["petto","dorsali","spalle","dorsali","petto","bicipiti","tricipiti","trapezi"],lower:["quadricipiti","femorali","glutei","polpacci","addome","quadricipiti","lombari","obliqui"]};
+const CO_TN={fullA:"Total body A",fullB:"Total body B",fullC:"Total body C",push:"Spinta (petto, spalle, tricipiti)",pull:"Trazione (dorso, bicipiti)",legs:"Gambe e core",upper:"Parte alta",lower:"Parte bassa"};
+const CO_SCH={forza:[5,"5",150,"Carichi alti e tecnica perfetta: recuperi completi e progressione lenta."],massa:[4,"8-10",90,"Quando completi tutte le ripetizioni, aumenta il carico del 2,5-5%."],tonificazione:[3,"12-15",60,"Ritmo controllato e recuperi brevi."],dimagrimento:[3,"15",45,"Ritmo alto e finale a circuito per aumentare le calorie bruciate."],salute:[3,"12",60,"Tecnica, mobilità e regolarità prima di tutto."]};
+function coSplitBase(g,lv){if(g<=2)return ["fullA","fullB"];if(g===3)return lv>=2?["push","pull","legs"]:["fullA","fullB","fullC"];if(g===4)return ["upper","lower","upper","lower"];if(g===5)return ["push","pull","legs","upper","lower"];return ["push","pull","legs","push","pull","legs"]}
+const CO_PREF={palestra:[{Macchinario:4,Manubri:4,Bilanciere:2,"Corpo libero":2,Sbarra:1,Elastico:0,Kettlebell:1,Ruota:1},{Bilanciere:5,Manubri:4,Macchinario:3,Sbarra:3,"Corpo libero":2,Kettlebell:2,Elastico:0,Ruota:2}],
+ casa:[{Manubri:4,Kettlebell:3,Elastico:3,"Corpo libero":3,Sbarra:2,Ruota:1},{Manubri:4,Kettlebell:4,"Corpo libero":3,Sbarra:3,Elastico:2,Ruota:2}],corpo:[{"Corpo libero":4,Sbarra:2},{"Corpo libero":4,Sbarra:4}]};
+function coSplit(g,lv){if(lv===1&&g>=5)return ["fullA","fullB","fullC","fullA","fullB","fullC"].slice(0,g);return coSplitBase(g,lv)}
+function coachBuild(o){const lv=+o.livello,sch=CO_SCH[o.obiettivo],eq=CO_EQ[o.luogo],pref=CO_PREF[o.luogo][lv===1?0:1];let n=o.tempo<=30?4:o.tempo<=45?5:o.tempo<=60?6:o.tempo<=75?7:8;if(o.obiettivo==="forza")n=Math.max(4,n-1);if(o.obiettivo==="dimagrimento")n=Math.max(3,n-1);
+  const pool=D.ex.filter(e=>e[2]!=="Stretching"&&e[2]!=="Cardio"&&(!eq||eq.includes(e[3]))&&D.levels.indexOf(e[4])<=lv-1);
+  const score=e=>(pref[e[3]]||0)*2+(CO_COMPOUND.has(e[0])?3:0)-Math.abs(D.levels.indexOf(e[4])-(lv-1))*1.5+(o.obiettivo==="forza"&&e[3]==="Bilanciere"?3:0);
+  const cnt={},v=o.variante||0;
+  const days=coSplit(+o.giorni,lv).map((key,di)=>{const used=new Set(),items=[];
+    const add=(e,g)=>{used.add(e[0]);const core=["addome","obliqui","lombari"].includes(g),t=D.timed[e[0]];
+      const ser=lv===1?Math.max(2,sch[0]-1):sch[0];items.push({_g:g,ex:e[0],serie:core||(!CO_COMPOUND.has(e[0])&&o.obiettivo==="forza")?Math.min(3,ser):ser,reps:t?t:core?"15-20":CO_COMPOUND.has(e[0])?sch[1]:(o.obiettivo==="forza"?"8-10":sch[1]),riposo:CO_COMPOUND.has(e[0])?sch[2]:Math.min(sch[2],75)})};
+    for(const pass of [0,1])for(const g of CO_T[key]){if(items.length>=n)break;if(pass&&items.some(x=>x._g===g))continue;
+      let P=pool.filter(e=>!used.has(e[0])&&(pass?exMuscles(e[0])[1].includes(g):exMuscles(e[0])[0][0]===g));if(!P.length)continue;
+      const first=!items.some(x=>x._g===g);if(first&&P.some(e=>CO_COMPOUND.has(e[0])))P=P.filter(e=>CO_COMPOUND.has(e[0]));
+      P.sort((a,b)=>score(b)-score(a)||(a[0]<b[0]?-1:1));const k=g;cnt[k]=(cnt[k]||0)+1;
+      add(P[(v+cnt[k]-1+(key.length%2?0:di))%Math.min(P.length,v?4:3)],g)}
+    if(o.obiettivo==="dimagrimento"||o.obiettivo==="salute"){const fin=["jumping_jack","high_knees","mountain","burpee"].filter(x=>EX[x]&&(lv>1||x!=="burpee"));
+      const f=fin[(di+v)%fin.length];if(f&&!used.has(f))items.push({ex:f,serie:o.obiettivo==="dimagrimento"?4:2,reps:"40s",riposo:20})}
+    if(o.obiettivo==="salute"){["str_hamstring","str_hipflexor","str_chest","str_child"].filter(x=>EX[x]).slice(di%2*2,di%2*2+2).forEach(x=>items.push({ex:x,serie:1,reps:D.timed[x]||"30s",riposo:0}))}
+    return {nome:`Giorno ${"ABCDEF"[di]} · ${CO_TN[key]}`,items:items.map(({_g,...r})=>r)}});
+  const G=CO_GOALS.find(x=>x[0]===o.obiettivo);
+  return {id:uid(),nome:`Coach · ${G[1]} ${o.giorni} giorni`,livello:D.levels[lv-1],calendario:`${o.giorni} volte a settimana · ${o.tempo} min · ${CO_PLACES.find(x=>x[0]===o.luogo)[1]}`,coach:{...o},nota:sch[3],settimane:lv===1?6:8,giorni:days}}
+function schedaPreview(s){return s.giorni.map(d=>{const prim=[...new Set(d.items.flatMap(it=>exMuscles(it.ex)[0]))];return `<div class="card" style="margin-bottom:8px"><div class="row"><div class="grow eyebrow">${esc(d.nome)}</div><div style="width:84px">${muscleSVG(prim,[],false)}</div></div><div class="list">${d.items.map(x=>`<div class="li"><img src="${exPic(x.ex)}" alt="" style="width:64px;height:auto;aspect-ratio:462/165;object-fit:cover"><div class="grow"><div style="font-weight:600">${esc(EX[x.ex]?.[1]||x.ex)}</div><div class="muted num" style="font-size:12px">${x.serie} × ${esc(x.reps)}${x.riposo?" · recupero "+x.riposo+" s":""}</div></div></div>`).join("")}</div></div>`}).join("")}
+VIEWS.coach=v=>{$("#ttl").textContent="Coach";const p=S.profilo,o=ui.co=ui.co||{obiettivo:"massa",livello:1,giorni:3,tempo:60,luogo:"palestra",variante:0,...(p.coach||{})};
+  const seg=(k,opts)=>`<div class="chips">${opts.map(([val,l])=>`<button class="chip" data-co="${k}:${val}" aria-pressed="${String(o[k])===String(val)}">${esc(l)}</button>`).join("")}</div>`;
+  const prog=coachBuild(o),t=targets({...p,obiettivo:CO_GOALS.find(x=>x[0]===o.obiettivo)[3]});
+  v.innerHTML=`${back("allena","Le mie schede")}<h2>Coach</h2><p class="sub">Dimmi obiettivo, livello e tempo: creo la scheda su misura e calcolo calorie e macro.</p>
+  <div class="card stack"><div class="eyebrow">I tuoi dati</div><div class="grid2"><label class="lab">Sesso<select class="f" id="co-sesso"><option value="M">Uomo</option><option value="F">Donna</option></select></label><label class="lab">Età<input class="f num" id="co-eta" inputmode="numeric" value="${p.eta}"></label>
+   <label class="lab">Peso (kg)<input class="f num" id="co-peso" inputmode="decimal" value="${p.peso}"></label><label class="lab">Altezza (cm)<input class="f num" id="co-alt" inputmode="numeric" value="${p.altezza}"></label></div>
+   <label class="lab">Attività quotidiana<select class="f" id="co-att">${D.activity.map((a,i)=>`<option value="${i}"${i===p.attivita?" selected":""}>${esc(a[0])}</option>`).join("")}</select></label></div>
+  <div class="card stack" style="margin-top:12px"><div class="eyebrow">Obiettivo</div><div class="grid2">${CO_GOALS.map(([k,n,d])=>`<button class="card tap" data-co="obiettivo:${k}" style="text-align:left;${o.obiettivo===k?"border-color:var(--good);background:var(--panel2)":""}"><b>${n}</b><div class="muted" style="font-size:12px">${d}</div></button>`).join("")}</div>
+   <div class="eyebrow">Livello</div>${seg("livello",[[1,"Principiante"],[2,"Intermedio"],[3,"Avanzato"]])}
+   <div class="eyebrow">Giorni a settimana</div>${seg("giorni",[2,3,4,5,6].map(x=>[x,x+" giorni"]))}
+   <div class="eyebrow">Tempo per seduta</div>${seg("tempo",[30,45,60,75,90].map(x=>[x,x+" min"]))}
+   <div class="eyebrow">Dove ti alleni</div>${seg("luogo",CO_PLACES)}</div>
+  <div class="card" style="margin-top:12px"><div class="eyebrow">Il tuo fabbisogno con questo obiettivo</div><div class="grid3" style="margin-top:6px">${[["Calorie",t.kcal+" kcal"],["Proteine",t.prot+" g"],["Carbo · Grassi",t.carb+" · "+t.fat+" g"]].map(([a,b])=>`<div><div class="muted" style="font-size:12px">${a}</div><div class="num" style="font-weight:700;font-size:17px">${b}</div></div>`).join("")}</div></div>
+  <h3 style="margin:16px 0 4px">${esc(prog.nome)}</h3><p class="muted" style="margin:0 0 8px;font-size:13px">${esc(prog.livello)} · ${esc(prog.calendario)} · ciclo di ${prog.settimane} settimane. ${esc(prog.nota)}</p>
+  ${schedaPreview(prog)}
+  <div class="row" style="margin-top:8px"><button class="btn" id="co-alt2">↻ Varia gli esercizi</button><button class="btn ok grow" id="co-ok">Attiva il programma</button></div>
+  <p class="muted" style="font-size:12px">Dopo l'attivazione la scheda è prima in "Le mie schede" e puoi modificarla quando vuoi.</p>`;
+  v.querySelector("#co-sesso").value=p.sesso;
+  const readP=()=>{const n=k=>parseFloat(String(v.querySelector(k).value).replace(",","."));const q={...p,sesso:v.querySelector("#co-sesso").value,attivita:+v.querySelector("#co-att").value};
+    const e=n("#co-eta"),w=n("#co-peso"),h=n("#co-alt");if(e>=12&&e<100)q.eta=e;if(w>25&&w<350)q.peso=w;if(h>100&&h<250)q.altezza=h;return q};
+  v.onchange=()=>{S.profilo=readP();markDirty("profilo")};
+  v.onclick=e=>{const c=e.target.closest("[data-co]");if(c){const [k,val]=c.dataset.co.split(":");o[k]=isNaN(+val)?val:+val;o.variante=0;render();return}
+    if(e.target.id==="co-alt2"){o.variante=(o.variante||0)+1;render();return}
+    if(e.target.id==="co-ok"){const np=readP();np.obiettivo=CO_GOALS.find(x=>x[0]===o.obiettivo)[3];np.coach={...o};S.profilo=np;
+      if(!S.storico.pesi.length){S.storico.pesi.push([today(),np.peso]);markDirty("storico")}
+      S.schede.unshift(coachBuild(o));markDirty("schede");markDirty("profilo");toast("Programma attivato: buon allenamento!");setTab("allena")}}};
+
+/* ---------- Le mie schede: prossimo giorno, modifica, duplica ---------- */
+function nextDayIdx(s){const last=[...S.storico.sessioni].reverse().find(x=>x.scheda===s.nome&&!x.guidato);if(!last)return 0;const j=s.giorni.findIndex(g=>g.nome===last.giorno);return j<0?0:(j+1)%s.giorni.length}
+VIEWS.allena=v=>{
+  $("#ttl").textContent="Allena";
+  if(session)return VIEWS.sessione(v);
+  v.innerHTML=`<h2>Le mie schede</h2><p class="sub">Tocca un giorno per iniziare: il prossimo da fare è evidenziato. Gli allenamenti finiti vanno nello storico.</p>
+  <div class="row" style="margin-bottom:8px;flex-wrap:wrap"><button class="btn ok" data-sub="coach">✦ Coach</button><button class="btn ok" data-sub="guidati">▶ Guidati (${D2.guided.length})</button><button class="btn pri" data-sub="programmi">Programmi pronti (${D.presets.length})</button><button class="btn" data-sub="cardio">Cardio</button><button class="btn" data-sub="storico">Storico</button></div>
+  <div class="row" style="margin-bottom:12px"><button class="btn sm" id="newS">+ Crea una scheda tua</button></div>
+  <div class="stack">${S.schede.length?S.schede.map((s,i)=>{const nx=nextDayIdx(s);return `<div class="card"><div class="row"><div class="grow"><h3>${esc(s.nome)}</h3><div class="muted" style="font-size:12px">${esc(s.livello||"")} · ${s.giorni.length} giorni · ${esc(s.calendario||"")}</div></div></div>
+    <div class="row" style="margin-top:10px;flex-wrap:wrap">${s.giorni.map((g,j)=>`<button class="btn sm${j===nx?" ok":""}" data-start="${i}:${j}">▶ ${esc(g.nome)}</button>`).join("")}</div>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm ghost" data-view="${i}">Vedi</button><button class="btn sm ghost" data-edit="${i}">Modifica</button><button class="btn sm ghost" data-dup="${i}">Duplica</button>${i?`<button class="btn sm ghost" data-top="${i}">Metti in cima</button>`:""}<button class="btn sm danger" data-del="${i}">Elimina</button></div></div>`}).join(""):`<div class="card empty">Non hai ancora schede. Usa il <b>Coach</b> per una scheda su misura, apri i ${D.presets.length} programmi pronti o creane una tua.</div>`}</div>`;
+  v.onclick=e=>{const s=e.target.closest("[data-sub]");if(s)setTab("allena",s.dataset.sub);
+    const st=e.target.closest("[data-start]");if(st){const [i,j]=st.dataset.start.split(":").map(Number);startSession(i,j)}
+    const vw=e.target.closest("[data-view]");if(vw){const sc=S.schede[+vw.dataset.view];sheet(sc.nome,`${sc.nota?`<p class="muted" style="margin-top:0">${esc(sc.nota)}</p>`:""}${schedaPreview(sc)}`)}
+    const ed=e.target.closest("[data-edit]");if(ed)editScheda(+ed.dataset.edit);
+    const du=e.target.closest("[data-dup]");if(du){const c=JSON.parse(JSON.stringify(S.schede[+du.dataset.dup]));c.id=uid();c.nome+=" (copia)";S.schede.splice(+du.dataset.dup+1,0,c);markDirty("schede");toast("Scheda duplicata");render()}
+    const tp=e.target.closest("[data-top]");if(tp){S.schede.unshift(S.schede.splice(+tp.dataset.top,1)[0]);markDirty("schede");render()}
+    if(e.target.id==="newS")editScheda(-1);
+    const dl=e.target.closest("[data-del]");if(dl){const i=+dl.dataset.del;if(dl.dataset.sure){S.schede.splice(i,1);markDirty("schede");render()}else{dl.dataset.sure=1;dl.textContent="Conferma"}}};
+};
+function editScheda(idx){
+  const s=idx>=0?JSON.parse(JSON.stringify(S.schede[idx])):{id:uid(),nome:"La mia scheda",livello:"",calendario:"Personalizzata",giorni:[{nome:"Giorno A",items:[]}]};
+  sheet(idx>=0?"Modifica scheda":"Nuova scheda",`<div id="se"></div>`,(b,close)=>{const box=b.querySelector("#se");
+    const draw=()=>{box.innerHTML=`<label class="lab">Nome della scheda<input class="f" id="se-n" value="${esc(s.nome)}"></label>
+      ${s.giorni.map((g,di)=>`<div class="card" style="margin-top:10px"><div class="row"><input class="f grow" data-gn="${di}" value="${esc(g.nome)}" style="font-weight:700">${s.giorni.length>1?`<button class="btn sm danger" data-gdel="${di}">✕ Giorno</button>`:""}</div>
+       <div class="list" style="margin-top:6px">${g.items.map((it,i)=>`<div class="li" style="flex-wrap:wrap"><img src="${exPic(it.ex)}" alt="" style="width:56px;height:auto;aspect-ratio:462/165;object-fit:cover"><div class="grow" style="font-weight:600;font-size:13px;min-width:120px">${esc(EX[it.ex]?.[1]||it.ex)}</div>
+        <div class="row" style="gap:4px;flex-wrap:nowrap"><input class="f num" data-it="${di}:${i}:serie" value="${it.serie}" style="width:46px;padding:6px" aria-label="Serie" title="Serie"><span class="muted">×</span><input class="f num" data-it="${di}:${i}:reps" value="${esc(it.reps)}" style="width:62px;padding:6px" aria-label="Ripetizioni" title="Ripetizioni"><input class="f num" data-it="${di}:${i}:riposo" value="${it.riposo}" style="width:52px;padding:6px" aria-label="Recupero secondi" title="Recupero (s)"><span class="muted" style="font-size:11px">s</span>
+        <button class="btn sm ghost" data-mv="${di}:${i}:-1" aria-label="Su">↑</button><button class="btn sm ghost" data-mv="${di}:${i}:1" aria-label="Giù">↓</button><button class="btn sm ghost danger" data-rmi="${di}:${i}" aria-label="Togli">✕</button></div></div>`).join("")||`<div class="muted" style="font-size:13px;padding:6px 0">Nessun esercizio.</div>`}</div>
+       <button class="btn sm" data-addx="${di}" style="margin-top:6px">+ Aggiungi esercizio</button></div>`).join("")}
+      <div class="muted" style="font-size:11px;margin-top:6px">Ogni riga: serie × ripetizioni (anche "8-10" o "40s") e recupero in secondi.</div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="se-day">+ Aggiungi giorno</button><button class="btn ok grow" id="se-save">Salva scheda</button></div>`};
+    draw();
+    box.oninput=e=>{const a=e.target.dataset;if(e.target.id==="se-n")s.nome=e.target.value;if(a.gn)s.giorni[+a.gn].nome=e.target.value;
+      if(a.it){const [di,i,k]=a.it.split(":");const val=e.target.value;s.giorni[di].items[i][k]=k==="reps"?val:(parseInt(val)||0)}};
+    box.onclick=e=>{const t=e.target;
+      if(t.dataset.gdel){s.giorni.splice(+t.dataset.gdel,1);draw()}
+      if(t.dataset.rmi){const [di,i]=t.dataset.rmi.split(":").map(Number);s.giorni[di].items.splice(i,1);draw()}
+      if(t.dataset.mv){const [di,i,d]=t.dataset.mv.split(":").map(Number),a=s.giorni[di].items,j=i+d;if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];draw()}}
+      if(t.dataset.addx){pickExercise(id=>{s.giorni[+t.dataset.addx].items.push({ex:id,serie:3,reps:D.timed[id]||"10",riposo:D.timed[id]?45:90});draw()})}
+      if(t.id==="se-day"){s.giorni.push({nome:"Giorno "+"ABCDEFGH"[s.giorni.length],items:[]});draw()}
+      if(t.id==="se-save"){if(!s.giorni.some(g=>g.items.length)){toast("Aggiungi almeno un esercizio");return}if(idx>=0)S.schede[idx]=s;else S.schede.unshift(s);markDirty("schede");close();toast("Scheda salvata");render()}};
+  });
+}
+function pickExercise(cb){let g="Tutti";
+  sheet("Scegli un esercizio",`<input class="f" id="pq" placeholder="Cerca un esercizio" autocomplete="off"><div style="margin-top:8px">${chips(["Tutti",...D.groups],"Tutti","pg")}</div><div class="exgrid" id="pl" style="margin-top:8px"></div>`,(b,close)=>{
+    const q=b.querySelector("#pq"),pl=b.querySelector("#pl");
+    const draw=()=>{const s=q.value.toLowerCase();pl.innerHTML=D.ex.filter(e=>(g==="Tutti"||e[2]===g)&&(!s||e[1].toLowerCase().includes(s))).map(e=>`<button class="excard" data-pk="${e[0]}"><img src="${exPic(e[0])}" alt="" loading="lazy"><div class="t">${esc(e[1])}<small>${esc(e[2])} · ${esc(e[3])}</small></div></button>`).join("")};
+    q.oninput=draw;b.addEventListener("click",e=>{const c=e.target.closest("[data-pg]");if(c){g=c.dataset.pg;b.querySelectorAll("[data-pg]").forEach(x=>x.setAttribute("aria-pressed",x===c));draw()}
+      const k=e.target.closest("[data-pk]");if(k){close();cb(k.dataset.pk)}});draw();q.focus()})}
+
+/* ---------- scheda esercizio: mappa muscolare + i tuoi progressi ---------- */
+function exHistory(id){const h=[];S.storico.sessioni.forEach(s=>s.items.forEach(it=>{if(it.ex!==id)return;let best=0,vol=0;it.sets.forEach(x=>{const kg=parseFloat(String(x.kg).replace(",",".")),r=parseInt(x.r);if(x.ok&&kg>0&&r>0){best=Math.max(best,kg);vol+=kg*r}});if(best)h.push([s.data,best,vol])}));return h}
+{const old=showEx;showEx=function(id){old(id);const b=[...document.querySelectorAll(".sheet .bd")].at(-1);if(!b||!EX[id])return;
+  const img=b.querySelector("img");if(img&&!(EX[id][5]&&IMG.ex[EX[id][5]]))img.src=mmImg(id);
+  const ol=b.querySelector("ol");const wrap=document.createElement("div");wrap.innerHTML=muscleCard(id);ol.parentNode.insertBefore(wrap,ol);
+  const h=exHistory(id);if(h.length){const best=Math.max(...h.map(x=>x[1])),d=document.createElement("div");d.className="card";d.style.marginTop="10px";
+    d.innerHTML=`<div class="eyebrow">I tuoi progressi · record ${fmt(best,1)} kg</div><canvas class="chart" id="exch"></canvas><div class="muted" style="font-size:12px">${h.length} allenamenti con questo esercizio · ultimo: ${fmt(h.at(-1)[1],1)} kg il ${h.at(-1)[0].split("-").reverse().join("/")}</div>`;
+    b.appendChild(d);requestAnimationFrame(()=>lineChart(d.querySelector("#exch"),h.slice(-30).map(x=>[x[0],x[1]])))}}}
+
+/* ---------- storico: volume settimanale e frequenza ---------- */
+const sesVol=s=>s.items.reduce((a,it)=>a+it.sets.reduce((b,x)=>{const kg=parseFloat(String(x.kg).replace(",",".")),r=parseInt(x.r);return b+(x.ok&&kg>0&&r>0?kg*r:0)},0),0);
+{const old=VIEWS.storico;VIEWS.storico=v=>{old(v);const wk=[...Array(8)].map((_,i)=>weekStart(shift(today(),-7*(7-i))));
+  const vol=wk.map(w=>{const e=shift(w,7);return [w.slice(8)+"/"+w.slice(5,7),S.storico.sessioni.filter(s=>s.data>=w&&s.data<e).reduce((a,s)=>a+sesVol(s),0)/1000]});
+  const fr=wk.map(w=>{const e=shift(w,7);return [w.slice(8)+"/"+w.slice(5,7),new Set([...S.storico.sessioni,...S.storico.cardio].filter(s=>s.data>=w&&s.data<e).map(s=>s.data)).size]});
+  const mus={};S.storico.sessioni.filter(s=>s.data>=shift(today(),-27)).forEach(s=>s.items.forEach(it=>{const n=it.sets.filter(x=>x.ok).length;if(n)exMuscles(it.ex)[0].forEach(m=>mus[m]=(mus[m]||0)+n)}));
+  const top=Object.entries(mus).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...top.map(x=>x[1]));
+  const d=document.createElement("div");d.className="stack";d.style.margin="12px 0";
+  d.innerHTML=`<div class="grid2"><div class="card"><div class="eyebrow">Volume settimanale (tonnellate)</div>${minibars(vol,"var(--accent)",x=>fmt(x,1))}</div><div class="card"><div class="eyebrow">Giorni di allenamento a settimana</div>${minibars(fr,"var(--good)")}</div></div>
+   ${top.length?`<div class="card"><div class="eyebrow">Serie per muscolo · ultime 4 settimane</div><div class="row" style="gap:14px;align-items:center;flex-wrap:wrap"><div style="width:170px;flex:none">${muscleSVG(top.slice(0,4).map(x=>x[0]),top.slice(4,8).map(x=>x[0]),false)}</div>
+    <div class="grow stack" style="gap:6px;min-width:180px">${top.map(([m,n])=>`<div class="mrow"><span>${MUS_NAMES[m]}</span>${pbar(n/mx,"var(--good)")}<span class="num muted">${n}</span></div>`).join("")}</div></div><div class="muted" style="font-size:12px;margin-top:6px">Per crescere servono circa 10-20 serie a settimana per muscolo.</div></div>`:""}`;
+  const h2=v.querySelector("h2"),sub=v.querySelector(".sub");(sub||h2).after(d)}}
+
+/* ---------- progressi: peso + misure del corpo ---------- */
+const MIS=[["vita","Vita","cm"],["fianchi","Fianchi","cm"],["petto","Petto","cm"],["braccio","Braccio","cm"],["coscia","Coscia","cm"],["collo","Collo","cm"],["grasso","Massa grassa","%"]];
+{const old=VIEWS.progressi;VIEWS.progressi=v=>{old(v);S.storico.misure=S.storico.misure||[];ui.mis=ui.mis||"vita";const M=S.storico.misure;
+  const pts=M.filter(x=>x[1][ui.mis]!=null).map(x=>[x[0],x[1][ui.mis]]),u=MIS.find(x=>x[0]===ui.mis)[2];
+  const d=document.createElement("div");d.className="stack";d.style.marginTop="12px";
+  d.innerHTML=`<h2 style="margin:12px 0 0">Misure del corpo</h2><p class="sub" style="margin:0">Il metro dice più della bilancia: vita che scende e braccia che salgono sono progressi veri.</p>
+   <div class="card"><div class="chips">${MIS.map(([k,l])=>`<button class="chip" data-mis="${k}" aria-pressed="${ui.mis===k}">${l}</button>`).join("")}</div>
+    ${pts.length>1?`<div class="muted" style="font-size:13px;margin:6px 0">Da ${fmt(pts[0][1],1)} a ${fmt(pts.at(-1)[1],1)} ${u} (<b style="color:${(pts.at(-1)[1]-pts[0][1])*(["braccio","petto"].includes(ui.mis)?-1:1)<=0?"var(--good)":"var(--orange)"}">${pts.at(-1)[1]-pts[0][1]>=0?"+":""}${fmt(pts.at(-1)[1]-pts[0][1],1)} ${u}</b>)</div>`:""}
+    <canvas class="chart" id="mch"></canvas></div>
+   <div class="card stack"><div class="eyebrow">Nuova misurazione · oggi</div><div class="grid2">${MIS.map(([k,l,u])=>`<label class="lab">${l} (${u})<input class="f num" data-mi="${k}" inputmode="decimal"${k==="grasso"?' placeholder="calcolo dal collo"':""}></label>`).join("")}</div>
+    <button class="btn pri" id="misAdd">Salva le misure</button></div>
+   ${M.length?`<div class="card"><div class="eyebrow">Storico misure</div><div class="list">${[...M].reverse().slice(0,30).map((x,i)=>`<div class="li"><div class="num" style="font-weight:700;width:64px">${x[0].slice(8)}/${x[0].slice(5,7)}</div><div class="grow muted num" style="font-size:12px">${MIS.filter(([k])=>x[1][k]!=null).map(([k,l,u])=>`${l} ${fmt(x[1][k],1)}${u==="%"?"%":""}`).join(" · ")}</div><button class="btn sm ghost danger" data-mdel="${M.length-1-i}" aria-label="Elimina">✕</button></div>`).join("")}</div></div>`:""}`;
+  v.appendChild(d);requestAnimationFrame(()=>{const cv=d.querySelector("#mch");lineChart(cv,pts.slice(-60));if(pts.length<2){const c=cv.getContext("2d");c.clearRect(0,0,cv.width,cv.height);c.fillStyle="#9a9aa3";c.font="13px Figtree,sans-serif";c.fillText("Registra almeno due misurazioni per vedere il grafico",10,90)}});
+  d.onclick=e=>{const m=e.target.closest("[data-mis]");if(m){ui.mis=m.dataset.mis;render();return}
+    const dl=e.target.closest("[data-mdel]");if(dl){if(dl.dataset.sure){M.splice(+dl.dataset.mdel,1);markDirty("storico");render()}else{dl.dataset.sure=1;dl.textContent="Sicuro?"}return}
+    if(e.target.id==="misAdd"){const o={};d.querySelectorAll("[data-mi]").forEach(i=>{const x=parseFloat(String(i.value).replace(",","."));if(x>0)o[i.dataset.mi]=x});
+      if(o.grasso==null&&o.collo&&o.vita){const p=S.profilo,bf=navy(p.sesso,p.altezza,o.collo,o.vita,o.fianchi||0);if(bf&&bf>2&&bf<70)o.grasso=Math.round(bf*10)/10}
+      if(!Object.keys(o).length){toast("Scrivi almeno una misura");return}
+      const t=today(),ex=M.find(x=>x[0]===t);if(ex)Object.assign(ex[1],o);else M.push([t,o]);M.sort((a,b)=>a[0]<b[0]?-1:1);markDirty("storico");toast(o.grasso!=null&&!d.querySelector('[data-mi="grasso"]').value?"Misure salvate · massa grassa "+fmt(o.grasso,1)+"%":"Misure salvate");render()}}}}
+
+/* ---------- dieta: copia i pasti di ieri ---------- */
+{const old=VIEWS.dieta;VIEWS.dieta=v=>{old(v);const d=ui.diaryDate,y=day(shift(d,-1));if(!Object.values(y.pasti||{}).some(a=>a.length))return;
+  const b=document.createElement("button");b.className="btn";b.style.cssText="width:100%;margin-top:12px";b.textContent="⧉ Copia i pasti del giorno prima";v.appendChild(b);
+  b.onclick=()=>{for(const m in y.pasti)(y.pasti[m]||[]).forEach(r=>addEntry(d,m,r.food,r.g));toast("Pasti copiati");render()}}}
+
+/* ---------- Oggi: allenamento del giorno dal programma ---------- */
+{const old=VIEWS.oggi;VIEWS.oggi=v=>{old(v);const btn=v.querySelector('[data-go^="allena"]');if(!btn)return;const card=btn.closest(".card");
+  if(!S.schede.length){btn.textContent="Crea con il Coach";btn.dataset.go="allena:coach";return}
+  const s=S.schede[0],j=nextDayIdx(s),g=s.giorni[j],prim=[...new Set(g.items.flatMap(it=>exMuscles(it.ex)[0]))];
+  card.innerHTML=`<div class="row" style="align-items:center"><div class="grow"><div class="eyebrow">Allenamento di oggi</div><div style="font-weight:700">${esc(g.nome)}</div><div class="muted" style="font-size:12px">${esc(s.nome)} · ${g.items.length} esercizi</div>
+    <div class="muted" style="font-size:12px;margin-top:4px">${prim.map(m=>MUS_NAMES[m]).join(" · ")}</div></div><div style="width:110px;flex:none">${muscleSVG(prim,[],false)}</div></div>
+    <button class="btn pri" style="width:100%;margin-top:8px" id="todayGo">▶ Inizia ${esc(g.nome.split(" · ")[0])}</button>`;
+  card.querySelector("#todayGo").onclick=()=>startSession(0,j)}}
+
+/* ---------- Altro: nuove voci ---------- */
+{const old=VIEWS.altro;VIEWS.altro=v=>{old(v);const sub=v.querySelector(".sub");if(sub)sub.textContent="G77 Fit 3.1 · by Simone Gamba";
+  const st=v.querySelector(".stack"),c=document.createElement("div");c.className="card tap";c.dataset.sub="coach";c.innerHTML=`<h3>✦ Coach</h3><div class="muted" style="font-size:13px">Scheda su misura per obiettivo, livello, giorni e tempo</div>`;
+  st.prepend(c);c.onclick=e=>{e.stopPropagation();setTab("allena","coach")};
+  const pr=v.querySelector('[data-sub="progressi"] .muted');if(pr)pr.textContent="Peso, misure del corpo e massa grassa con grafici"}}
+
+/* ---------- recupero: suono e vibrazione a fine timer ---------- */
+{const old=rest;rest=function(sec){old(sec);if(!sec)return;const el=$("#tmr");if(!el)return;const end0=Date.now()+sec*1000;let extra=0;
+  el.querySelector("#t15").addEventListener("click",()=>extra+=15000);
+  const iv=setInterval(()=>{if(!document.body.contains(el)){clearInterval(iv);if(Date.now()>=end0+extra-400){beep(1100,.25);setTimeout(()=>beep(1300,.3),300);vibe([200,100,200])}}},200)}}
+
+document.title="G77 Fit";
 
 window.G77Back=()=>{const gp=document.querySelector(".gp");if(gp){gp.querySelector("#gx").click();return "ok"}const sh=document.querySelector(".sheet");if(sh){sh.remove();return "ok"}
   if(ui.gSel){ui.gSel=null;render();return "ok"}if(sub){const parent={programmi:"allena",cardio:"allena",storico:"allena",guidati:"allena",sessione:"allena",diete:"dieta",dieta1:"dieta:diete",ricette:"dieta",analisi:"dieta",digiuno:"dieta"}[sub]||tab;const [a,b]=parent.split(":");setTab(a,b||null);return "ok"}

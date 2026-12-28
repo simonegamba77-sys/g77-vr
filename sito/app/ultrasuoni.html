@@ -114,49 +114,64 @@ const pad2 = n => String(n).padStart(2, "0");
 const AND = window.G77Android || null;
 
 // ---------- impostazioni (restano nel dispositivo)
-const S = Object.assign({latch: true, wf: 20000, vol: .6, bark: {f: 22000, dur: 1, thr: -28, cool: 10, mode: "warble"}, hearing: null, dog: null, gen: {f: 20000, f2: 24000, wave: "sine", mode: "cont", on: 300, off: 300, per: 2, dur: 0}, log: []},
+const S = Object.assign({latch: true, wf: 20000, vol: .6, bark: {f: 22000, dur: 1, thr: -28, cool: 10, mode: "hop"}, hearing: null, dog: null, gen: {f: 20000, f2: 24000, wave: "sine", mode: "cont", on: 300, off: 300, per: 2, dur: 0}, log: []},
   (() => { try { return JSON.parse(localStorage.getItem("g77us") || "{}"); } catch (e) { return {}; } })());
 const saveS = () => { try { localStorage.setItem("g77us", JSON.stringify(S)); } catch (e) {} };
 let _tt; function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(_tt); _tt = setTimeout(() => t.classList.remove("on"), 3000); }
 const haptic = () => { try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} };
 
-// ================================================================ MOTORE AUDIO
+// ================================================================ MOTORE AUDIO 2.0
+// Usa la frequenza REALE della scheda audio: niente conversioni che tagliano gli ultrasuoni.
 const A = {
-  ctx: null, sr: 48000, osc: null, env: null, master: null, an: null, timer: null, stopAt: 0, cfg: null, playing: false, onstop: null,
+  ctx: null, sr: 48000, osc: null, env: null, master: null, an: null, timer: null, stopAt: 0, cfg: null, playing: false, onstop: null, nodes: [],
   init() {
     if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return this.ctx; }
     const AC = window.AudioContext || window.webkitAudioContext; let c = null;
-    for (const r of [192000, 96000, 48000]) { try { c = new AC({sampleRate: r}); break; } catch (e) {} }
-    if (!c) c = new AC();
+    try { c = new AC({latencyHint: "interactive"}); } catch (e) { c = new AC(); }
     this.ctx = c; this.sr = c.sampleRate;
-    this.master = c.createGain(); this.master.gain.value = S.vol * .9;
+    this.master = c.createGain(); this.master.gain.value = this.gainFor(S.vol);
     this.an = c.createAnalyser(); this.an.fftSize = 8192; this.an.smoothingTimeConstant = .55;
     this.master.connect(this.an); this.an.connect(c.destination);
     if (c.state === "suspended") c.resume();
+    try { AND && AND.maxVolume && S.boost && AND.maxVolume(); } catch (e) {}
     return c;
   },
-  nyq() { return Math.floor((this.ctx ? this.sr : 48000) / 2 - 600); },
-  clamp(f) { const n = this.nyq(); if (f > n) { toast(`Il motore audio arriva al massimo a ${kHz(n)}: uso ${kHz(n)}.`); return n; } return Math.max(20, f); },
-  setVol(v) { S.vol = v; if (this.master) this.master.gain.setTargetAtTime(v * .9, this.ctx.currentTime, .03); },
-  // cfg: {f, f2, wave, mode: cont|pulse|sweep|warble|pattern, on, off, per, dur, pattern:[[onMs, offMs]...]}
+  gainFor(v) { return S.boost ? Math.min(1, v * 1.0) : v * .85; },   // potenza massima = 0 dBFS (il massimo possibile senza distorcere)
+  nyq() { return Math.floor((this.ctx ? this.sr : 48000) / 2 - 400); },
+  clamp(f) { const n = this.nyq(); if (f > n) { toast(`La tua scheda audio lavora a ${this.sr / 1000} kHz: arriva al massimo a ${kHz(n)}. Uso ${kHz(n)}.`); return n; } return Math.max(20, f); },
+  setVol(v) { S.vol = v; if (this.master) this.master.gain.setTargetAtTime(this.gainFor(v), this.ctx.currentTime, .03); },
+  // cfg: {f, f2, wave, mode: cont|pulse|sweep|warble|hop|bat|pattern|bird, on, off, per, dur, pattern, bird}
   start(cfg) {
     this.init(); this.stop(true); const c = this.ctx, t = c.currentTime + .02;
-    cfg = Object.assign({wave: "sine", mode: "cont", on: 300, off: 300, per: 2, dur: 0}, cfg); cfg.f = this.clamp(cfg.f); if (cfg.f2) cfg.f2 = Math.min(cfg.f2, this.nyq());
-    const o = c.createOscillator(), e = c.createGain(); o.type = cfg.wave; o.frequency.setValueAtTime(cfg.f, t); e.gain.setValueAtTime(0, t);
-    o.connect(e); e.connect(this.master); o.start(t); this.osc = o; this.env = e; this.cfg = cfg; this.playing = true; this.t0 = t; this.next = t;
-    const R = .006;   // salite e discese morbide: niente "clic" udibili
-    const pulse = (a, len) => { e.gain.setValueAtTime(0, a); e.gain.linearRampToValueAtTime(1, a + R); e.gain.setValueAtTime(1, a + Math.max(R, len - R)); e.gain.linearRampToValueAtTime(0, a + len); };
-    if (cfg.mode === "pattern") {
-      let a = t; for (const [onMs, offMs] of cfg.pattern) { pulse(a, onMs / 1000); a += (onMs + offMs) / 1000; }
-      this.stopAt = a + .05;
-    } else if (cfg.mode === "pulse") {
-      this.tick = () => { const now = c.currentTime; while (this.next < now + .35) { pulse(this.next, cfg.on / 1000); this.next += (cfg.on + cfg.off) / 1000; } };
+    cfg = Object.assign({wave: "sine", mode: "cont", on: 300, off: 300, per: 2, dur: 0}, cfg);
+    const e = c.createGain(); e.gain.setValueAtTime(0, t); e.connect(this.master); this.env = e; this.cfg = cfg; this.playing = true; this.t0 = t; this.next = t; this.nodes = [];
+    if (cfg.mode === "bird") {                       // suoni bioacustici udibili per uccelli e selvatici
+      e.gain.setValueAtTime(1, t); let k = 0;
+      this.tick = () => { const now = c.currentTime; while (this.next < now + .6) { const ty = cfg.bird === "mix" ? BIRDS_ROT[(k++ + Math.floor(Math.random() * 3)) % BIRDS_ROT.length] : cfg.bird; const len = birdCall(c, e, ty, this.next, this.nodes); this.next += len + (cfg.gap != null ? cfg.gap : .8 + Math.random() * 1.6); } };
     } else {
-      e.gain.linearRampToValueAtTime(1, t + .02);
-      if (cfg.mode === "sweep") { const lo = cfg.f, hi = cfg.f2 || cfg.f; let up = true;
-        this.tick = () => { const now = c.currentTime; while (this.next < now + .4) { const nx = this.next + cfg.per / 2; o.frequency.setValueAtTime(up ? lo : hi, this.next); o.frequency.linearRampToValueAtTime(up ? hi : lo, nx); up = !up; this.next = nx; } }; }
-      if (cfg.mode === "warble") { const lo = Math.min(cfg.f, cfg.f2 || cfg.f), hi = Math.max(cfg.f, cfg.f2 || cfg.f);
-        this.tick = () => { const now = c.currentTime; while (this.next < now + .3) { o.frequency.setTargetAtTime(lo + Math.random() * (hi - lo), this.next, .015); this.next += .08 + Math.random() * .14; } }; }
+      cfg.f = this.clamp(cfg.f); if (cfg.f2) cfg.f2 = Math.min(cfg.f2, this.nyq());
+      const o = c.createOscillator(); o.type = cfg.wave; o.frequency.setValueAtTime(cfg.f, t); o.connect(e); o.start(t); this.osc = o;
+      const R = .004;   // salite e discese morbide: niente "clic" udibili
+      const pulse = (a, len, g = 1) => { e.gain.setValueAtTime(0, a); e.gain.linearRampToValueAtTime(g, a + R); e.gain.setValueAtTime(g, a + Math.max(R, len - R)); e.gain.linearRampToValueAtTime(0, a + len); };
+      const lo = Math.min(cfg.f, cfg.f2 || cfg.f), hi = Math.max(cfg.f, cfg.f2 || cfg.f);
+      if (cfg.mode === "pattern") {
+        let a = t; for (const [onMs, offMs] of cfg.pattern) { pulse(a, onMs / 1000); a += (onMs + offMs) / 1000; }
+        this.stopAt = a + .05;
+      } else if (cfg.mode === "pulse") {
+        this.tick = () => { const now = c.currentTime; while (this.next < now + .35) { pulse(this.next, cfg.on / 1000); this.next += (cfg.on + cfg.off) / 1000; } };
+      } else if (cfg.mode === "hop") {               // salti casuali di frequenza: l'animale non si abitua
+        this.tick = () => { const now = c.currentTime; while (this.next < now + .35) { const len = .05 + Math.random() * .12; o.frequency.setValueAtTime(lo + Math.random() * (hi - lo), this.next); pulse(this.next, len); this.next += len + .01 + Math.random() * .05; } };
+      } else if (cfg.mode === "bat") {               // impulsi in discesa rapida come l'ecolocalizzazione dei pipistrelli (falene)
+        this.tick = () => { const now = c.currentTime; while (this.next < now + .35) { const n = 4 + Math.floor(Math.random() * 10), gap = .02 + Math.random() * .05; let a = this.next;
+          for (let i = 0; i < n; i++) { o.frequency.setValueAtTime(hi, a); o.frequency.exponentialRampToValueAtTime(lo, a + .006); pulse(a, .007); a += gap * (1 - i / (n * 1.6)); }
+          this.next = a + .15 + Math.random() * .4; } };
+      } else {
+        e.gain.linearRampToValueAtTime(1, t + .02);
+        if (cfg.mode === "sweep") { let up = true;
+          this.tick = () => { const now = c.currentTime; while (this.next < now + .4) { const nx = this.next + cfg.per / 2; o.frequency.setValueAtTime(up ? lo : hi, this.next); o.frequency.linearRampToValueAtTime(up ? hi : lo, nx); up = !up; this.next = nx; } }; }
+        if (cfg.mode === "warble") {
+          this.tick = () => { const now = c.currentTime; while (this.next < now + .3) { o.frequency.setTargetAtTime(lo + Math.random() * (hi - lo), this.next, .012); this.next += .06 + Math.random() * .12; } }; }
+      }
     }
     if (cfg.dur > 0) this.stopAt = t + cfg.dur;
     if (cfg.mode !== "pattern" && !(cfg.dur > 0)) this.stopAt = 0;
@@ -165,13 +180,40 @@ const A = {
   },
   stop(silent) {
     clearInterval(this.timer); this.timer = null; this.tick = null;
-    if (this.osc) { const c = this.ctx, t = c.currentTime, e = this.env, o = this.osc; e.gain.cancelScheduledValues(t); e.gain.setValueAtTime(e.gain.value, t); e.gain.linearRampToValueAtTime(0, t + .015); try { o.stop(t + .05); } catch (x) {} }
-    this.osc = null; this.env = null; const was = this.playing; this.playing = false;
+    if (this.env) { const c = this.ctx, t = c.currentTime, e = this.env, o = this.osc, ns = this.nodes; e.gain.cancelScheduledValues(t); e.gain.setValueAtTime(e.gain.value, t); e.gain.linearRampToValueAtTime(0, t + .015);
+      try { o && o.stop(t + .05); } catch (x) {} ns.forEach(n => { try { n.stop(t + .05); } catch (x) {} }); setTimeout(() => { try { e.disconnect(); } catch (x) {} }, 200); }
+    this.osc = null; this.env = null; this.nodes = []; const was = this.playing; this.playing = false;
     if (was && !silent && this.onstop) { const f = this.onstop; this.onstop = null; f(); }
     if (was) paintPlay();
   },
   freq() { return this.osc ? this.osc.frequency.value : 0; }
 };
+
+// ---------- sintesi di richiami d'allarme e predatori (udibili, 0,5 – 8 kHz)
+const BIRDS_ROT = ["rapace", "allarme", "corvo", "falco", "gabbiano"];
+const BIRD_NAMES = {rapace: "Grido di poiana", falco: "Falco pellegrino", allarme: "Allarme / soccorso", corvo: "Corvo", gabbiano: "Gabbiano d'allarme", sparo: "Botto (scaccia-cinghiali)", cane: "Abbaio di cane"};
+let _noise = null;
+function noiseBuf(c) { if (_noise && _noise.sampleRate === c.sampleRate) return _noise; const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return _noise = b; }
+function tone(c, out, nodes, a, len, f0, f1, type = "sine", vol = .8, vib = 0, vibHz = 0, bp = 0) {
+  const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, a); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), a + len);
+  if (vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = vibHz; lg.gain.value = vib; l.connect(lg); lg.connect(o.frequency); l.start(a); l.stop(a + len + .05); nodes.push(l); }
+  g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(vol, a + Math.min(.03, len / 4)); g.gain.setValueAtTime(vol, a + len * .7); g.gain.linearRampToValueAtTime(0, a + len);
+  let n = o; if (bp) { const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = bp; f.Q.value = 1.2; o.connect(f); n = f; }
+  n.connect(g); g.connect(out); o.start(a); o.stop(a + len + .05); nodes.push(o);
+}
+function noiseHit(c, out, nodes, a, len, fc, vol = 1) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = noiseBuf(c); f.type = "lowpass"; f.frequency.value = fc;
+  g.gain.setValueAtTime(vol, a); g.gain.exponentialRampToValueAtTime(.001, a + len); s.connect(f); f.connect(g); g.connect(out); s.start(a); s.stop(a + len + .05); nodes.push(s); }
+function birdCall(c, out, type, a, nodes) {
+  const r = (x, y) => x + Math.random() * (y - x);
+  if (type === "rapace") { let t = a; const n = 1 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) { const l = r(.9, 1.4); tone(c, out, nodes, t, l, r(3000, 3400), r(1700, 2100), "sawtooth", .45, 90, 28, 2600); tone(c, out, nodes, t, l, r(3000, 3400) * 2, 3800, "sine", .15, 120, 28); t += l + r(.25, .5); } return t - a; }
+  if (type === "falco") { let t = a; const n = 5 + Math.floor(Math.random() * 5); for (let i = 0; i < n; i++) { tone(c, out, nodes, t, .14, r(2700, 3000), r(2300, 2500), "sawtooth", .4, 0, 0, 2700); t += .19; } return t - a; }
+  if (type === "allarme") { let t = a; const n = 6 + Math.floor(Math.random() * 8); for (let i = 0; i < n; i++) { const l = r(.05, .09); tone(c, out, nodes, t, l, r(4200, 6500), r(2500, 3200), "sine", .7); t += l + r(.04, .09); } return t - a; }
+  if (type === "corvo") { let t = a; const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const l = r(.28, .42); tone(c, out, nodes, t, l, r(650, 800), r(520, 600), "sawtooth", .55, 60, 55, 1400); noiseHit(c, out, nodes, t, l, 2500, .18); t += l + r(.15, .3); } return t - a; }
+  if (type === "gabbiano") { let t = a; tone(c, out, nodes, t, .5, 1600, 2600, "sawtooth", .35, 40, 12, 2200); t += .6; for (let i = 0; i < 5; i++) { tone(c, out, nodes, t, .16, 2400, 1900, "sawtooth", .35, 0, 0, 2200); t += .21; } return t - a; }
+  if (type === "sparo") { noiseHit(c, out, nodes, a, .9, 1800, 1); tone(c, out, nodes, a, .25, 120, 40, "sine", 1); return 1; }
+  if (type === "cane") { let t = a; const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { tone(c, out, nodes, t, .16, r(500, 650), r(380, 450), "sawtooth", .6, 0, 0, 900); noiseHit(c, out, nodes, t, .14, 3000, .3); t += r(.25, .4); } return t - a; }
+  return .5;
+}
 
 // ---------- spettro in tempo reale
 const specs = new Set();
@@ -191,7 +233,7 @@ function drawSpec(cv) {
   for (let x = 8; x < W - 8; x += 2) { const f = (x - 8) / (W - 16) * maxF, i = Math.min(n - 1, Math.round(f / binHz)); let m = -140; for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) m = Math.max(m, d[j]);
     const y = H - 22 - (H - 42) * Math.max(0, Math.min(1, (m + 110) / 90)); g.lineTo(x, y); }
   g.lineTo(W - 8, H - 22); g.closePath(); g.fillStyle = grad; g.fill();
-  if (A.playing) { const f = A.freq(); g.strokeStyle = "#ffd60a"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(fx(f), 18); g.lineTo(fx(f), H - 22); g.stroke(); g.setLineDash([]); g.fillStyle = "#ffd60a"; g.textAlign = f > maxF * .8 ? "right" : "left"; g.fillText(kHz(Math.round(f)), fx(f) + (f > maxF * .8 ? -6 : 6), 30); }
+  if (A.playing && A.osc) { const f = A.freq(); g.strokeStyle = "#ffd60a"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(fx(f), 18); g.lineTo(fx(f), H - 22); g.stroke(); g.setLineDash([]); g.fillStyle = "#ffd60a"; g.textAlign = f > maxF * .8 ? "right" : "left"; g.fillText(kHz(Math.round(f)), fx(f) + (f > maxF * .8 ? -6 : 6), 30); }
 }
 (function loop() { for (const cv of specs) if (cv.isConnected) drawSpec(cv); else specs.delete(cv); requestAnimationFrame(loop); })();
 const spec = () => `<canvas class="spec"></canvas>`;
@@ -208,13 +250,13 @@ const IC = {
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',
   stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>'
 };
-const PAGES = [["cane", "Fischietto", "Addestramento del cane", "#30d158"], ["abbaio", "Antiabbaio", "Dissuasore e ascolto automatico", "#ff9f0a"], ["animali", "Animali", "Cani, gatti, roditori, insetti", "#64d2ff"],
+const PAGES = [["cane", "Fischietto", "Addestramento del cane", "#30d158"], ["abbaio", "Antiabbaio", "Dissuasore e ascolto automatico", "#ff9f0a"], ["animali", "Animali", "Mammiferi, uccelli, insetti, Sentinella", "#64d2ff"],
   ["libero", "Generatore", "Frequenza libera", "#5e5ce6"], ["test", "Test", "Udito, cane e dispositivo", "#ff375f"], ["guida", "Guida", "Uso corretto e sicurezza", "#8e8e93"]];
 let page = "cane";
 function shell() {
-  $("#side").innerHTML = `<div class="brand"><img src="${ICON}" alt=""><div><b>G77 Ultrasuoni</b><span>Specifico per cani</span></div></div>` +
+  $("#side").innerHTML = `<div class="brand"><img src="${ICON}" alt=""><div><b>G77 Ultrasuoni</b><span>Cani, animali e uccelli</span></div></div>` +
     PAGES.map(([k, t, s, c]) => `<div class="nv" data-k="${k}" onclick="${onP(() => go(k))}"><i style="background:${c}">${IC[k]}</i><div>${t}<div class="tiny muted">${s}</div></div></div>`).join("") +
-    `<div class="foot">G77 Corp · G77 Ultrasuoni 1.1<br>by G77 Simone Gamba</div>`;
+    `<div class="foot">G77 Corp · G77 Ultrasuoni 2.0<br>by G77 Simone Gamba</div>`;
   $("#tabbar").innerHTML = PAGES.filter(p => p[0] !== "guida").map(([k, t]) => `<button data-k="${k}" onclick="${onP(() => go(k))}">${IC[k]}<span>${t}</span></button>`).join("");
 }
 function go(k) {
@@ -242,7 +284,7 @@ P.cane = () => {
    <div><div class="muted small">Frequenza del fischietto</div><div class="big" id="wfv">${(S.wf / 1000).toFixed(1).replace(".", ",")}<span class="unit">kHz</span></div>
    <input type="range" min="12000" max="${mx}" step="100" value="${Math.min(S.wf, mx)}" oninput="${on((e, el) => { S.wf = +el.value; $("#wfv").innerHTML = (S.wf / 1000).toFixed(1).replace(".", ",") + '<span class="unit">kHz</span>'; if (A.playing && curBtn === "pbw") A.osc.frequency.setTargetAtTime(S.wf, A.ctx.currentTime, .01); saveS(); })}">
    <div class="chips" style="margin-top:10px">${presets.map(f => `<button class="chip ${S.wf === f ? "on" : ""}" ${f > n ? "disabled style='opacity:.35'" : ""} onclick="${on(() => { S.wf = f; saveS(); go("cane"); })}">${kHz(f)}</button>`).join("")}${S.dog ? `<button class="chip" style="background:#30d158;color:#000" onclick="${on(() => { S.wf = S.dog; saveS(); go("cane"); })}">🐶 ${kHz(S.dog)} (dal test)</button>` : ""}</div>
-   ${volCtl()}</div></div>${spec()}</div>
+   ${volCtl()}${boostCtl()}</div></div>${spec()}</div>
   <div class="card"><h3>Comandi</h3><p class="muted small" style="margin-top:0">Ogni comando ha il suo ritmo: usa sempre lo stesso per lo stesso comando.</p>
    <div class="cmd">${CMDS.map(([t, d, pt], i) => `<button class="cbtn" data-play="cmd${i}" onclick="${on(() => { haptic(); curBtn = "cmd" + i; A.start({f: S.wf, mode: "pattern", pattern: pt}); paintPlay(); })}"><b>${t}</b><span>${d}</span><div class="pt">${pt.map(([a, b]) => `<i style="width:${Math.max(6, a / 25)}px;margin-right:${b / 25}px"></i>`).join("")}</div></button>`).join("")}</div></div>
   <div class="card"><h3>Come insegnare il fischio (3 passi)</h3>
@@ -267,8 +309,8 @@ P.abbaio = () => {
   <div class="grid2"><div class="card"><h3>Dissuasore manuale</h3><div class="hero">${playBtn("pbb", "Emetti " + B.dur + " s")}</div>
     <label class="fld"><span>Frequenza <b id="bfv">${kHz(B.f)}</b></span><input type="range" min="16000" max="${Math.min(30000, n)}" step="250" value="${Math.min(B.f, n)}" oninput="${on((e, el) => { B.f = +el.value; $("#bfv").textContent = kHz(B.f); saveS(); })}"></label>
     <label class="fld"><span>Durata del suono <b id="bdv">${B.dur} s</b></span><input type="range" min="0.3" max="3" step="0.1" value="${B.dur}" oninput="${on((e, el) => { B.dur = +el.value; $("#bdv").textContent = B.dur.toFixed(1).replace(".", ",") + " s"; saveS(); })}"></label>
-    <div class="seg">${[["warble", "Variabile"], ["pulse", "A impulsi"], ["cont", "Continuo"]].map(([k, l]) => `<button class="${B.mode === k ? "on" : ""}" onclick="${on(() => { B.mode = k; saveS(); go("abbaio"); })}">${l}</button>`).join("")}</div>
-    <p class="tiny muted">«Variabile» cambia continuamente tono: il cane si abitua molto più lentamente.</p>${volCtl()}</div>
+    <div class="seg">${[["hop", "Salti casuali"], ["warble", "Variabile"], ["pulse", "A impulsi"], ["cont", "Continuo"]].map(([k, l]) => `<button class="${B.mode === k ? "on" : ""}" onclick="${on(() => { B.mode = k; saveS(); go("abbaio"); })}">${l}</button>`).join("")}</div>
+    <p class="tiny muted">«Salti casuali» e «Variabile» cambiano tono di continuo: il cane si abitua molto più lentamente.</p>${volCtl()}${boostCtl()}</div>
    <div class="card"><h3>Ascolto automatico</h3><p class="muted small" style="margin-top:0">Il microfono ascolta: quando il cane abbaia parte un suono breve, poi una pausa obbligatoria.</p>
     <div class="row" style="margin:8px 0 12px"><button class="btn ${mic.stream ? "r" : "g"}" id="micbtn" onclick="${on(toggleMic)}">${mic.stream ? "■ Ferma l'ascolto" : "🎙 Avvia l'ascolto"}</button><span class="pill ${mic.stream ? "ok" : ""}" id="micst" style="${mic.stream ? "" : "background:rgba(118,118,128,.2)"}">${mic.stream ? "In ascolto…" : "Spento"}</span></div>
     <div class="muted tiny">Livello del suono (la riga bianca è la soglia)</div><div class="meter" style="margin:6px 0 12px"><i id="mlev" style="width:0"></i><b id="mthr" style="left:${(B.thr + 70) / 65 * 100}%"></b></div>
@@ -304,23 +346,99 @@ async function toggleMic() {
   } catch (e) { modalBox("Microfono non disponibile", "Non riesco a usare il microfono qui. Controlla di aver dato il permesso al microfono. Nella versione online dentro Claude il microfono è bloccato: usa il file HTML, l'exe o l'app per telefono. Il dissuasore manuale funziona ovunque."); }
 }
 
-// ------------------------------------------------------------------ ANIMALI
-const ANIMALS = [
-  ["🐕", "Cane · addestramento", "16 – 22 kHz", 18000, 22000, "pulse", "ok", "Funziona", "I cani sentono fino a circa 45 kHz. Il fischietto ad alta frequenza è usato da decenni per il richiamo, se associato al premio."],
-  ["🐕", "Cane · dissuasore abbaio", "20 – 25 kHz", 21000, 24500, "warble", "ok", "Funziona, con limiti", "Interrompe l'abbaio per qualche secondo. Molti cani si abituano in poche settimane se non c'è anche l'addestramento."],
-  ["🦮", "Cane in passeggiata (avvicinamento)", "22 – 25 kHz", 22000, 25000, "warble", "mid", "Variabile", "Può distrarre un cane che si avvicina, ma non fermerà un cane aggressivo: non affidare la tua sicurezza agli ultrasuoni."],
-  ["🐈", "Gatto (giardino, divano)", "20 – 30 kHz", 22000, 28000, "warble", "mid", "Variabile", "I gatti sentono fino a circa 64 kHz. Alcuni si allontanano, altri si abituano. Meglio abbinarlo ad altri deterrenti."],
-  ["🐀", "Topi e ratti", "30 – 50 kHz", 30000, 45000, "warble", "mid", "Dubbia", "Effetto di breve durata: dopo pochi giorni si abituano. Servono altoparlanti speciali, quelli normali non arrivano a queste frequenze."],
-  ["🦔", "Talpe e arvicole", "—", 22000, 26000, "pulse", "no", "Non funziona", "Gli ultrasuoni nell'aria non attraversano il terreno: sotto terra non arrivano."],
-  ["🦟", "Zanzare", "15 – 20 kHz", 15000, 19000, "warble", "no", "Non funziona", "Diversi studi scientifici hanno dimostrato che gli ultrasuoni non allontanano le zanzare. Usa zanzariere e repellenti."],
-  ["🪳", "Scarafaggi, mosche, formiche", "—", 20000, 25000, "warble", "no", "Non funziona", "Non ci sono prove che funzioni. Meglio pulizia, sigillare le fessure ed esche."],
-  ["🐦", "Piccioni e uccelli", "—", 20000, 22000, "pulse", "no", "Non funziona", "Gli uccelli non sentono gli ultrasuoni (arrivano a circa 8-10 kHz): servono altri metodi."]
+// ------------------------------------------------------------------ ANIMALI 2.0
+// [emoji, nome, intervallo, f, f2, modalità, efficacia(ok|mid|no), etichetta, descrizione, extra]
+const ACATS = [
+ ["Cani e gatti", [
+  ["🐕", "Cane · richiamo e addestramento", "16 – 22 kHz", 18000, 22000, "pulse", "ok", "Funziona", "I cani sentono fino a circa 45 kHz. Il fischio ad alta frequenza, associato al premio, è usato da decenni."],
+  ["🐕", "Cane · dissuasore abbaio", "20 – 25 kHz", 21000, 24500, "hop", "ok", "Funziona, con limiti", "Interrompe l'abbaio per qualche secondo. I salti di frequenza rallentano l'abitudine, ma serve anche l'addestramento."],
+  ["🦮", "Cane che si avvicina", "22 – 25 kHz", 22000, 25000, "hop", "mid", "Variabile", "Può distrarre un cane curioso, non ferma un cane aggressivo: non affidare la tua sicurezza agli ultrasuoni."],
+  ["🐈", "Gatti in giardino / sul divano", "20 – 30 kHz", 21000, 30000, "hop", "mid", "Variabile", "I gatti sentono fino a circa 64 kHz. Molti si allontanano, alcuni si abituano: usa la Sentinella a intervalli casuali."]]],
+ ["Roditori e piccoli mammiferi", [
+  ["🐀", "Topi e ratti", "20 – 50 kHz", 20000, 45000, "hop", "mid", "Breve durata", "Sentono benissimo gli ultrasuoni ma si abituano in pochi giorni. Sopra i 24 kHz servono scheda audio a 96/192 kHz e un tweeter adatto."],
+  ["🦦", "Faine e martore (auto, sottotetti)", "13 – 25 kHz", 13000, 24000, "hop", "mid", "Variabile", "È la fascia dei dissuasori per auto in commercio. Funziona meglio con suoni che cambiano spesso e brevi pause."],
+  ["🦊", "Volpi e ricci in giardino", "15 – 25 kHz", 15000, 24000, "hop", "mid", "Variabile", "Sentono gli ultrasuoni. Effetto spesso temporaneo: alterna con i suoni udibili della sezione Selvatici."],
+  ["🦔", "Talpe e arvicole", "—", 0, 0, "", "no", "Non funziona", "Gli ultrasuoni nell'aria non entrano nel terreno. Servono barriere, trappole o un esperto."]]],
+ ["Uccelli (suoni udibili)", [
+  ["🕊️", "Piccioni e tortore", "1 – 6 kHz udibile", 0, 0, "bird", "ok", "Funziona per un po'", "Gli uccelli NON sentono gli ultrasuoni (arrivano a 8-10 kHz). Funzionano i richiami d'allarme e i versi dei predatori: il programma li alterna a caso perché si abituano in fretta.", {bird: "mix"}],
+  ["🐦", "Storni e passeri", "2 – 7 kHz udibile", 0, 0, "bird", "ok", "Funziona per un po'", "Il segnale d'allarme di soccorso fa fuggire lo stormo. Alterna con il falco e cambia orari con la Sentinella.", {bird: "allarme"}],
+  ["🐦‍⬛", "Corvi, gazze, cornacchie", "0,5 – 3 kHz udibile", 0, 0, "bird", "mid", "Variabile", "Sono intelligenti e si abituano presto: usa il verso del rapace alternato al richiamo dei corvi.", {bird: "rapace"}],
+  ["🦅", "Gabbiani", "1,5 – 3 kHz udibile", 0, 0, "bird", "mid", "Variabile", "Grida d'allarme del gabbiano e falco pellegrino. Nei porti e nei tetti si usano a intervalli casuali.", {bird: "gabbiano"}],
+  ["🦉", "Verso del falco pellegrino", "2 – 3 kHz udibile", 0, 0, "bird", "mid", "Variabile", "Il richiamo ripetuto del falco spaventa piccioni e storni. Da solo dura poco: meglio nel mix.", {bird: "falco"}]]],
+ ["Selvatici (cinghiali, caprioli)", [
+  ["🐗", "Cinghiali e caprioli", "udibile + 15 – 25 kHz", 15000, 24000, "bird", "mid", "Variabile", "Botti, abbai e grida alternati a caso, come i dissuasori per campi. Si abituano se il suono è sempre uguale.", {bird: "mixsel"}]]],
+ ["Insetti", [
+  ["🦋", "Falene e tarme (sentono i pipistrelli)", "20 – 50 kHz", 22000, 45000, "bat", "mid", "Solo alcune specie", "Molte falene hanno un «orecchio» per sfuggire ai pipistrelli: gli impulsi tipo ecolocalizzazione le fanno deviare. Servono frequenze sopra i 25 kHz e un tweeter adatto."],
+  ["🦗", "Grilli e cavallette", "10 – 25 kHz", 12000, 24000, "hop", "mid", "Dubbia", "Sentono queste frequenze ma non c'è prova che si allontanino in modo duraturo."],
+  ["🦟", "Zanzare", "—", 0, 0, "", "no", "Non funziona", "Gli studi scientifici dimostrano che gli ultrasuoni non allontanano le zanzare (le femmine che pungono non li sentono). Usa zanzariere, ventilatore e repellenti."],
+  ["🪳", "Scarafaggi, mosche, formiche, cimici", "—", 0, 0, "", "no", "Non funziona", "Nessuna prova scientifica. Meglio pulizia, sigillare le fessure, esche e trappole."]]]
 ];
-P.animali = () => head("Animali", "Frequenze per ogni animale, con l'efficacia reale. Il programma è specifico per i cani: per gli altri animali ti dico onestamente cosa funziona.") +
-  `<div class="stack"><div class="card">${spec()}<div style="margin-top:10px">${volCtl()}</div></div>
-  <div class="grid2">${ANIMALS.map(([em, n, r, f, f2, mode, cl, ef, d], i) => `<div class="card"><div class="ani"><div class="em">${em}</div><div style="flex:1;min-width:0"><div class="row"><b style="font-size:16px">${esc(n)}</b><span class="sp"></span><span class="pill ${cl}">${esc(ef)}</span></div>
-   <div class="small" style="color:#64d2ff;margin:2px 0 6px">${esc(r)}</div><div class="small muted">${esc(d)}</div>
-   <div class="row" style="margin-top:10px"><button class="btn sm ${cl === "no" ? "" : "g"}" data-play="an${i}" onclick="${on(() => toggle("an" + i, () => ({f, f2, mode, on: 200, off: 200, dur: 60})))}">▶ Prova (max 60 s)</button>${f > A.nyq() ? `<span class="tiny muted">Il tuo dispositivo arriva a ${kHz(A.nyq())}</span>` : ""}</div></div></div></div>`).join("")}</div></div>`;
+const BIRD_MIX = {mixsel: ["sparo", "cane", "rapace", "allarme"]};
+let aCat = 0;
+const animCfg = (x, dur = 60) => { const [, , , f, f2, mode, , , , ex] = x; if (mode === "bird") { if (ex.bird === "mixsel") return {mode: "bird", bird: "mixsel", dur}; return {mode: "bird", bird: ex.bird, dur}; } return {f, f2, mode, on: 180, off: 160, dur}; };
+P.animali = () => { const cat = ACATS[aCat], n = A.nyq();
+  return head("Animali", "Frequenze e suoni per ogni animale, con l'efficacia reale. Ultrasuoni dove gli animali li sentono, suoni d'allarme udibili per gli uccelli.") +
+  `<div class="stack"><div class="card"><div class="chips">${ACATS.map(([t], i) => `<button class="chip ${i === aCat ? "on" : ""}" onclick="${on(() => { aCat = i; go("animali"); })}">${esc(t)}</button>`).join("")}</div>
+   <div style="margin-top:12px">${spec()}</div><div class="grid2" style="margin-top:6px"><div>${volCtl()}</div><div>${boostCtl()}</div></div>
+   <div class="tiny muted">La tua scheda audio: <b style="color:#fff">${A.ctx ? A.sr / 1000 + " kHz" : "—"}</b> · ultrasuoni fino a <b style="color:#30d158">${kHz(n)}</b>${A.ctx && A.sr <= 48000 ? " · per andare oltre: Windows › Impostazioni audio › Proprietà dispositivo › Formato 24 bit 96000 o 192000 Hz" : ""}</div></div>
+  ${sentCard()}
+  <div class="grid2">${cat[1].map((x, i) => { const [em, nm, r, f, f2, mode, cl, ef, d, ex] = x, id = "an" + aCat + "_" + i, over = mode && mode !== "bird" && f > n;
+   return `<div class="card"><div class="ani"><div class="em">${em}</div><div style="flex:1;min-width:0"><div class="row"><b style="font-size:16px">${esc(nm)}</b><span class="sp"></span><span class="pill ${cl}">${esc(ef)}</span></div>
+   <div class="small" style="color:${mode === "bird" ? "#ffd60a" : "#64d2ff"};margin:2px 0 6px">${esc(r)}${mode && mode !== "bird" ? " · " + ({hop: "salti casuali", bat: "impulsi tipo pipistrello", pulse: "impulsi", warble: "tono variabile"}[mode] || "") : ""}</div><div class="small muted">${esc(d)}</div>
+   ${mode ? `<div class="row" style="margin-top:10px"><button class="btn sm g" data-play="${id}" onclick="${on(() => toggle(id, () => animCfg(x)))}">▶ Prova 60 s</button><button class="btn sm" onclick="${on(() => sentStart(x))}">⏱ Sentinella</button>${over ? `<span class="tiny" style="color:#ff9f0a">Parte sopra il tuo limite: suonerà fino a ${kHz(n)}</span>` : ""}</div>` : ""}</div></div></div>`; }).join("")}</div>
+  <div class="card warn"><h3 style="color:#ff9f0a">Per avere risultati</h3><div class="small">• Gli animali si abituano ai suoni sempre uguali: usa la <b>Sentinella</b>, che suona a intervalli casuali, e cambia suono ogni tanto.<br>• Il volume conta: altoparlante rivolto verso la zona, niente ostacoli (gli ultrasuoni non passano muri e tende).<br>• Uccelli e insetti non sentono gli ultrasuoni come i mammiferi: per gli uccelli usa i suoni udibili, per gli insetti volanti i metodi fisici.<br>• Non usarlo su animali di casa altrui, in gabbia o che non possono allontanarsi, e mai su pipistrelli e specie protette.</div></div></div>`; };
+AFTER.animali = () => paintSent();
+
+// ---------- potenza massima
+const boostCtl = () => `<label class="fld"><span>Potenza massima <b>${S.boost ? "attiva" : "spenta"}</b></span><div class="seg">${[[0, "Normale"], [1, "Massima (0 dB)"]].map(([k, l]) => `<button class="${+!!S.boost === k ? "on" : ""}" onclick="${on(() => { S.boost = !!k; saveS(); A.setVol(S.vol); go(page); })}">${l}</button>`).join("")}</div></label>`;
+
+// ---------- SENTINELLA: suoni a intervalli casuali per ore (giardino, balcone, sottotetto)
+const SN = {on: false, x: null, until: 0, nextAt: 0, t: null, count: 0};
+S.sent = Object.assign({burst: 10, min: 30, max: 120, hours: 2}, S.sent || {});
+function sentCard() { const s = S.sent;
+  return `<div class="card" id="sentc"><div class="row"><h3 style="margin:0">⏱ Sentinella</h3><span class="sp"></span><span class="pill" id="sentst" style="background:rgba(118,118,128,.2)">Spenta</span></div>
+   <p class="muted small" style="margin:4px 0 6px">Suona per qualche secondo, poi aspetta un tempo casuale e ricomincia, per ore. È il modo in cui lavorano i dissuasori da giardino: gli animali si abituano molto meno.</p>
+   <div class="grid2"><label class="fld"><span>Durata di ogni suono <b id="sv1">${s.burst} s</b></span><input type="range" min="3" max="30" value="${s.burst}" oninput="${on((e, el) => { s.burst = +el.value; $("#sv1").textContent = s.burst + " s"; saveS(); })}"></label>
+    <label class="fld"><span>Pausa casuale <b id="sv2">${s.min}–${s.max} s</b></span><input type="range" min="10" max="600" step="10" value="${s.max}" oninput="${on((e, el) => { s.max = +el.value; s.min = Math.max(10, Math.round(s.max / 4)); $("#sv2").textContent = s.min + "–" + s.max + " s"; saveS(); })}"></label>
+    <label class="fld"><span>Per quanto tempo <b id="sv3">${s.hours} ore</b></span><input type="range" min="0.5" max="12" step="0.5" value="${s.hours}" oninput="${on((e, el) => { s.hours = +el.value; $("#sv3").textContent = String(s.hours).replace(".", ",") + " ore"; saveS(); })}"></label>
+    <div class="row" style="align-items:flex-end"><button class="btn r" id="sentx" style="display:none" onclick="${on(sentStop)}">■ Ferma la Sentinella</button><span class="tiny muted" id="sentinfo">Premi «⏱ Sentinella» su un animale.</span></div></div></div>`; }
+function sentStart(x) { haptic(); sentStop(true); A.init(); SN.on = true; SN.x = x; SN.until = Date.now() + S.sent.hours * 3600e3; SN.count = 0; sentFire(); toast("Sentinella avviata: " + x[1]); }
+function sentFire() { if (!SN.on) return; if (Date.now() > SN.until) { sentStop(); toast("Sentinella terminata"); return; }
+  curBtn = "sent"; A.onstop = null; A.start(animCfg(SN.x, S.sent.burst)); SN.count++;
+  const wait = (S.sent.burst + S.sent.min + Math.random() * (S.sent.max - S.sent.min)) * 1000; SN.nextAt = Date.now() + wait; clearTimeout(SN.t); SN.t = setTimeout(sentFire, wait); paintSent(); }
+function sentStop(silent) { clearTimeout(SN.t); const was = SN.on; SN.on = false; if (curBtn === "sent" && A.playing) A.stop(); paintSent(); if (was && !silent) toast("Sentinella fermata"); }
+function paintSent() { const st = $("#sentst"), x = $("#sentx"), inf = $("#sentinfo"); if (!st) return;
+  if (SN.on) { st.className = "pill ok"; st.style.background = ""; x.style.display = ""; const left = Math.max(0, Math.round((SN.nextAt - Date.now()) / 1000));
+    st.textContent = A.playing && curBtn === "sent" ? "Sta suonando" : "Prossimo tra " + left + " s"; inf.textContent = `${SN.x[1]} · ${SN.count} suoni · fine alle ${new Date(SN.until).toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"})}`; }
+  else { st.className = "pill"; st.style.background = "rgba(118,118,128,.2)"; st.textContent = "Spenta"; x.style.display = "none"; inf.textContent = "Premi «⏱ Sentinella» su un animale."; } }
+setInterval(paintSent, 1000);
+
+// estensione: mix selvatici (botti, abbai, rapaci) per la modalità "bird"
+{ const _bc = birdCall; birdCall = function (c, out, type, a, nodes) { if (type === "mixsel") type = BIRD_MIX.mixsel[Math.floor(Math.random() * 4)]; return _bc(c, out, type, a, nodes); }; }
+
+// ------------------------------------------------------------------ VERIFICA REALE DELL'ALTOPARLANTE (con il microfono)
+// Suona ogni frequenza e la ascolta con il microfono: dice cosa esce DAVVERO dal tuo dispositivo.
+const VT = {run: false, res: S.vt || null};
+async function speakerTest() {
+  if (VT.run) { VT.run = false; return; }
+  let st; try { st = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}}); }
+  catch (e) { modalBox("Microfono non disponibile", "Serve il permesso del microfono per ascoltare cosa esce dall'altoparlante. Nella versione dentro Claude il microfono è bloccato: usa il file HTML, l'exe o l'app per telefono."); return; }
+  A.init(); VT.run = true; const c = A.ctx, src = c.createMediaStreamSource(st), an = c.createAnalyser(); an.fftSize = 8192; an.smoothingTimeConstant = 0; src.connect(an);
+  const fb = new Float32Array(an.frequencyBinCount), bin = c.sampleRate / an.fftSize, top = Math.min(A.nyq(), 30000), steps = [];
+  for (let f = 14000; f <= top; f += 1000) steps.push(f);
+  const measure = async (f, ms) => { let best = -200; const t0 = performance.now(); while (performance.now() - t0 < ms) { await new Promise(r => setTimeout(r, 40)); an.getFloatFrequencyData(fb); const i = Math.round(f / bin); for (let j = i - 2; j <= i + 2; j++) best = Math.max(best, fb[j] ?? -200); } return best; };
+  const setT = (id, t) => { const e = $(id); if (e) e.textContent = t; }, setB = (t, cl) => { const e = $("#vtb"); if (e) { e.textContent = t; e.className = cl; } }; setB("■ Ferma", "btn r"); const res = [];
+  for (const f of steps) { if (!VT.run) break; setT("#vtst", "Misuro " + kHz(f) + "…");
+    const floor = await measure(f, 300); curBtn = "vt"; A.start({f, mode: "cont", dur: .9}); await new Promise(r => setTimeout(r, 150)); const sig = await measure(f, 600); A.stop(true);
+    res.push([f, Math.max(-20, Math.min(60, Math.round(Math.max(sig, -130) - Math.max(floor, -130))))]); { const o = $("#vtres"); if (o) o.innerHTML = vtHtml(res); else VT.run = false; } await new Promise(r => setTimeout(r, 120)); }
+  st.getTracks().forEach(t => t.stop()); src.disconnect(); VT.run = false; setB("▶ Verifica di nuovo", "btn g");
+  if (res.length) { S.vt = res; VT.res = res; saveS(); const okF = res.filter(r => r[1] >= 10).map(r => r[0]); setT("#vtst", okF.length ? "Il tuo altoparlante emette davvero fino a " + kHz(Math.max(...okF)) : "Nessun ultrasuono rilevato: alza il volume o avvicina il telefono al microfono."); paintPlay(); }
+}
+const vtHtml = res => res.map(([f, d]) => { const p = Math.max(0, Math.min(100, d * 2.5)), c = d >= 15 ? "#30d158" : d >= 8 ? "#ffd60a" : "#ff453a";
+  return `<div class="row small" style="gap:8px;margin:3px 0"><span class="mono" style="width:66px">${kHz(f)}</span><div class="meter" style="flex:1;height:10px"><i style="width:${p}%;background:${c}"></i></div><span class="mono" style="width:120px;color:${c}">${d >= 15 ? "✓ esce forte" : d >= 8 ? "≈ debole" : "✕ non esce"} ${d > 0 ? "+" + d : d} dB</span></div>`; }).join("");
+const vtCard = () => `<div class="card"><h3>🔊 Verifica reale dell'altoparlante</h3><p class="muted small" style="margin-top:0">Il programma suona ogni frequenza e la ascolta con il microfono: così sai cosa esce davvero, non solo cosa dovrebbe uscire. Volume alto, stanza silenziosa. Su PC usa le casse con il microfono vicino.</p>
+  <div class="row"><button class="btn g" id="vtb" onclick="${on(speakerTest)}">▶ Verifica</button><span class="small" id="vtst">${VT.res ? "Ultimo risultato:" : "Mai eseguita"}</span></div><div id="vtres" style="margin-top:8px">${VT.res ? vtHtml(VT.res) : ""}</div>
+  <p class="tiny muted" style="margin-bottom:0">Il microfono del telefono di solito sente fino a 20-24 kHz: sopra quel limite la verifica può dire «non esce» anche se l'altoparlante lo emette.</p></div>`;
 
 // ------------------------------------------------------------------ GENERATORE LIBERO
 P.libero = () => { const G = S.gen, n = A.nyq(), mx = Math.min(n, 96000);
@@ -330,14 +448,14 @@ P.libero = () => { const G = S.gen, n = A.nyq(), mx = Math.min(n, 96000);
    <input type="range" id="gfr" min="1000" max="${mx}" step="50" value="${Math.min(G.f, mx)}" oninput="${on((e, el) => { G.f = +el.value; $("#gfi").value = G.f; saveS(); liveGen(); })}">
    <div class="chips" style="margin-top:8px">${[-1000, -100, 100, 1000].map(d => `<button class="chip" onclick="${on(() => { G.f = Math.max(20, Math.min(mx, G.f + d)); $("#gfi").value = G.f; $("#gfr").value = G.f; saveS(); liveGen(); })}">${d > 0 ? "+" : "−"}${Math.abs(d)} Hz</button>`).join("")}</div>
    <div class="muted tiny" style="margin-top:6px">Limite del motore audio: ${kHz(n)} · sopra i 20 kHz l'orecchio umano non sente.</div></div></div>${spec()}</div>
-  <div class="card"><h3>Modalità</h3><div class="seg">${[["cont", "Continuo"], ["pulse", "Impulsi"], ["sweep", "Scansione"], ["warble", "Variabile"]].map(([k, l]) => `<button class="${G.mode === k ? "on" : ""}" onclick="${on(() => { G.mode = k; saveS(); restartGen(); go("libero"); })}">${l}</button>`).join("")}</div>
+  <div class="card"><h3>Modalità</h3><div class="seg">${[["cont", "Continuo"], ["pulse", "Impulsi"], ["sweep", "Scansione"], ["warble", "Variabile"], ["hop", "Salti"], ["bat", "Pipistrello"]].map(([k, l]) => `<button class="${G.mode === k ? "on" : ""}" onclick="${on(() => { G.mode = k; saveS(); restartGen(); go("libero"); })}">${l}</button>`).join("")}</div>
    <div class="grid2" style="margin-top:8px">${G.mode === "pulse" ? `<label class="fld"><span>Suono <b id="gon">${G.on} ms</b></span><input type="range" min="30" max="2000" step="10" value="${G.on}" oninput="${on((e, el) => { G.on = +el.value; $("#gon").textContent = G.on + " ms"; saveS(); })}" onchange="${on(restartGen)}"></label>
      <label class="fld"><span>Pausa <b id="gof">${G.off} ms</b></span><input type="range" min="30" max="3000" step="10" value="${G.off}" oninput="${on((e, el) => { G.off = +el.value; $("#gof").textContent = G.off + " ms"; saveS(); })}" onchange="${on(restartGen)}"></label>` : ""}
-    ${G.mode === "sweep" || G.mode === "warble" ? `<label class="fld"><span>Fino a <b id="gf2">${kHz(G.f2)}</b></span><input type="range" min="1000" max="${mx}" step="100" value="${Math.min(G.f2, mx)}" oninput="${on((e, el) => { G.f2 = +el.value; $("#gf2").textContent = kHz(G.f2); saveS(); })}" onchange="${on(restartGen)}"></label>` : ""}
+    ${["sweep", "warble", "hop", "bat"].includes(G.mode) ? `<label class="fld"><span>Fino a <b id="gf2">${kHz(G.f2)}</b></span><input type="range" min="1000" max="${mx}" step="100" value="${Math.min(G.f2, mx)}" oninput="${on((e, el) => { G.f2 = +el.value; $("#gf2").textContent = kHz(G.f2); saveS(); })}" onchange="${on(restartGen)}"></label>` : ""}
     ${G.mode === "sweep" ? `<label class="fld"><span>Durata di un giro <b id="gpe">${G.per} s</b></span><input type="range" min="0.2" max="20" step="0.1" value="${G.per}" oninput="${on((e, el) => { G.per = +el.value; $("#gpe").textContent = G.per + " s"; saveS(); })}" onchange="${on(restartGen)}"></label>` : ""}
     <label class="fld"><span>Forma d'onda</span><select class="in" style="width:100%" onchange="${on((e, el) => { G.wave = el.value; saveS(); restartGen(); })}">${[["sine", "Sinusoidale (pulita)"], ["square", "Quadra"], ["triangle", "Triangolare"], ["sawtooth", "Dente di sega"]].map(([k, l]) => `<option value="${k}" ${G.wave === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label class="fld"><span>Spegnimento automatico</span><select class="in" style="width:100%" onchange="${on((e, el) => { G.dur = +el.value; saveS(); restartGen(); })}">${[[0, "Mai"], [10, "10 secondi"], [60, "1 minuto"], [300, "5 minuti"], [900, "15 minuti"], [1800, "30 minuti"]].map(([v, l]) => `<option value="${v}" ${G.dur === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
-   <p class="tiny muted">Le onde quadra, triangolare e a dente di sega producono anche armoniche: per gli ultrasuoni «silenziosi» usa la sinusoidale.</p>${volCtl()}</div></div>`; };
+   <p class="tiny muted">Le onde quadra, triangolare e a dente di sega producono anche armoniche: per gli ultrasuoni «silenziosi» usa la sinusoidale.</p>${volCtl()}${boostCtl()}</div></div>`; };
 const genCfg = () => { const G = S.gen; return {f: G.f, f2: G.f2, wave: G.wave, mode: G.mode, on: G.on, off: G.off, per: G.per, dur: G.dur}; };
 function liveGen() { if (A.playing && curBtn === "pbg") { if (S.gen.mode === "cont" || S.gen.mode === "pulse") A.osc.frequency.setTargetAtTime(Math.min(S.gen.f, A.nyq()), A.ctx.currentTime, .01); else restartGen(); } }
 function restartGen() { if (A.playing && curBtn === "pbg") A.start(genCfg()); }
@@ -355,8 +473,9 @@ P.test = () => { const n = A.nyq();
     <div class="big" id="df">${S.dog ? kHz(S.dog) : "—"}</div><div class="muted small" id="dfl">${S.dog ? "frequenza consigliata per il tuo cane" : "ancora da misurare"}</div>
     <div class="row" style="margin-top:12px"><button class="btn g" id="db" onclick="${on(dogTest)}">▶ Inizia</button><button class="btn" id="dr" style="display:none" onclick="${on(dogReact)}">👂 Ha reagito</button></div></div></div>
   ${spec()}
+  ${vtCard()}
   <div class="card"><h3>📱 Il tuo dispositivo</h3><div class="grid3"><div class="kpi"><div class="v mono">${A.ctx ? (A.sr / 1000) + " kHz" : "—"}</div><div class="l">Frequenza del motore audio</div></div><div class="kpi"><div class="v mono">${kHz(n)}</div><div class="l">Frequenza massima teorica</div></div><div class="kpi"><div class="v mono">${S.hearing ? kHz(S.hearing) : "—"}</div><div class="l">Il tuo udito</div></div></div>
-   <p class="small muted">Il limite reale dipende anche da scheda audio e altoparlanti: molti telefoni e casse arrivano a 20-22 kHz, i tweeter buoni a 25-40 kHz. Su Windows puoi alzare la qualità: Impostazioni audio › Dispositivo › Formato 24 bit, 96000 o 192000 Hz.${A.ctx ? "" : " Tocca un pulsante ▶ per avviare il motore audio e vedere i valori."}</p>
+   <p class="small muted">Il programma usa la frequenza reale della tua scheda audio (prima la forzava a 192 kHz e il sistema tagliava gli ultrasuoni). Il limite reale dipende anche dagli altoparlanti: molti telefoni e casse arrivano a 20-22 kHz, i tweeter buoni a 25-40 kHz. Su Windows puoi alzare la qualità: Impostazioni audio › Dispositivo › Formato 24 bit, 96000 o 192000 Hz.${A.ctx ? "" : " Tocca un pulsante ▶ per avviare il motore audio e vedere i valori."}</p>
    <div class="row">${[18000, 20000, 22000, 24000].map(f => `<button class="btn sm" data-play="t${f}" onclick="${on(() => toggle("t" + f, () => ({f, mode: "pulse", on: 400, off: 300, dur: 6})))}">▶ ${kHz(f)}</button>`).join("")}</div></div></div>`; };
 function hearTest() {
   const b = $("#hb");
@@ -382,11 +501,11 @@ function finishDog() { const d = T.dog; T.dog = null; A.stop();
 
 // ------------------------------------------------------------------ GUIDA
 P.guida = () => head("Guida e sicurezza", "Come funzionano gli ultrasuoni, cosa aspettarsi davvero e come usarli senza fare danni.") + `<div class="stack">
- <div class="card"><h3>Cosa sentono gli animali</h3>${[["Uomo", "20 Hz – 20 kHz (con l'età scende a 12-16 kHz)"], ["Cane", "67 Hz – 45 kHz circa"], ["Gatto", "45 Hz – 64 kHz circa"], ["Topo", "1 – 90 kHz circa"], ["Uccelli", "fino a 8-10 kHz: non sentono gli ultrasuoni"], ["Insetti", "molti non hanno un udito come il nostro: gli ultrasuoni non li allontanano"]].map(([a, b]) => `<div class="li"><b style="width:90px">${a}</b><span class="muted">${b}</span></div>`).join("")}</div>
+ <div class="card"><h3>Cosa sentono gli animali</h3>${[["Uomo", "20 Hz – 20 kHz (con l'età scende a 12-16 kHz)"], ["Cane", "67 Hz – 45 kHz circa"], ["Gatto", "45 Hz – 64 kHz circa"], ["Topo", "1 – 90 kHz circa"], ["Faina, volpe", "fino a 40-50 kHz circa"], ["Pipistrelli", "20 – 120 kHz: specie protette, non disturbarli"], ["Uccelli", "fino a 8-10 kHz: non sentono gli ultrasuoni, per loro servono suoni udibili (richiami d'allarme e predatori)"], ["Falene", "molte sentono 20-60 kHz per sfuggire ai pipistrelli"], ["Zanzare e scarafaggi", "gli ultrasuoni non li allontanano: lo dicono gli studi scientifici"]].map(([a, b]) => `<div class="li"><b style="width:90px">${a}</b><span class="muted">${b}</span></div>`).join("")}</div>
  <div class="grid2"><div class="card"><h3>Il fischietto funziona se…</h3><div class="small">• lo associ sempre a un premio nelle prime settimane;<br>• usi lo stesso ritmo per lo stesso comando;<br>• non lo usi mai per sgridare;<br>• scegli una frequenza a cui il tuo cane reagisce (Test del cane).</div></div>
   <div class="card"><h3>Limiti del dispositivo</h3><div class="small">• Telefoni, PC e casse normali arrivano a circa 20-22 kHz: il programma lo misura nella pagina Test.<br>• Per frequenze più alte servono scheda audio a 96/192 kHz e un tweeter adatto.<br>• Se senti un fischio o un ticchettio, abbassa la frequenza o il volume: può essere distorsione dell'altoparlante.</div></div></div>
  <div class="card warn"><h3 style="color:#ff9f0a">Sicurezza e benessere</h3><div class="small">• Usa volumi moderati: anche se non lo senti, un ultrasuono forte può dare fastidio (mal di testa, ronzio nelle orecchie) e rovinare gli altoparlanti.<br>• Niente suoni continui sugli animali: brevi segnali e pause. Il programma limita il dissuasore a 3 secondi con una pausa obbligatoria.<br>• Non usarlo su cuccioli, animali anziani, malati, paurosi o in gravidanza; se l'animale mostra paura, smetti.<br>• Gli altri animali di casa (gatti, criceti, conigli) sentono gli ultrasuoni meglio del cane: tienine conto.<br>• Non usarlo per disturbare animali o persone altrui. Per problemi di comportamento rivolgiti a un educatore cinofilo o al veterinario.</div></div>
- <div class="card"><h3>Il programma</h3><p class="small muted" style="margin:0">G77 Corp · G77 Ultrasuoni 1.1 · by G77 Simone Gamba. Le impostazioni e il registro restano sul tuo dispositivo.</p></div></div>`;
+ <div class="card"><h3>Il programma</h3><p class="small muted" style="margin:0">G77 Corp · G77 Ultrasuoni 2.0 · by G77 Simone Gamba. Le impostazioni e il registro restano sul tuo dispositivo.</p></div></div>`;
 
 function modalBox(t, msg) { const ov = document.createElement("div"); ov.className = "ov"; ov.innerHTML = `<div class="dlg"><h2>${esc(t)}</h2><p class="muted">${esc(msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn p">OK</button></div></div>`;
   document.body.appendChild(ov); $(".btn", ov).onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); }; }

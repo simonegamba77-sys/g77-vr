@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G77 Office</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<script>window.G77_TOKEN = "";</script>
+</head>
+<body>
+
+<div id="splash">
+  <canvas id="splashFx"></canvas>
+  <div class="sp-scene">
+    <img src="icon.png" alt="" class="splash-logo">
+    <div class="sp-word" id="splashBy"></div>
+    <div class="splash-sub">G77 Office</div>
+  </div>
+  <div class="sp-skip">clic per saltare</div>
+</div>
+
+<div id="app">
+  <aside id="side">
+    <div class="brand"><img src="logo64.png" alt=""><div><b>G77 Office</b><span>by Simone Gamba</span></div></div>
+    <nav>
+      <a data-view="home" class="active"><i>⌂</i>Home</a>
+      <a data-view="doc"><i class="ic-w">W</i>Documenti</a>
+      <a data-view="sheet"><i class="ic-x">X</i>Fogli</a>
+      <a data-view="deck"><i class="ic-p">P</i>Presentazioni</a>
+      <a data-view="draw"><i class="ic-d">D</i>Disegno</a>
+      <a data-view="math"><i class="ic-m">∑</i>Math</a>
+      <a data-view="base"><i class="ic-b">B</i>Base</a>
+      <a data-pdf><i class="ic-pdf">PDF</i>G77 PDF</a>
+    </nav>
+    <div class="side-foot" id="sideFoot"></div>
+  </aside>
+
+  <main>
+    <!-- ======================= HOME ======================= -->
+    <section id="view-home" class="view active">
+      <div class="home-wrap">
+        <div id="banner" class="banner hidden"></div>
+        <h1 id="hello">Buongiorno</h1>
+        <div class="tiles">
+          <button class="tile" data-new="doc"><i class="ic-w">W</i><b>Documento</b><span>.docx · .odt · .txt · .html</span></button>
+          <button class="tile" data-new="sheet"><i class="ic-x">X</i><b>Foglio di calcolo</b><span>.xlsx · .ods · .csv · formule</span></button>
+          <button class="tile" data-new="deck"><i class="ic-p">P</i><b>Presentazione</b><span>.pptx · .odp · presenta</span></button>
+          <button class="tile" data-new="draw"><i class="ic-d">D</i><b>Disegno</b><span>forme · schemi · .svg</span></button>
+          <button class="tile" data-new="math"><i class="ic-m">∑</i><b>Formula</b><span>come LibreOffice Math</span></button>
+          <button class="tile" data-new="base"><i class="ic-b">B</i><b>Database</b><span>tabelle · query · maschere</span></button>
+          <button class="tile" data-pdf><i class="ic-pdf">PDF</i><b>G77 PDF</b><span>leggi, modifica, firma</span></button>
+        </div>
+        <div class="tpl-row">
+          <span class="muted">Modelli:</span>
+          <button class="chip" data-tpl="lettera">Lettera</button>
+          <button class="chip" data-tpl="relazione">Relazione</button>
+          <button class="chip" data-tpl="cv">Curriculum</button>
+          <button class="chip" data-tpl="budget">Budget mensile</button>
+          <button class="chip" data-tpl="fattura">Fattura</button>
+          <button class="chip" data-tpl="pres-g77">Presentazione G77 scura</button>
+          <button class="chip" data-tpl="schema">Schema a blocchi</button>
+          <button class="chip" data-tpl="macro">Foglio con macro</button>
+        </div>
+        <div class="row-actions">
+          <button class="btn primary" id="btnOpen">Apri un file…</button>
+          <div class="drop" id="drop">Trascina qui un file: .docx · .odt · .xlsx · .ods · .csv · .pptx · .odp · .svg · .g77d · .txt · .html · .md · .rtf</div>
+        </div>
+        <div class="cards">
+          <div class="card">
+            <h2>Recenti</h2>
+            <div class="filter"><input id="recentQ" placeholder="Cerca tra i recenti"></div>
+            <div id="recent" class="recent"></div>
+          </div>
+          <div class="card">
+            <h2>Converti</h2>
+            <p class="muted">Un documento (Word, Excel, PowerPoint, LibreOffice/OpenOffice, testo) in un altro formato. Il nuovo file viene scaricato.</p>
+            <div class="conv"><button class="btn" id="convPick">Scegli il file…</button><span id="convName" class="muted">nessun file</span></div>
+            <div class="conv-to" id="convTo">
+              <button class="chip" data-to="pdf">PDF</button>
+              <button class="chip strong" data-to="pdfa1a">PDF/A-1a</button>
+              <button class="chip strong" data-to="pdfa1b">PDF/A-1b</button>
+              <button class="chip" data-to="docx">Word .docx</button>
+              <button class="chip" data-to="odt">OpenDocument .odt</button>
+              <button class="chip" data-to="txt">Testo .txt</button>
+              <button class="chip" data-to="html">Pagina web</button>
+              <button class="chip" data-to="xlsx">Excel .xlsx</button>
+              <button class="chip" data-to="ods">OpenDocument .ods</button>
+              <button class="chip" data-to="csv">CSV</button>
+              <button class="chip" data-to="pptx">PowerPoint .pptx</button>
+              <button class="chip" data-to="odp">OpenDocument .odp</button>
+            </div>
+            <div id="convMsg" class="muted"></div>
+            <p class="small muted">I file restano su questo dispositivo. PDF/A e lettura dei PDF sono nella versione Windows.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= DOCUMENTI ======================= -->
+    <section id="view-doc" class="view editor">
+      <div class="tbar">
+        <div class="tg">
+          <button class="tb" data-d="new" title="Nuovo (Ctrl+N)">＋<span>Nuovo</span></button>
+          <button class="tb" data-d="open" title="Apri (Ctrl+O)">📂<span>Apri</span></button>
+          <button class="tb" data-d="save" title="Salva (Ctrl+S)">💾<span>Salva</span></button>
+          <button class="tb" data-d="saveas" title="Salva con nome (Ctrl+Maiusc+S)">⧉<span>Salva come</span></button>
+          <button class="tb" data-d="pdf" title="Esporta in PDF">🏛<span>PDF</span></button>
+          <button class="tb" data-d="print" title="Stampa (Ctrl+P)">🖨<span>Stampa</span></button>
+        </div>
+        <div class="tg">
+          <button class="ib" data-cmd="undo" title="Annulla (Ctrl+Z)">↶</button>
+          <button class="ib" data-cmd="redo" title="Ripeti (Ctrl+Y)">↷</button>
+        </div>
+        <div class="tg">
+          <select id="dStyle" title="Stile del paragrafo">
+            <option value="p">Normale</option><option value="h1">Titolo 1</option><option value="h2">Titolo 2</option>
+            <option value="h3">Titolo 3</option><option value="h4">Titolo 4</option><option value="blockquote">Citazione</option><option value="pre">Codice</option>
+          </select>
+          <select id="dFont" title="Carattere"></select>
+          <select id="dSize" title="Dimensione"></select>
+        </div>
+        <div class="tg">
+          <button class="ib b" data-cmd="bold" title="Grassetto (Ctrl+B)">G</button>
+          <button class="ib i" data-cmd="italic" title="Corsivo (Ctrl+I)">C</button>
+          <button class="ib u" data-cmd="underline" title="Sottolineato (Ctrl+U)">S</button>
+          <button class="ib s" data-cmd="strikeThrough" title="Barrato">ab</button>
+          <button class="ib" data-cmd="superscript" title="Apice">x²</button>
+          <button class="ib" data-cmd="subscript" title="Pedice">x₂</button>
+          <label class="ib col" title="Colore del testo">A<input type="color" id="dColor" value="#c00000"></label>
+          <label class="ib col hl" title="Evidenziatore">▆<input type="color" id="dHl" value="#ffff00"></label>
+          <button class="ib" data-cmd="removeFormat" title="Cancella formattazione">⌫</button>
+        </div>
+        <div class="tg">
+          <button class="ib" data-cmd="justifyLeft" title="Allinea a sinistra">⯇</button>
+          <button class="ib" data-cmd="justifyCenter" title="Centra">≡</button>
+          <button class="ib" data-cmd="justifyRight" title="Allinea a destra">⯈</button>
+          <button class="ib" data-cmd="justifyFull" title="Giustifica">☰</button>
+          <button class="ib" data-cmd="insertUnorderedList" title="Elenco puntato">•≡</button>
+          <button class="ib" data-cmd="insertOrderedList" title="Elenco numerato">1≡</button>
+          <button class="ib" data-cmd="outdent" title="Riduci rientro">⇤</button>
+          <button class="ib" data-cmd="indent" title="Aumenta rientro">⇥</button>
+          <select id="dLine" title="Interlinea"><option value="">Interlinea</option><option value="1.15">1,0</option><option value="1.4">1,15</option><option value="1.7">1,5</option><option value="2.3">2,0</option><option value="3">2,5</option></select>
+          <select id="dSpace" title="Spazio dopo il paragrafo"><option value="">Spaziatura</option><option value="0pt">0 pt</option><option value="6pt">6 pt</option><option value="12pt">12 pt</option><option value="18pt">18 pt</option><option value="24pt">24 pt</option></select>
+          <select id="dCase" title="Maiuscole e minuscole"><option value="">Aa</option><option value="up">MAIUSCOLO</option><option value="low">minuscolo</option><option value="cap">Iniziali Maiuscole</option><option value="sent">Come in una frase</option></select>
+        </div>
+        <div class="tg">
+          <button class="ib" data-d="link" title="Collegamento (Ctrl+K)">🔗</button>
+          <button class="ib" data-d="image" title="Immagine">🖼</button>
+          <button class="ib" data-d="table" title="Tabella">▦</button>
+          <button class="ib" data-d="hr" title="Linea orizzontale">―</button>
+          <button class="ib" data-d="pagebreak" title="Interruzione di pagina (Ctrl+Invio)">⤓</button>
+          <button class="ib" data-d="date" title="Data di oggi">📅</button>
+          <button class="ib" data-d="toc" title="Sommario automatico dai titoli">☰#</button>
+          <button class="ib" data-d="draw" title="Disegno o schema (G77 Disegno)">✏️</button>
+          <button class="ib" data-d="formula" title="Formula matematica (G77 Math)">∑</button>
+          <button class="ib" data-d="box" title="Riquadro evidenziato">▣</button>
+          <button class="ib" data-d="special" title="Simboli">Ω</button>
+          <button class="ib" data-d="find" title="Trova e sostituisci (Ctrl+F / Ctrl+H)">🔍</button>
+          <button class="ib" data-d="page" title="Impostazioni pagina">📄</button>
+        </div>
+      </div>
+      <div class="tabletools hidden" id="dTableTools">
+        Tabella: <button class="chip" data-t="rowAbove">+ riga sopra</button><button class="chip" data-t="rowBelow">+ riga sotto</button>
+        <button class="chip" data-t="colLeft">+ colonna a sinistra</button><button class="chip" data-t="colRight">+ colonna a destra</button>
+        <button class="chip" data-t="delRow">− riga</button><button class="chip" data-t="delCol">− colonna</button>
+        <button class="chip" data-t="head">intestazione</button><button class="chip" data-t="delTable">elimina tabella</button>
+      </div>
+      <div class="imgtools hidden" id="dImgTools">
+        Immagine: <button class="chip" data-w="25">25%</button><button class="chip" data-w="50">50%</button><button class="chip" data-w="75">75%</button>
+        <button class="chip" data-w="100">100%</button><button class="chip" data-al="left">a sinistra</button><button class="chip" data-al="center">al centro</button>
+        <button class="chip" data-al="right">a destra</button><button class="chip" data-w="del">elimina</button>
+      </div>
+      <div class="docarea" id="docArea"><div class="page" id="docPage" contenteditable="true" spellcheck="true"></div></div>
+      <div class="statusbar"><span id="dStatus"></span><span id="dCount"></span>
+        <span class="zoom">Zoom <input type="range" id="dZoom" min="50" max="200" value="100"> <b id="dZoomV">100%</b></span></div>
+    </section>
+
+    <!-- ======================= FOGLI ======================= -->
+    <section id="view-sheet" class="view editor">
+      <div class="tbar">
+        <div class="tg">
+          <button class="tb" data-x="new" title="Nuovo">＋<span>Nuovo</span></button>
+          <button class="tb" data-x="open" title="Apri (Ctrl+O)">📂<span>Apri</span></button>
+          <button class="tb" data-x="save" title="Salva (Ctrl+S)">💾<span>Salva</span></button>
+          <button class="tb" data-x="saveas" title="Salva con nome">⧉<span>Salva come</span></button>
+          <button class="tb" data-x="pdf" title="Esporta in PDF">🏛<span>PDF</span></button>
+          <button class="tb" data-x="print" title="Stampa">🖨<span>Stampa</span></button>
+        </div>
+        <div class="tg">
+          <button class="ib" data-x="undo" title="Annulla (Ctrl+Z)">↶</button>
+          <button class="ib" data-x="redo" title="Ripeti (Ctrl+Y)">↷</button>
+        </div>
+        <div class="tg">
+          <button class="ib b" data-xs="b" title="Grassetto (Ctrl+B)">G</button>
+          <button class="ib i" data-xs="i" title="Corsivo (Ctrl+I)">C</button>
+          <button class="ib u" data-xs="u" title="Sottolineato (Ctrl+U)">S</button>
+          <select id="xSize" title="Dimensione"></select>
+          <label class="ib col" title="Colore del testo">A<input type="color" id="xColor" value="#c00000"></label>
+          <label class="ib col bgc" title="Colore di riempimento">◧<input type="color" id="xBg" value="#fff2a8"></label>
+          <button class="ib" data-x="nofill" title="Nessun riempimento">⊘</button>
+          <button class="ib" data-x="border" title="Bordi a tutte le celle selezionate">▦</button>
+          <button class="ib" data-x="noborder" title="Togli i bordi">□</button>
+        </div>
+        <div class="tg">
+          <button class="ib" data-xa="left" title="Allinea a sinistra">⯇</button>
+          <button class="ib" data-xa="center" title="Centra">≡</button>
+          <button class="ib" data-xa="right" title="Allinea a destra">⯈</button>
+          <button class="ib" data-x="wrap" title="Testo a capo">↵</button>
+          <select id="xFmt" title="Formato numeri">
+            <option value="">Generale</option><option value="#,##0">Numero</option><option value="#,##0.00">Numero 2 decimali</option>
+            <option value="#,##0.00 €">Valuta €</option><option value="0%">Percentuale</option><option value="0.00%">Percentuale 2 dec.</option>
+            <option value="dd/mm/yyyy">Data</option><option value="hh:mm">Ora</option><option value="@">Testo</option>
+          </select>
+          <button class="ib" data-x="decm" title="Meno decimali">.0←</button>
+          <button class="ib" data-x="decp" title="Più decimali">.00→</button>
+        </div>
+        <div class="tg">
+          <button class="ib" data-x="sum" title="Somma automatica">Σ</button>
+          <button class="ib" data-x="fx" title="Inserisci funzione">fx</button>
+          <button class="ib" data-x="sortAsc" title="Ordina A→Z (in base alla colonna attiva)">A↓</button>
+          <button class="ib" data-x="sortDesc" title="Ordina Z→A">Z↓</button>
+          <button class="ib" data-x="insRow" title="Inserisci riga">+R</button>
+          <button class="ib" data-x="delRow" title="Elimina riga">−R</button>
+          <button class="ib" data-x="insCol" title="Inserisci colonna">+C</button>
+          <button class="ib" data-x="delCol" title="Elimina colonna">−C</button>
+          <button class="ib" data-x="freeze" title="Blocca la prima riga">❄</button>
+          <button class="ib" data-x="find" title="Trova (Ctrl+F)">🔍</button>
+          <button class="ib" data-x="chart" title="Grafico dei dati selezionati">📊</button>
+        </div>
+        <div class="tg">
+          <button class="ib" data-x="filter" title="Filtro automatico sulle intestazioni">⏷</button>
+          <button class="ib" data-x="cond" title="Formattazione condizionale">🎨</button>
+          <button class="ib" data-x="merge" title="Unisci e centra / separa">⇔</button>
+          <button class="ib" data-x="replace" title="Trova e sostituisci (Ctrl+H)">⇄</button>
+          <button class="ib wide" data-x="macro" title="Macro e funzioni personalizzate">Macro</button>
+          <button class="ib" data-x="record" title="Registra una macro dalle tue azioni (premi di nuovo per fermare)">⏺</button>
+          <select id="xRun" title="Esegui una macro"></select>
+        </div>
+      </div>
+      <div class="fbar"><input id="xName" title="Cella attiva (scrivi un riferimento, es. C12, e premi Invio)">
+        <span class="fxl">fx</span><input id="xFormula" spellcheck="false" placeholder="Valore o formula, es. =SOMMA(A1:A10)"></div>
+      <div class="grid-wrap" id="gridWrap"><table class="grid" id="grid"></table></div>
+      <div class="sheettabs" id="sheetTabs"></div>
+      <div class="statusbar"><span id="xStatus"></span><span id="xCalc"></span></div>
+    </section>
+
+    <!-- ======================= PRESENTAZIONI ======================= -->
+    <section id="view-deck" class="view editor">
+      <div class="tbar">
+        <div class="tg">
+          <button class="tb" data-p="new" title="Nuova presentazione">＋<span>Nuovo</span></button>
+          <button class="tb" data-p="open" title="Apri (Ctrl+O)">📂<span>Apri</span></button>
+          <button class="tb" data-p="save" title="Salva (Ctrl+S)">💾<span>Salva</span></button>
+          <button class="tb" data-p="saveas" title="Salva con nome">⧉<span>Salva come</span></button>
+          <button class="tb" data-p="pdf" title="Esporta in PDF">🏛<span>PDF</span></button>
+          <button class="tb" data-p="print" title="Stampa">🖨<span>Stampa</span></button>
+          <button class="tb play" data-p="play" title="Presenta (F5)">▶<span>Presenta</span></button>
+        </div>
+        <div class="tg">
+          <button class="ib" data-p="undo" title="Annulla (Ctrl+Z)">↶</button>
+          <button class="ib" data-p="redo" title="Ripeti (Ctrl+Y)">↷</button>
+        </div>
+        <div class="tg">
+          <button class="ib wide" data-p="addslide" title="Nuova diapositiva">＋ Diapositiva</button>
+          <button class="ib" data-p="dup" title="Duplica diapositiva">⧉</button>
+          <button class="ib" data-p="delslide" title="Elimina diapositiva">🗑</button>
+        </div>
+        <div class="tg">
+          <button class="ib" data-p="text" title="Casella di testo">T</button>
+          <button class="ib" data-p="shape-rect" title="Rettangolo">▭</button>
+          <button class="ib" data-p="shape-round" title="Rettangolo arrotondato">▢</button>
+          <button class="ib" data-p="shape-ellipse" title="Ellisse">◯</button>
+          <button class="ib" data-p="shape-triangle" title="Triangolo">△</button>
+          <button class="ib" data-p="shape-arrow" title="Freccia">➜</button>
+          <button class="ib" data-p="image" title="Immagine">🖼</button>
+          <button class="ib" data-p="table" title="Tabella">▦</button>
+          <button class="ib" data-p="draw" title="Disegno o schema (G77 Disegno)">✏️</button>
+          <button class="ib" data-p="formula" title="Formula (G77 Math)">∑</button>
+          <select id="pTrans" title="Transizione verso questa diapositiva"><option value="">Transizione: nessuna</option><option value="fade">Dissolvenza</option>
+            <option value="push">Spinta</option><option value="wipe">Tendina</option><option value="zoom">Zoom</option><option value="cover">Copertura</option><option value="all">→ applica a tutte</option></select>
+        </div>
+        <div class="tg">
+          <select id="pFont" title="Carattere"></select>
+          <select id="pSize" title="Dimensione"></select>
+          <button class="ib b" data-pc="bold" title="Grassetto">G</button>
+          <button class="ib i" data-pc="italic" title="Corsivo">C</button>
+          <button class="ib u" data-pc="underline" title="Sottolineato">S</button>
+          <label class="ib col" title="Colore del testo">A<input type="color" id="pColor" value="#ffffff"></label>
+          <button class="ib" data-pal="left" title="Allinea a sinistra">⯇</button>
+          <button class="ib" data-pal="center" title="Centra">≡</button>
+          <button class="ib" data-pal="right" title="Allinea a destra">⯈</button>
+        </div>
+        <div class="tg">
+          <label class="ib col bgc" title="Riempimento forma">◧<input type="color" id="pFill" value="#0a84ff"></label>
+          <label class="ib col" title="Bordo forma">▢<input type="color" id="pLine" value="#ffffff"></label>
+          <button class="ib" data-p="front" title="Porta in primo piano">⤒</button>
+          <button class="ib" data-p="back" title="Porta in fondo">⤓</button>
+          <button class="ib" data-p="del" title="Elimina oggetto (Canc)">✕</button>
+          <label class="ib col" title="Sfondo della diapositiva">🎨<input type="color" id="pBg" value="#ffffff"></label>
+          <select id="pTheme" title="Tema per tutte le diapositive">
+            <option value="">Tema…</option><option value="chiaro">Chiaro</option><option value="g77">G77 scuro</option>
+            <option value="oro">Nero e oro</option><option value="blu">Blu</option><option value="verde">Verde</option>
+          </select>
+        </div>
+      </div>
+      <div class="deck-body">
+        <div class="slide-list" id="slideList"></div>
+        <div class="stage-col">
+          <div class="stage-wrap" id="stageWrap"><div class="stage" id="stage"></div></div>
+          <textarea id="pNotes" placeholder="Note per il relatore…"></textarea>
+        </div>
+      </div>
+      <div class="statusbar"><span id="pStatus"></span><span id="pInfo"></span></div>
+    </section>
+
+    <!-- ======================= DISEGNO ======================= -->
+    <section id="view-draw" class="view editor">
+      <div class="tbar">
+        <div class="tg">
+          <button class="tb" data-g="new" title="Nuovo disegno">＋<span>Nuovo</span></button>
+          <button class="tb" data-g="open" title="Apri (Ctrl+O)">📂<span>Apri</span></button>
+          <button class="tb" data-g="save" title="Salva (Ctrl+S)">💾<span>Salva</span></button>
+          <button class="tb" data-g="saveas" title="Salva con nome">⧉<span>Salva come</span></button>
+          <button class="tb" data-g="png" title="Esporta come immagine PNG">🖼<span>PNG</span></button>
+          <button class="tb" data-g="pdf" title="Esporta in PDF">🏛<span>PDF</span></button>
+          <button class="tb" data-g="print" title="Stampa">🖨<span>Stampa</span></button>
+          <button class="tb" data-g="todoc" title="Inserisci il disegno in un documento">W<span>In documento</span></button>
+          <button class="tb" data-g="todeck" title="Inserisci il disegno in una presentazione">P<span>In diapositiva</span></button>
+        </div>
+        <div class="tg">
+          <button class="ib" data-g="undo" title="Annulla (Ctrl+Z)">↶</button>
+          <button class="ib" data-g="redo" title="Ripeti (Ctrl+Y)">↷</button>
+        </div>
+        <div class="tg" id="gTools">
+          <button class="ib on" data-tool="select" title="Seleziona e sposta (V)">⬉</button>
+          <button class="ib" data-tool="rect" title="Rettangolo (R)">▭</button>
+          <button class="ib" data-tool="round" title="Rettangolo arrotondato">▢</button>
+          <button class="ib" data-tool="ellipse" title="Ellisse (E)">◯</button>
+          <button class="ib" data-tool="line" title="Linea (L)">╱</button>
+          <button class="ib" data-tool="arrow" title="Freccia (A)">➜</button>
+          <button class="ib" data-tool="darrow" title="Doppia freccia">⟷</button>
+          <button class="ib" data-tool="pen" title="Matita a mano libera (P)">✎</button>
+          <button class="ib" data-tool="triangle" title="Triangolo">△</button>
+          <button class="ib" data-tool="diamond" title="Rombo">◇</button>
+          <button class="ib" data-tool="hexagon" title="Esagono">⬡</button>
+          <button class="ib" data-tool="star" title="Stella">☆</button>
+          <button class="ib" data-tool="heart" title="Cuore">♡</button>
+          <button class="ib" data-tool="cloud" title="Fumetto">💬</button>
+          <button class="ib" data-tool="text" title="Testo (T)">T</button>
+          <button class="ib" data-g="image" title="Immagine">🖼</button>
+        </div>
+        <div class="tg">
+          <button class="ib" data-g="front" title="Porta in primo piano">⤒</button>
+          <button class="ib" data-g="back" title="Porta in fondo">⤓</button>
+          <button class="ib" data-g="dup" title="Duplica (Ctrl+D)">⧉</button>
+          <button class="ib" data-g="del" title="Elimina (Canc)">✕</button>
+          <button class="ib" data-g="flipH" title="Rifletti orizzontalmente">⇋</button>
+          <button class="ib" data-g="flipV" title="Rifletti verticalmente">⇵</button>
+          <button class="ib" data-g="group" title="Raggruppa (Ctrl+G)">⊞</button>
+          <button class="ib" data-g="ungroup" title="Separa (Ctrl+Maiusc+G)">⊟</button>
+        </div>
+        <div class="tg">
+          <button class="ib" data-al="l" title="Allinea a sinistra">⫷</button>
+          <button class="ib" data-al="c" title="Centra orizzontalmente">⫼</button>
+          <button class="ib" data-al="r" title="Allinea a destra">⫸</button>
+          <button class="ib" data-al="t" title="Allinea in alto">⊤</button>
+          <button class="ib" data-al="m" title="Centra verticalmente">⊝</button>
+          <button class="ib" data-al="b" title="Allinea in basso">⊥</button>
+          <button class="ib" data-al="dh" title="Distribuisci orizzontalmente">⇹</button>
+          <button class="ib" data-al="dv" title="Distribuisci verticalmente">⇳</button>
+        </div>
+      </div>
+      <div class="draw-body">
+        <div class="draw-wrap" id="gWrap"><svg id="gSvg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+        <aside class="draw-props" id="gProps"></aside>
+      </div>
+      <div class="statusbar"><span id="gStatus"></span><span id="gInfo"></span>
+        <span class="zoom">Zoom <input type="range" id="gZoom" min="10" max="400" value="100"> <b id="gZoomV">100%</b>
+          <button class="chip" id="gFit">Adatta</button></span></div>
+    </section>
+  </main>
+</div>
+
+<div id="show" class="hidden"><div id="showStage"></div><div id="showInfo"></div></div>
+
+<div id="modal" class="modal hidden"><div class="mbox"><div class="mtitle" id="mTitleBox"></div><div id="mBody"></div><div class="mbtns" id="mBtns"></div></div></div>
+<div id="toast" class="toast"></div>
+<div id="busy" class="busy hidden"><div class="spin"></div><div id="busyMsg">Attendere…</div></div>
+<iframe id="printFrame" title="stampa" style="position:fixed;width:0;height:0;border:0;left:-10px;top:-10px"></iframe>
+
+<script src="core.js"></script>
+<script src="ponte.js"></script>
+<script src="writer.js"></script>
+<script src="writer_menu.js"></script>
+<script src="calc.js"></script>
+<script src="slides.js"></script>
+<script src="draw.js"></script>
+<script src="math.js"></script>
+<script src="base.js"></script>
+<script src="home.js"></script>
+</body>
+</html>

@@ -69,3 +69,9 @@ footer{border-top:1px solid var(--linea);padding-block:44px}footer .w{display:fl
 .lu{animation:scorre 3.2s linear infinite}.lu.a{stroke-dasharray:26 74}.lu.c{stroke-dasharray:9 91;stroke-dashoffset:-17;animation-name:scorre2}
 @keyframes scorre{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}@keyframes scorre2{from{stroke-dashoffset:-17}to{stroke-dashoffset:-117}}
 #splash{animation-delay:2.5s}#splash .inf{width:min(300px,64vw);animation:entra .8s cubic-bezier(.2,.8,.2,1)}#splash b{font-size:30px;font-stretch:118%;font-weight:800;color:#fff}
+
+/* schede app con foto e spiegazione */
+.a{display:flex;flex-direction:column;gap:0;padding:26px 0}.a .te{display:flex;gap:14px;align-items:center}.a .te .ic{width:56px;margin:0}.a .do{font-size:15px;margin-top:2px}.a .br{color:var(--ink);font-weight:600;margin-top:14px;font-size:17px}.a .br+p{margin-top:6px;max-width:60ch}.a .az{margin-top:auto;padding-top:16px}
+.fo{margin-bottom:18px;border-radius:14px;overflow:hidden;aspect-ratio:16/10;background:#16191f}.fo img{width:100%;height:100%;object-fit:cover;display:block}
+.fo.vu{display:grid;place-items:center;background:radial-gradient(70% 90% at 50% 40%,color-mix(in srgb,var(--c) 38%,#101217),#101217)}.a .fo.vu .ic{width:38%;margin:0}
+.lista{row-gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));column-gap:34px}

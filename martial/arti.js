@@ -119,7 +119,7 @@ class AI {
     const f = this.f, p = this.p; f.bob += dt * 6.5; f.affanno = clamp(1.2 - this.stam / 100 + (1 - this.hp / this.maxHp) * .5, 0, 1.5);
     if (this.state === 'down' || this.state === 'ko') return this.updateDown(dt); if (this.state === 'getup') { if (!f.aTerra) { this.state = 'fight'; this.cool = 1.4; f.limp = 0; f.fall = 0; } return; }
     if (this.state === 'celebrate') { f.arms.forEach((a, i) => { a.ph = 'hold'; a.pal = [i ? 1 : -1, 0, .3]; a.hold = m4pt(f.root.world, [i ? -.32 : .32, 1.98 + Math.sin(f.bob * 1.5) * .05, .08]); }); faceAt(f, P.head, dt); return; }
-    const s = f.s, nq = this.queue[0]; let want = (p.range + (this.retreat > 0 ? .45 : 0) + (this.D.kumite ? .28 : this.D.calci ? .1 : 0)) * s; if (nq || f.busy()) want = (nq && nq.t === 'c' ? (nq.kind === 'ginocchio' ? .5 : .86) : nq && nq.kind === 'elbow' ? .48 : .64) * s; if (P.down) want = 1.7; this.retreat -= dt; this.muovi(dt, want); const d = this.d;
+    const s = f.s, nq = this.queue[0]; let want = (p.range + (this.retreat > 0 ? .45 : 0) + (this.D.kumite ? -.02 : this.D.calci ? .1 : 0)) * s; if (nq || f.busy()) want = (nq && nq.t === 'c' ? (nq.kind === 'ginocchio' ? .5 : .86) : nq && nq.kind === 'elbow' ? .48 : .64) * s; if (P.down) want = 1.7; this.retreat -= dt; this.muovi(dt, want); const d = this.d;
     this.stam = Math.min(100, this.stam + dt * 9);
     if (this.state === 'stagger') { this.stagger -= dt; f.guardLow = lerp(f.guardLow, .9, dt * 8); f.lean = lerp(f.lean, -.2, dt * 6); if (this.stagger <= 0) this.state = 'fight'; return; }
     f.lean = lerp(f.lean, 0, dt * 4); const baseLow = (1 - p.guard) * .55 + (this.stam < 30 ? .3 : 0); f.guardLow = lerp(f.guardLow, f.busy() ? baseLow * .5 : baseLow, dt * 5);

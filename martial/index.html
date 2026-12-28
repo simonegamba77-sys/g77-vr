@@ -1504,6 +1504,7 @@ function drawHud(c, p) {
   c.strokeStyle = 'rgba(255,255,255,0.15)'; c.lineWidth = 3; c.stroke();
   const m = SES.mode;
   if (!m) { drawG77(c, 40, 60, 200, 'MARTIAL ART'); c.fillStyle = '#fff'; c.textAlign = 'left'; c.font = `800 64px ${FONT}`; c.fillText('G77 MARTIAL ART', 280, 160); c.font = `600 34px ${FONT}`; c.fillStyle = '#ffd60a'; c.fillText('by Simone Gamba', 282, 214); c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = `500 28px ${FONT}`; c.fillText('Scegli un allenamento dal menu', 282, 268); return; }
+  if (m.cartello && SES.state === 'round' && m.cartello(c, W, H)) return;
   // centro: round e tempo
   c.textAlign = 'center'; c.fillStyle = DIFF_COL[m.recDiff !== undefined ? m.recDiff : ST.diff]; c.font = `800 24px ${FONT}`;
   c.fillText(`${m.name.toUpperCase()} · ${DIFFS[m.recDiff !== undefined ? m.recDiff : ST.diff].toUpperCase()}`, 512, 46);
@@ -1749,6 +1750,7 @@ function step(dt) {
   const f = vnorm([P.fwd[0], 0, P.fwd[2]]);
   if (!(SES.mode && SES.mode.id === 'pao' && SES.state === 'round')) P.fwdS = vnorm(vlerp(P.fwdS, f, Math.min(1, dt * 1.2)));
   else P.fwdS = vnorm(vlerp(P.fwdS, f, Math.min(1, dt * 0.35)));
+  if (SES.mode && SES.mode.id === 'lezione' && COACH) P.fwdS = vnorm([COACH.pos[0] - P.head[0], 0, COACH.pos[2] - P.head[2]]); // il davanti e' il maestro, non dove guardi
   updateHands(dt); aggiornaMani(dt);
   updateWrist(dt);
   SES.update(dt);

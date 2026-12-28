@@ -233,7 +233,7 @@ class Fighter {
       if (att) { if (a.kind === 'straight') { pal = vlerp(pal, S === STILI.jkd ? [-1 * sx, 0, 0] : [-.1 * sx, -1, .1], att); pol = vlerp(pol, [.55 * sx, -.9, 0], att); cu = 1; } else if (a.kind === 'hook') { pal = vlerp(pal, [-.2 * sx, -.5, -1], att); pol = vlerp(pol, [1 * sx, .1, -.3], att); cu = 1; } else if (a.kind === 'upper') { pal = vlerp(pal, [0, .2, -1], att); cu = 1; } else if (a.kind === 'elbow') { pol = vlerp(pol, [.5 * sx, .25, 1], att); pal = vlerp(pal, [0, -1, 0], att); cu = .7; } else if (a.kind === 'presa') { pal = vlerp(pal, [-.35 * sx, -.6, .4], att); cu = .15; } else if (a.kind === 'fendente' || a.kind === 'taglio') { pal = vlerp(pal, a.kind === 'taglio' ? [0, -1, 0] : [-1 * sx, 0, 0], att); cu = this.arma ? .95 : .05; } }
       if (this.arma && i === this.armaM) cu = .95; if (a.apri !== undefined) cu = a.apri;
       if (this.limp) { pol = [.3 * sx, -.4, -1]; pal = [-1 * sx, 0, 0]; }
-      if (a.ph === 'hold') { pol = [.8 * sx, -1, -.3]; pal = a.pal || [-.3 * sx, -.2, 1]; if (this.cfg.coach) cu = .8; }
+      if (a.ph === 'hold') { pol = a.polo || [.8 * sx, -1, -.3]; pal = a.pal || [-.3 * sx, -.2, 1]; if (this.cfg.coach) cu = a.apri !== undefined ? a.apri : .8; }
       O.poloB[i] = L(pol); O.palmo[i] = L(pal); O.curl[i] = lerp(O.curl[i], cu, Math.min(1, dt * 16));
     }
     // battito di ciglia e bocca

@@ -246,14 +246,14 @@ const AU={ctx:null,
 const DB=Object.assign({rec:{},hist:[],plays:0,secs:0,streak:0,lastDaily:null},store.get("db",{}));
 function save(){store.set("db",DB)}
 const DIFFS=["Facile","Medio","Difficile"];
-const ST={xr:null,ref:null,floorY:0,screen:"home",diff:store.get("diff",1),sound:store.get("sound",true),music:store.get("music",true),G:null,gid:null,paused:false,daily:null,
+const ST={xr:null,ref:null,floorY:0,screen:"home",diff:store.get("diff",0),sound:store.get("sound",true),music:store.get("music",true),G:null,gid:null,paused:false,daily:null,
  time:0,lon:0,lat:0,fov:66,anchor:M.T(0,1.6,0),place:false,hover:null,hoverObj:null,res:null,cd:0,splashT:0,fx:[],head:[0,1.6,0]};
 const SP=()=>ST.xr?1:.72;
 
 /* ============================ PANNELLI ============================ */
 function mkPanel(w,h,cw,ch,pos){const c=document.createElement("canvas");c.width=cw;c.height=ch;return {c,g:c.getContext("2d"),tex:newTex(),w,h,cw,ch,hits:[],pos,vis:true,dirty:true,acc:0}}
 const P=mkPanel(1.7,1.0625,1600,1000,[0,-.03,-1.45]);
-const H=mkPanel(1.15,.144,1280,160,[0,.72,-1.45]);
+const H=mkPanel(1.62,.405,1280,320,[0,.74,-1.45]);
 const X=mkPanel(.62,.13,620,130,[0,-.68,-1.4]);
 const FNT="-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 function rrect(g,x,y,w,h,r){r=Math.min(r,w/2,h/2);g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
@@ -312,18 +312,25 @@ function mkStroop(D){const nC=[3,4,5][D];const G={uses3D:false,t:0,dur:45,right:
  G.result=()=>{const s=Math.max(0,G.right-G.wrong);return {val:s,fmt:v=>v+" punti",main:s+" punti",lines:["Risposte giuste: "+G.right,"Errori: "+G.wrong],perf:clamp(s/[22,18,14][D],0,1)}};
  return G}
 
-function mkSeq(D){const n=[4,6,6][D];const G={uses3D:true,objs:[],t:0,phase:"next",seq:[],pos:0,best:0,lives:[3,2,1][D],len:[2,3,3][D],timer:.6,keep:false,msg:"Guarda le sfere..."};
- const onT=[.62,.5,.38][D],gap=[.28,.22,.16][D];
+function mkSeq(D){const n=[4,6,6][D];const G={uses3D:true,objs:[],t:0,phase:"next",seq:[],pos:0,best:0,lives:[3,2,1][D],len:[2,3,3][D],timer:1.2,keep:false,wait:0,turn:0,st:"go"};
+ const onT=[.95,.72,.42][D],gap=[.42,.3,.18][D];
  for(let i=0;i<n;i++){const az=mix(-55,55,i/(n-1)),el=i%2?9:-9;const p=sph(az*SP(),el,1.35);G.objs.push({pos:p.slice(),base:p,r:n>4?.12:.14,col:SEQC[i],emis:.12,lit:0,hold:0,i,scale:1})}
- function newSeq(){if(!G.keep){G.seq=[];for(let k=0;k<G.len;k++){let v;do v=ri(n);while(k>1&&v===G.seq[k-1]&&v===G.seq[k-2]);G.seq.push(v)}}G.phase="show";G.si=-1;G.timer=.7;G.msg="Guarda..."}
+ function newSeq(){if(!G.keep){G.seq=[];for(let k=0;k<G.len;k++){let v;do v=ri(n);while(k>1&&v===G.seq[k-1]&&v===G.seq[k-2]);G.seq.push(v)}}G.phase="show";G.si=-1;G.timer=1.5;G.turn++;for(const o of G.objs)o.label=0}
  G.update=dt=>{G.t+=dt;for(const o of G.objs){if(o.hold>0)o.hold-=dt;else o.lit=Math.max(0,o.lit-dt*3);o.emis=.1+o.lit*.9;o.scale=1+o.lit*.22;o.pos[1]=o.base[1]+Math.sin(G.t*1.2+o.i*1.7)*.02}
-  if(G.phase==="show"){G.timer-=dt;if(G.timer<=0){G.si++;if(G.si>=G.seq.length){G.phase="input";G.pos=0;G.msg="Tocca a te!";AU.tone(1200,.08,"sine",.08)}else{const o=G.objs[G.seq[G.si]];o.lit=1;o.hold=onT;AU.simon(o.i);G.timer=onT+gap}}}
+  if(G.phase==="show"){G.timer-=dt;if(G.timer<=0){G.si++;if(G.si>=G.seq.length){G.phase="input";G.pos=0;G.wait=0;for(const o of G.objs)o.label=0;AU.tone(1200,.08,"sine",.08)}else{for(const o of G.objs)o.label=0;const o=G.objs[G.seq[G.si]];o.label=G.si+1;o.lit=1;o.hold=onT;AU.simon(o.i);G.timer=onT+gap}}}
+  else if(G.phase==="input"){G.wait+=dt;G.help=(G.turn<=2||G.keep)&&G.wait>(G.turn===1?1.2:4);if(G.help){const o=G.objs[G.seq[G.pos]];o.emis=.45+.45*Math.sin(G.t*7);o.scale=1.12+.12*Math.sin(G.t*7);o.label=G.pos+1}}
   else if(G.phase==="next"){G.timer-=dt;if(G.timer<=0)newSeq()}
   else if(G.phase==="over"){G.timer-=dt;if(G.timer<=0)G.done=true}};
- G.hit=o=>{if(G.phase!=="input")return false;o.lit=1;o.hold=.12;AU.simon(o.i);const wp=tp(ST.anchor,o.pos);
-  if(o.i===G.seq[G.pos]){G.pos++;if(G.pos>=G.seq.length){G.best=Math.max(G.best,G.seq.length);G.len++;G.keep=false;G.phase="next";G.timer=1.1;G.msg="Bravo! ✓";burst(wp,[.3,1,.5]);setTimeout(()=>AU.ok(),180)}}
-  else{AU.bad();burst(wp,[1,.25,.2]);G.lives--;if(G.lives<=0){G.phase="over";G.timer=1.4;G.msg="Sequenza sbagliata"}else{G.phase="next";G.timer=1.5;G.keep=true;G.msg="Sbagliato! Riguarda..."}}return true};
- G.hud=()=>({b:"Sequenza "+Math.max(G.seq.length,G.len),c:"❤".repeat(Math.max(0,G.lives))+"  "+G.msg});
+ G.hit=o=>{if(G.phase!=="input"){if(G.phase==="show")G.early=G.t;return false}for(const x of G.objs)x.label=0;G.wait=0;o.lit=1;o.hold=.2;AU.simon(o.i);const wp=tp(ST.anchor,o.pos);
+  if(o.i===G.seq[G.pos]){G.pos++;if(G.pos>=G.seq.length){G.best=Math.max(G.best,G.seq.length);G.len++;G.keep=false;G.phase="next";G.timer=1.6;G.st="ok";burst(wp,[.3,1,.5]);setTimeout(()=>AU.ok(),180)}}
+  else{AU.bad();burst(wp,[1,.25,.2]);G.lives--;if(G.lives<=0){G.phase="over";G.timer=2;G.st="fine"}else{G.phase="next";G.timer=2;G.keep=true;G.st="no"}}return true};
+ G.hud=()=>{const L=G.phase==="input"||G.phase==="show"?G.seq.length:G.len,h={b:"Turno "+Math.max(1,G.turn),c:"Vite "+"❤".repeat(Math.max(0,G.lives))};
+  if(G.phase==="show")return Object.assign(h,{col:"#ff9f0a",ink:"#1a0f00",a:G.early&&G.t-G.early<1.2?"ASPETTA, NON ANCORA":"1. GUARDA E RICORDA",a2:G.si<0?"Si accendono "+L+" sfere, una alla volta. Non toccarle.":"Sfera "+(G.si+1)+" di "+L+". Non toccarle ancora."});
+  if(G.phase==="input")return Object.assign(h,{col:"#30d158",ink:"#00210a",a:"2. TOCCA A TE",a2:G.help?"Quella che lampeggia: "+AZ():"Sfera "+(G.pos+1)+" di "+L+": "+(ST.xr?"puntala e premi il grilletto":"cliccala")});
+  if(G.phase==="over")return Object.assign(h,{col:"#ff453a",a:"PARTITA FINITA"});
+  if(G.st==="ok")return Object.assign(h,{col:"#0a84ff",a:"BRAVO!",a2:"Adesso una sfera in più: "+G.len});
+  if(G.st==="no")return Object.assign(h,{col:"#ff453a",a:"NON ERA QUELLA",a2:"Riguarda la stessa fila di sfere"});
+  return Object.assign(h,{col:"#0a84ff",a:"PRONTO?",a2:"Guarda quali sfere si accendono"})};
  G.result=()=>({val:G.best,fmt:v=>"sequenza di "+v,main:"Sequenza più lunga: "+G.best,lines:["Hai ripetuto correttamente "+G.best+" sfere di fila"],perf:clamp((G.best-1)/[7,8,9][D],0,1)});
  return G}
 
@@ -331,7 +338,7 @@ function mkCount(D){const G={uses3D:true,objs:[],round:0,right:0,phase:"pre",tim
  const show=[3,2.2,1.5][D];const CA=[.1,.55,1],CB=[1,.6,.12];
  function newRound(){G.round++;G.objs=[];const lo=[3,5,6][D],hi=[8,12,15][D];const N=Math.round(mix(lo,hi,(G.round-1)/9))+ri(2);
   const two=D===2||(D===1&&Math.random()<.5);const tgt=ri(2);let cnt=0;
-  for(let i=0;i<N;i++){const p=place(G.objs,[-40,40],[-20,17],[1.5,2.1],.27);let isA=two?Math.random()<.5:true;if(two&&i===N-1&&cnt===0)isA=tgt===0;
+  for(let i=0;i<N;i++){const p=place(G.objs,[-40,40],[-22,12],[1.5,2.1],.27);let isA=two?Math.random()<.5:true;if(two&&i===N-1&&cnt===0)isA=tgt===0;
    const col=two?(isA?CA:CB):[.75,.45,1];if(!two||(isA?0:1)===tgt)cnt++;G.objs.push({pos:p,r:.085,col,emis:.25,scale:0,delay:i*.02,hit:false})}
   G.q={ans:cnt,two,tgt,opts:pickNear(cnt,4).sort((a,b)=>a-b)};G.phase="show";G.timer=show;AU.tone(700,.12,"sine",.1,0,1400)}
  G.update=dt=>{for(const o of G.objs){o.delay-=dt;if(o.delay<=0)o.scale=Math.min(1,o.scale+dt*9)}G.timer-=dt;
@@ -339,7 +346,7 @@ function mkCount(D){const G={uses3D:true,objs:[],round:0,right:0,phase:"pre",tim
   else if(G.phase==="show"&&G.timer<=0){G.phase="ask";G.objs=[]}
   else if(G.phase==="fb"&&G.timer<=0){if(G.round>=10)G.done=true;else newRound()}};
  G.showMain=()=>G.phase==="ask"||G.phase==="fb";
- G.hud=()=>({b:"Turno "+Math.max(1,G.round)+"/10",c:"✓ "+G.right+(G.phase==="show"?"   Conta!":G.phase==="pre"?"   Preparati...":"")});
+ G.hud=()=>({b:"Turno "+Math.max(1,G.round)+" di 10",c:"Giuste: "+G.right,col:G.phase==="show"?"#ff9f0a":"#0a84ff",ink:G.phase==="show"?"#1a0f00":"#fff",a:G.phase==="show"?"CONTA LE SFERE":"PRONTO?",a2:G.phase==="show"?(G.q&&G.q.two?"Conta le blu e le arancioni, separate. Non toccarle.":"Non toccarle: contale e basta"):"Fra poco appaiono delle sfere: contale"});
  G.draw=(pn,g)=>{const q=G.q;if(!q)return;
   if(q.two){txt(g,"Quante sfere",640,270,"700 64px","#fff","right","middle");txt(g,q.tgt===0?"BLU":"ARANCIONI",660,270,"900 64px",q.tgt===0?"#3ea0ff":"#ff9f40","left","middle");txt(g,"c'erano?",800,350,"700 64px","#fff","center","middle")}
   else txt(g,"Quante sfere c'erano?",800,300,"700 70px","#fff","center","middle");
@@ -352,12 +359,12 @@ function mkCount(D){const G={uses3D:true,objs:[],round:0,right:0,phase:"pre",tim
 function mkReact(D){const G={uses3D:true,objs:[],t:0,dur:45,pts:0,hits:0,miss:0,bad:0,rts:[],next:.6};
  const every=[1.05,.82,.62][D],life=[1.9,1.4,1.0][D],redP=[.18,.22,.3][D];
  G.update=dt=>{G.t+=dt;if(G.t>=G.dur){G.done=true;return}G.next-=dt;
-  if(G.next<=0){G.next=every*rr(.75,1.25);const red=Math.random()<redP;G.objs.push({pos:place(G.objs,[-62,62],[-22,18],[1.4,2.0],.35),r:.11,col:red?[1,.18,.15]:[.2,.95,.42],emis:.45,age:0,red,scale:0})}
+  if(G.next<=0){G.next=every*rr(.75,1.25);const red=Math.random()<redP;G.objs.push({pos:place(G.objs,[-62,62],[-24,12],[1.4,2.0],.35),r:.11,col:red?[1,.18,.15]:[.2,.95,.42],emis:.45,age:0,red,scale:0})}
   for(const o of G.objs){o.age+=dt;o.scale=o.age<.12?o.age/.12:1-.4*(o.age/life);o.emis=.35+.25*Math.sin(o.age*14)}
   G.objs=G.objs.filter(o=>{if(o.age<life)return true;if(o.red)G.pts+=2;else G.miss++;return false})};
  G.hit=o=>{const i=G.objs.indexOf(o);if(i<0)return false;G.objs.splice(i,1);const wp=tp(ST.anchor,o.pos);
   if(o.red){G.bad++;G.pts=Math.max(0,G.pts-15);AU.bad();burst(wp,[1,.2,.15],22)}else{G.rts.push(o.age);G.hits++;G.pts+=10+Math.round(clamp((life-o.age)/life,0,1)*10);AU.pop(1+Math.random()*.3);burst(wp,[.3,1,.5],18)}return true};
- G.hud=()=>({b:fmtSec(G.dur-G.t),c:G.pts+" punti"});
+ G.hud=()=>({b:"Tempo "+fmtSec(G.dur-G.t),c:G.pts+" punti",col:"#30d158",ink:"#00210a",a:"COLPISCI LE VERDI",a2:"Puntale e "+(ST.xr?"premi il grilletto":"clicca")+". Le rosse lasciale stare."});
  G.result=()=>{const avg=G.rts.length?G.rts.reduce((a,b)=>a+b,0)/G.rts.length*1000:0;const hr=G.hits/Math.max(1,G.hits+G.miss);
   return {val:G.pts,fmt:v=>v+" punti",main:G.pts+" punti",lines:["Verdi colpite: "+G.hits+" su "+(G.hits+G.miss),"Rosse colpite per sbaglio: "+G.bad,"Tempo di reazione medio: "+(avg?Math.round(avg)+" ms":"—")],
    perf:clamp(hr*.6+(avg?clamp((1050-avg)/600,0,1):0)*.4-G.bad*.04,0,1)}};
@@ -382,26 +389,26 @@ function mkPairs(D){const [cols,rows]=[[4,3],[4,4],[5,4]][D];const np=cols*rows/
 
 function mkOrder(D){const gN=[3,4,5][D],N=gN*gN;const G={uses3D:true,objs:[],t:0,next:1,pen:0,lim:[90,120,150][D],N,errs:0};
  const nums=shuffle([...Array(N)].map((_,i)=>i+1));const R=[.12,.1,.085][D];let k=0;
- for(let r=0;r<gN;r++)for(let c=0;c<gN;c++){const az=mix(-46,46,c/(gN-1))+rr(-4,4),el=mix(18,-20,r/(gN-1))+rr(-3,3);const p=sph(az*SP(),el,1.7+rr(0,.25));
+ for(let r=0;r<gN;r++)for(let c=0;c<gN;c++){const az=mix(-46,46,c/(gN-1))+rr(-4,4),el=mix(11,-25,r/(gN-1))+rr(-2.5,2.5);const p=sph(az*SP(),el,1.7+rr(0,.25));
   G.objs.push({pos:p.slice(),base:p,r:R,col:[.3,.55,1],emis:.2,label:nums[k++],n:nums[k-1],ph:rr(0,6),flash:0,done:false,scale:1})}
  G.update=dt=>{G.t+=dt;for(const o of G.objs){if(D===2&&!o.done){o.pos=[o.base[0]+Math.sin(G.t*.55+o.ph)*.07,o.base[1]+Math.cos(G.t*.47+o.ph*1.3)*.055,o.base[2]]}
    if(o.flash>0)o.flash-=dt;o.col=o.done?[.22,.28,.34]:o.flash>0?[1,.2,.15]:[.3,.55,1];o.emis=o.done?0:o.flash>0?.7:.2;o.scale=o.done?Math.max(.62,o.scale-dt*3):1;o.la=o.done?.35:1}
   if(G.next>N){G.endT=(G.endT||0)+dt;if(G.endT>.6)G.done=true}else if(G.t+G.pen>=G.lim)G.done=true};
  G.hit=o=>{if(o.done)return false;const wp=tp(ST.anchor,o.pos);if(o.n===G.next){o.done=true;G.next++;AU.tone(440*Math.pow(2,Math.min(G.next,30)/12),.16,"sine",.14);burst(wp,[.4,.7,1],12)}
   else{G.pen+=[1,2,3][D];G.errs++;o.flash=.5;AU.bad()}return true};
- G.hud=()=>({b:G.next>N?"Finito!":"Trova il  "+G.next,c:"⏱ "+(G.t+G.pen).toFixed(1)+" s"+(G.pen?"  (+"+G.pen+" s)":"")});
+ G.hud=()=>({col:G.errs&&G.objs.some(o=>o.flash>0)?"#ff453a":"#0a84ff",a:G.next>N?"FINITO!":"TROVA IL NUMERO "+G.next,a2:G.next>N?"":"Guardati intorno, "+(ST.xr?"puntalo e premi il grilletto":"cliccalo"),b:Math.min(N,G.next-1)+" di "+N,c:"⏱ "+(G.t+G.pen).toFixed(1)+" s"+(G.pen?"  (+"+G.pen+" s)":"")});
  G.result=()=>{const fin=G.next>N,tot=G.t+G.pen;return {val:fin?+tot.toFixed(1):Infinity,lower:true,fmt:v=>v.toFixed(1)+" s",main:fin?tot.toFixed(1)+" secondi":"Tempo scaduto ("+(G.next-1)+"/"+N+")",
   lines:["Numeri da 1 a "+N,"Errori: "+G.errs+(G.pen?" (+"+G.pen+" s di penalità)":"")],perf:fin?clamp(1-(tot/N-[1,1.1,1.2][D])/2.4,0,1):(G.next-1)/N*.4}};
  return G}
 
 const GAMES=[
  {id:"calc",e:"➕",n:"Calcolo Lampo",area:"Calcolo",c1:"#ff9f0a",c2:"#ff375f",make:mkCalc,d:"Risolvi più operazioni che puoi in 60 secondi.",how:["Guarda l'operazione al centro del pannello.","Punta e premi il grilletto sul risultato giusto.","Ogni errore toglie mezzo punto: veloce, ma preciso!"]},
- {id:"seq",e:"🔮",n:"Sfere della Memoria",area:"Memoria",c1:"#5e5ce6",c2:"#bf5af2",make:mkSeq,d:"Le sfere si accendono in sequenza: ripetila uguale.",how:["Intorno a te ci sono delle sfere colorate.","Guardale accendersi una dopo l'altra, ognuna con il suo suono.","Poi colpiscile nello stesso ordine. A ogni turno la sequenza si allunga."]},
+ {id:"seq",e:"🔮",n:"Sfere della Memoria",area:"Memoria",c1:"#5e5ce6",c2:"#bf5af2",make:mkSeq,d:"Guarda quali sfere si accendono, poi toccale tu.",how:["Cartello ARANCIONE: guarda e ricorda. Le sfere si accendono una alla volta, con il numero sopra.","Cartello VERDE: tocca a te. Punta le stesse sfere nello stesso ordine e premi il grilletto.","Al primo turno la sfera giusta lampeggia, così impari. Poi ogni volta ce n'è una in più."]},
  {id:"stroop",e:"🎨",n:"Colori Ingannevoli",area:"Attenzione",c1:"#30d158",c2:"#0a84ff",make:mkStroop,d:"La parola dice un colore, ma è scritta in un altro.",how:["Compare una parola colorata, ad esempio ROSSO scritto in blu.","Scegli il COLORE dell'inchiostro, non quello che c'è scritto.","Nel Difficile a volte ti chiede invece cosa c'è SCRITTO: leggi bene la domanda!"]},
- {id:"count",e:"🔢",n:"Conta Veloce",area:"Percezione",c1:"#64d2ff",c2:"#0a84ff",make:mkCount,d:"Delle sfere appaiono per un attimo: quante erano?",how:["Davanti a te compaiono delle sfere solo per un istante.","Contale prima che spariscano.","Poi scegli il numero giusto. Dal Medio a volte devi contare solo quelle di un colore."]},
- {id:"react",e:"⚡",n:"Riflessi",area:"Velocità",c1:"#ffd60a",c2:"#ff9f0a",make:mkReact,d:"Colpisci le sfere verdi, evita quelle rosse.",how:["Le sfere compaiono intorno a te per poco tempo.","Colpisci le VERDI il più velocemente possibile.","NON colpire le ROSSE: tolgono 15 punti!"]},
+ {id:"count",e:"🔢",n:"Conta Veloce",area:"Percezione",c1:"#64d2ff",c2:"#0a84ff",make:mkCount,d:"Delle sfere appaiono per un attimo: quante erano?",how:["Appaiono delle sfere per un attimo. Non devi toccarle.","Contale prima che spariscano.","Poi punta il numero giusto e premi il grilletto. Dal Medio a volte devi contare solo quelle di un colore."]},
+ {id:"react",e:"⚡",n:"Riflessi",area:"Velocità",c1:"#ffd60a",c2:"#ff9f0a",make:mkReact,d:"Colpisci le sfere verdi, evita quelle rosse.",how:["Le sfere compaiono intorno a te per poco tempo.","Punta le VERDI con il raggio e premi il grilletto, più in fretta che puoi.","NON colpire le ROSSE: tolgono 15 punti!"]},
  {id:"pairs",e:"🃏",n:"Coppie",area:"Memoria visiva",c1:"#ff375f",c2:"#bf5af2",make:mkPairs,d:"Gira le carte e trova tutte le coppie uguali.",how:["Gira due carte alla volta.","Se sono uguali restano scoperte, altrimenti si rigirano.","Trova tutte le coppie con meno mosse possibili."]},
- {id:"order",e:"🎯",n:"Numeri in Ordine",area:"Ricerca visiva",c1:"#ff6b35",c2:"#d0141c",make:mkOrder,d:"Colpisci i numeri da 1 in poi, il più in fretta possibile.",how:["Intorno a te fluttuano delle sfere numerate.","Colpiscile in ordine: 1, 2, 3...","Ogni errore aggiunge secondi di penalità. Nel Difficile le sfere si muovono!"]}
+ {id:"order",e:"🎯",n:"Numeri in Ordine",area:"Ricerca visiva",c1:"#ff6b35",c2:"#d0141c",make:mkOrder,d:"Colpisci i numeri da 1 in poi, il più in fretta possibile.",how:["Intorno a te fluttuano delle sfere numerate.","Punta il numero 1 e premi il grilletto, poi il 2, il 3 e così via.","Ogni errore aggiunge secondi di penalità. Nel Difficile le sfere si muovono!"]}
 ];
 const gdef=id=>GAMES.find(g=>g.id===id);
 
@@ -513,9 +520,13 @@ function drawSplash(pn,g){const t=ST.splashT;g.clearRect(0,0,pn.cw,pn.ch);fillR(
  g.globalAlpha=clamp((t-.9)/.7,0,1);txt(g,"b y   S i m o n e   G a m b a",800,700,"400 34px","#a1a1a6","center","middle");g.globalAlpha=1}
 function drawMain(){const pn=P,g=P.g;if(ST.screen==="splash"){drawSplash(pn,g);return}panelBg(pn);
  if(ST.screen==="play")ST.paused?drawPause(pn,g):drawPlay(pn,g);else({home:drawHome,intro:drawIntro,count:drawCount,result:drawResult,brain:drawBrain,stats:drawStats}[ST.screen]||drawHome)(pn,g)}
-function drawHud(){const pn=H,g=H.g;g.clearRect(0,0,pn.cw,pn.ch);fillR(g,0,0,pn.cw,pn.ch,40,"rgba(18,18,24,.9)","rgba(255,255,255,.14)",3);pn.hits=[];if(!ST.G)return;
- const gm=gdef(ST.gid),h=ST.G.hud();txt(g,gm.e,40,82,"400 60px","#fff","left","middle");txt(g,h.b,520,64,"800 54px","#fff","center","middle");txt(g,h.c,520,124,"500 30px","#c7c7cc","center","middle");
- btn(pn,1060,25,190,110,"","pause",{r:30});pauseIcon(g,1105,80,24);txt(g,"Pausa",1135,82,"600 34px","#fff","left","middle")}
+const AZ=()=>ST.xr?"punta e premi il grilletto":"cliccala";
+function drawHud(){const pn=H,g=H.g;g.clearRect(0,0,pn.cw,pn.ch);pn.hits=[];if(!ST.G){fillR(g,0,0,pn.cw,pn.ch,40,"rgba(18,18,24,.9)");return}
+ const gm=gdef(ST.gid),h=ST.G.hud(),c=h.col||"#0a84ff";fillR(g,0,0,pn.cw,pn.ch,44,"rgba(18,18,24,.96)",c,10);
+ txt(g,gm.e+"  "+h.b,44,60,"800 44px","#fff","left","middle");txt(g,h.c,1030,60,"600 34px","#c7c7cc","right","middle");
+ fillR(g,24,112,1232,186,34,c);let f=78;g.font="900 "+f+"px "+FNT;while(g.measureText(h.a).width>1180&&f>40){f-=4;g.font="900 "+f+"px "+FNT}txt(g,h.a,640,h.a2?176:206,"900 "+f+"px",h.ink||"#fff","center","middle");
+ if(h.a2){f=44;g.font="700 "+f+"px "+FNT;while(g.measureText(h.a2).width>1180&&f>26){f-=2;g.font="700 "+f+"px "+FNT}txt(g,h.a2,640,252,"700 "+f+"px",h.ink||"#fff","center","middle")}
+ btn(pn,1060,14,196,86,"","pause",{r:28});pauseIcon(g,1106,57,22);txt(g,"Pausa",1134,59,"600 32px","#fff","left","middle")}
 function drawExit(){const pn=X,g=X.g;g.clearRect(0,0,pn.cw,pn.ch);pn.hits=[];btn(pn,5,5,610,120,"🚪 Esci dalla VR","exitvr",{fs:46,fw:800,bg:"#d70015",hov:"#ff453a",r:50})}
 function panelsVisibility(){const G=ST.G;const play=ST.screen==="play";P.vis=!(play&&!ST.paused&&G&&G.uses3D&&!(G.showMain&&G.showMain()));H.vis=play&&!ST.paused&&!!G&&G.uses3D;X.vis=!!ST.xr&&P.vis&&ST.screen!=="splash"}
 function updatePanels(dt){panelsVisibility();P.acc+=dt;H.acc+=dt;

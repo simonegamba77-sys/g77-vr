@@ -75,3 +75,5 @@ footer{border-top:1px solid var(--linea);padding-block:44px}footer .w{display:fl
 .fo{margin-bottom:18px;border-radius:14px;overflow:hidden;aspect-ratio:16/10;background:#16191f}.fo img{width:100%;height:100%;object-fit:cover;display:block}
 .fo.vu{display:grid;place-items:center;background:radial-gradient(70% 90% at 50% 40%,color-mix(in srgb,var(--c) 38%,#101217),#101217)}.a .fo.vu .ic{width:38%;margin:0}
 .lista{row-gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));column-gap:34px}
+
+.leggi{max-width:680px;margin:0 auto;padding:48px 20px 72px;font:19px/1.7 Georgia,"Times New Roman",serif;color:#e4e7ed}.leggi .gen{color:var(--soft);font-size:16px;margin-bottom:28px}.leggi .gen a{color:var(--luce)}.leggi>div>img{width:100%;height:auto;border-radius:12px;display:block}.leggi h2{font-size:clamp(26px,5vw,38px);margin:28px 0 20px;text-wrap:balance}.leggi>p{margin:0 0 1em}.leggi .fine{display:grid;grid-template-columns:120px minmax(0,1fr);gap:22px;align-items:center;border-top:1px solid var(--linea);margin-top:48px;padding-top:32px}.leggi .fine h3{font-size:22px}.leggi .fine p{color:var(--soft);margin:8px 0 16px;font-size:17px}

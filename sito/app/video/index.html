@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111113">
+<title>G77 Video</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="splash">
+  <img src="icon.png" alt="G77">
+  <h1>G77 Video</h1>
+  <div class="by" id="by"></div>
+</div>
+
+<div id="app">
+  <header class="top">
+    <img src="icon.png" alt="">
+    <h2 id="vtitle">Video</h2>
+    <button class="ib" id="bSearch" title="Cerca"></button>
+    <button class="ib" id="bMenu" title="Altro"></button>
+  </header>
+  <div id="searchbar" class="hidden"><input id="q" class="field" type="search" placeholder="Cerca" autocomplete="off"></div>
+  <main>
+    <section class="view" id="v-video"></section>
+    <section class="view hidden" id="v-music"></section>
+    <section class="view hidden" id="v-list"></section>
+    <section class="view hidden" id="v-more"></section>
+  </main>
+  <div id="mini" class="hidden">
+    <div class="th" id="miniTh"></div>
+    <div class="tx"><div class="t1" id="miniT1"></div><div class="t2" id="miniT2"></div></div>
+    <button class="ib" id="miniPlay"></button>
+    <button class="ib" id="miniNext"></button>
+    <div class="pg" id="miniPg"></div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-v="video" class="on"></button>
+    <button data-v="music"></button>
+    <button data-v="list"></button>
+    <button data-v="more"></button>
+  </nav>
+</div>
+
+<div id="player">
+  <div id="stage">
+    <video id="mA" playsinline preload="metadata"></video>
+    <video id="mB" playsinline preload="metadata" class="hidden"></video>
+    <div id="art" class="hidden">
+      <div class="bgblur" id="artBg"></div>
+      <div class="cover" id="cover"><img src="icon.png" alt=""></div>
+      <div class="at"><div class="t1" id="artT1"></div><div class="t2" id="artT2"></div></div>
+      <canvas id="vis"></canvas>
+    </div>
+    <div id="subs"></div>
+    <div class="ripple l" id="ripL"></div>
+    <div class="ripple r" id="ripR"></div>
+    <div id="gest"></div>
+    <div id="osd"></div>
+  </div>
+  <div class="pchrome" id="ptop">
+    <button class="ib" id="pBack" title="Chiudi lettore"></button>
+    <div class="tx"><div class="t1" id="pT1"></div><div class="t2" id="pT2"></div></div>
+    <button class="ib" id="pCC" title="Sottotitoli"></button>
+    <button class="ib" id="pPip" title="Picture-in-picture"></button>
+    <button class="ib" id="pMenu" title="Opzioni"></button>
+  </div>
+  <div class="pchrome" id="pbot">
+    <div id="seekwrap">
+      <div class="trk"><div class="buf" id="sBuf"></div><div class="ab hidden" id="sAB"></div><div class="fil" id="sFil"></div></div>
+      <div class="knob" id="sKnob"></div>
+      <div id="seektip" class="hidden"></div>
+    </div>
+    <div class="times"><span id="tCur">0:00</span><span id="tTot">0:00</span></div>
+    <div class="prow">
+      <button class="ib" id="pLock" title="Blocca schermo"></button>
+      <button class="ib" id="pPrev" title="Precedente"></button>
+      <button class="ib mid rel" id="pRew" title="Indietro"></button>
+      <button class="ib big" id="pPlay" title="Play / Pausa"></button>
+      <button class="ib mid rel" id="pFwd" title="Avanti"></button>
+      <button class="ib" id="pNext" title="Successivo"></button>
+      <button class="ib" id="pRot" title="Rotazione"></button>
+    </div>
+    <div class="prow2">
+      <button class="ib" id="pShuf" title="Casuale"></button>
+      <button class="pill" id="pSpeed">1x</button>
+      <button class="pill" id="pAB">A-B</button>
+      <button class="ib" id="pAsp" title="Proporzioni"></button>
+      <button class="ib" id="pEq" title="Equalizzatore"></button>
+      <button class="ib" id="pList" title="Coda"></button>
+      <button class="ib" id="pRep" title="Ripeti"></button>
+    </div>
+  </div>
+  <button id="lockbtn" title="Sblocca"></button>
+</div>
+
+<div id="scrim"></div>
+<div id="sheet"></div>
+
+<input type="file" id="fileIn" class="hidden" multiple accept="video/*,audio/*,.mkv,.m3u,.m3u8,.pls,.srt,.vtt,.ass,.ssa">
+<input type="file" id="dirIn" class="hidden" webkitdirectory multiple>
+<input type="file" id="subIn" class="hidden" accept=".srt,.vtt,.ass,.ssa,.sub,.txt">
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1789,7 +1789,7 @@ function vRenderIns(){
   ${isV?`<div class="vsec"><b>✨ Strumenti intelligenti</b><div class="vrow" style="flex-direction:column"><button class="vb" id="cSil">✂️ Taglia pause e silenzi</button><button class="vb" id="cScene">🎞 Rileva scene e dividi</button><button class="vb" id="cDetach">🎵 Separa l'audio sulla traccia musica</button></div></div>`:''}
   <div class="vrow" style="margin-top:12px"><button class="vb" data-a="vDup">⧉ Duplica</button><button class="vb" data-a="vDel">🗑 Elimina</button><button class="vb" id="cL">◀︎</button><button class="vb" id="cR">▶︎</button></div>`;
   P.innerHTML=h;
-  const num=(id,f)=>{const e=$('#'+id);if(e)e.onchange=()=>{vPush();f(+e.target.value);vRenderAll()}};
+  const num=(id,f)=>{const e=$('#'+id);if(e)e.onchange=()=>{vPush();f(+e.value);vRenderAll()}};
   num('cIn',v=>o.in=clamp(v,0,o.out-.1));num('cOut',v=>o.out=Math.max(o.in+.1,m.type==='image'?v:Math.min(v,m.dur)));
   const live=(id,f,suf)=>{const e=$('#'+id);if(!e)return;e.onpointerdown=()=>vPush();e.oninput=()=>{f(+e.value);const s=$('#'+id+'_v');if(s)s.textContent=e.value+(suf||'');vLayout();vSync(true);vDraw()};e.onchange=()=>vRenderTL()};
   live('cVol',v=>o.vol=v/100,'%');live('cZoom',v=>o.zoom=v,'%');live('cZoomE',v=>o.zoomEnd=v,'%');live('cPX',v=>o.panX=v,'%');live('cPY',v=>o.panY=v,'%');live('cAfi',v=>o.afi=v,'s');live('cAfo',v=>o.afo=v,'s');live('cTrD',v=>o.trDur=v,'s');live('cFi',v=>o.fadeIn=v,'s');live('cFo',v=>o.fadeOut=v,'s');

@@ -138,3 +138,4 @@ footer{border-top:1px solid var(--linea);padding-block:44px}footer .w{display:fl
 @media(max-width:900px){.sces{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.sces{gap:12px}.sce{padding:14px}.sce b{font-size:18px}.scotty{grid-template-columns:1fr;gap:26px}.scotty img{justify-self:start;width:200px}.scelta #cerca{width:100%}}
 .arr{border-top:0;padding-top:0}
+.cond{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:22px}.cond b{flex-basis:100%;font-size:17px}.pass{background:radial-gradient(70% 120% at 80% 30%,#153a63 0,#0b1524 55%,#07080b 100%)}.pass h2{font-size:clamp(30px,4vw,50px)}

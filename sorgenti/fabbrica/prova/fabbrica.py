@@ -57,6 +57,7 @@ def icona(titolo, lato=512):
     scrivi("G77", 222, 210, 410, (255, 255, 255, 255))
     d.rounded_rectangle((196, 322, 316, 330), 4, fill=(10, 132, 255, 255))
     sotto = titolo if len(titolo) <= 16 else titolo[:16].rsplit(" ", 1)[0]
+    sotto = re.sub(r"(\s+(?:di|del|dell[oa]|dei|degli|delle|da|dal|dalla|per|con|e|il|lo|la|i|gli|le|un|una|a|al|alla|in|su))+$", "", sotto, flags=re.I)
     scrivi(sotto.upper(), 382, 60, 400, (190, 190, 198, 255))
     return im if lato == 512 else im.resize((lato, lato), Image.LANCZOS)
 
@@ -303,6 +304,7 @@ SPIA = """<script>(function(){var E=[];function n(x){x=String(x).slice(0,400);if
 addEventListener('error',function(e){if(e.target&&e.target!==window&&(e.target.src||e.target.href))n('File che non si carica: '+(e.target.src||e.target.href));else n((e.message||'errore')+' (riga '+(e.lineno||0)+')')},true);
 addEventListener('unhandledrejection',function(e){n('Promessa: '+(e.reason&&e.reason.message||e.reason))});
 var ce=console.error;console.error=function(){n('console: '+[].join.call(arguments,' '));ce.apply(console,arguments)};
+addEventListener('submit',function(e){if(!e.defaultPrevented){e.preventDefault();n('Un modulo (form) ricarica la pagina quando si preme il tasto: serve preventDefault o lo script non e\\' partito.')}});
 window.alert=function(){};window.confirm=function(){return true};window.prompt=function(a,b){return b||'prova'};window.print=function(){};window.open=function(){return null};
 addEventListener('load',function(){setTimeout(function(){var vis=function(x){var r=x.getBoundingClientRect();return r.width>2&&r.height>2};
 var testo=(document.body.innerText||'').trim(),fig=document.querySelectorAll('canvas,svg,img').length;if(!testo&&!fig)n('La pagina si apre vuota.');
@@ -344,11 +346,24 @@ def prova_app(files, foto=None):
         k = m.end() if m else 0
         # la spia sta tutta su una riga: i numeri di riga degli errori restano giusti
         (t / "prova_g77.html").write_text(p[:k] + '<meta charset="utf-8">' + SPIA.replace("\n", "") + p[k:], "utf-8")
-        try:
-            if foto:
+        if foto:
+            try:
                 _browser(t, "--window-size=1100,720", "--virtual-time-budget=4000", "--screenshot=" + str(foto), (t / "index.html").as_uri())
-            o = _browser(t, "--window-size=500,860", "--virtual-time-budget=12000", "--dump-dom", (t / "prova_g77.html").as_uri())
-        except (subprocess.TimeoutExpired, OSError):
+            except (subprocess.TimeoutExpired, OSError):
+                pass
+        (t / "vuota_g77.html").write_text("<html><body>pronto</body></html>", "utf-8")
+        o = None
+        for giro in (1, 2):  # la prima volta il browser puo' essere lento ad avviarsi
+            try:
+                o = _browser(t, "--window-size=500,860", "--virtual-time-budget=12000", "--dump-dom", (t / "prova_g77.html").as_uri())
+                break
+            except (subprocess.TimeoutExpired, OSError):
+                try:
+                    if "pronto" not in _browser(t, "--dump-dom", (t / "vuota_g77.html").as_uri()):
+                        return None
+                except (subprocess.TimeoutExpired, OSError):
+                    return None  # non e' colpa dell'app: il browser non parte
+        if o is None:
             return ["L'app si blocca e non risponde piu': c'e' un ciclo che non finisce mai."]
     m = re.search(r'id="g77esito">([^<]*)<', o)
     if not m:

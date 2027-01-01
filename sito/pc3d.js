@@ -34,7 +34,7 @@ void main(){vec3 c;
   vec2 b0=min(q-vec2(.035,.03),vec2(.955,.965)-q)*vec2(1.72,2.38);float gl0=smoothstep(0.,.012,min(b0.x,b0.y));
   vec3 rd=normalize(w-eye);const float D=.17;float tt=min(D/max(rd.x,.05),.55);vec3 h=w+rd*tt;vec2 z=vec2((h.z+.80)/1.60,(1.11-h.y)/2.22);
   vec2 zc=clamp(z,vec2(0.),vec2(1.));float fu=max(abs(z.x-zc.x)*1.6,abs(z.y-zc.y)*2.2);
-  vec3 i=interno(zc);if(fu>0.)i=mix(i,texture2D(d,zc,4.).rgb,.8)*(.10+.42*exp(-fu*5.))+H(zc.y*.6-t*.11)*.05;   // pareti interne
+  vec3 i=interno(zc),pa=mix(i,texture2D(d,zc,4.).rgb,.8)*(.22+.5*exp(-fu*5.))+H(zc.y*.6-t*.11)*.07;i=mix(i,pa,smoothstep(.002,.012,fu));   // pareti interne
   float fl=smoothstep(.035,.0,abs(fract(q.x*.42+q.y*.30-.16-.05*sin(t*.3))-.5)*.5)*.5;float fr=pow(1.-abs(rd.x),3.);
   vec3 ve=i*1.42+vec3(.75,.85,1.)*(fl*.045+fr*.03);
   vec3 ca=vec3(.020,.021,.027)+H(t*-.11+q.y*.5)*.02;float bo=smoothstep(.020,.0,abs(min(b0.x,b0.y)-.006));

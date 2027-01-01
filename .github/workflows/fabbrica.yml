@@ -42,14 +42,66 @@ jobs:
           unzip -l guscio_android.apk
       - uses: actions/upload-artifact@v4
         with: { name: guscio_android, path: sorgenti/fabbrica/android/guscio_android.apk }
-  pubblica:
+  prova_windows:
     needs: [windows, android]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: gusci, merge-multiple: true }
+      - shell: pwsh
+        run: |
+          pip install -q pillow
+          python -X utf8 sorgenti/fabbrica/prova/prova.py gusci esce
+          Get-ChildItem esce | Format-Table Name,Length
+          foreach ($i in 1,2) { $p = Start-Process "esce\Lista della Spesa.exe" -PassThru; Start-Sleep 12
+            python -c "from PIL import ImageGrab; ImageGrab.grab().save('esce/win$i.png')"; echo "aperto: $(-not $p.HasExited) finestra: $((Get-Process -Id $p.Id).MainWindowTitle)"; $p.CloseMainWindow(); Start-Sleep 3; echo "chiuso: $($p.HasExited)" }
+          Add-Type -AssemblyName System.Drawing
+          [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path "esce\Lista della Spesa.exe")).ToBitmap().Save("$PWD\esce\icona.png")
+      - uses: actions/upload-artifact@v4
+        with: { name: esce, path: esce }
+  prova_android:
+    needs: [prova_windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: esce, path: esce }
+      - run: |
+          BT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          cp "esce/Lista della Spesa.apk" a.apk
+          $BT/apksigner verify --verbose --print-certs a.apk | head -12; $BT/zipalign -c -v 4 a.apk | tail -2; $BT/aapt2 dump badging a.apk | head -12
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          cat > giro.sh <<'X'
+          adb install -r a.apk
+          adb shell monkey -p it.g77.applistadellaspesa -c android.intent.category.LAUNCHER 1
+          sleep 20
+          adb exec-out screencap -p > esce/and1.png
+          adb logcat -d | grep -iE "it.g77|AndroidRuntime|chromium.*CONSOLE" | tail -15
+          adb shell am force-stop it.g77.applistadellaspesa
+          adb install -r a.apk
+          adb shell monkey -p it.g77.applistadellaspesa -c android.intent.category.LAUNCHER 1
+          sleep 10
+          adb shell uiautomator dump /sdcard/u.xml; adb pull /sdcard/u.xml u.xml
+          python3 -c "import re,subprocess;s=open('u.xml').read();m=re.search(r'text=.Salva in un file.[^>]*bounds=.\[(\d+),(\d+)\]\[(\d+),(\d+)\]',s);print(m and m.groups());m and subprocess.run(['adb','shell','input','tap',str((int(m[1])+int(m[3]))//2),str((int(m[2])+int(m[4]))//2)])"
+          sleep 3
+          adb exec-out screencap -p > esce/and2.png
+          adb shell ls -la /sdcard/Download; adb shell cat /sdcard/Download/spesa.txt
+          X
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, script: bash giro.sh }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: foto, path: esce/*.png }
+  pubblica:
+    needs: [windows, android, prova_windows, prova_android]
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
-        with: { merge-multiple: true }
-      - env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}', GH_REPO: '${{ github.repository }}' }
+        with: { path: tutto, merge-multiple: true }
+      - env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
         run: |
-          ls -la
-          gh release delete fabbrica -y --cleanup-tag || true
-          gh release create fabbrica guscio_win.exe guscio_android.apk --prerelease --title "G77 Uno - gusci" --notes "Parti usate da G77 Uno per creare exe e apk."
+          cd tutto; ls -la; git init -qb fabbrica-pronti; git config user.name "G77 Corp"; git config user.email "actions@users.noreply.github.com"
+          git add guscio_win.exe guscio_android.apk *.png *.apk; git commit -qm "Gusci e foto delle prove"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" fabbrica-pronti

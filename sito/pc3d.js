@@ -14,10 +14,10 @@ vec3 vent(vec3 c,vec2 q,vec2 ce,vec2 r,float gi,float hub,float base){
  float an2=smoothstep(hub-.09,hub,s)*smoothstep(hub+.13,hub+.03,s);
  vec3 o=rg*lu*pa*(1.35+.9*an2)+vec3(1.)*an2*lu*.30;
  return mix(c,o,z*base);}
-vec3 interno(vec2 u){vec3 f=texture2D(d,u).rgb;vec3 c=f;vec2 q=u*vec2(832.,1152.);
+vec3 interno(vec2 u){vec3 f=texture2D(d,u,-1.2).rgb;vec3 c=f;vec2 q=u*vec2(832.,1152.);
  float mx=max(f.r,max(f.g,f.b)),mn=min(f.r,min(f.g,f.b)),sa=mx-mn;c=mix(f,H(u.y*.5+u.x*.35-t*.13)*mx*1.2+f*.12,smoothstep(.12,.36,sa)*.72);
  {float e0=length((q-vec2(149.,252.))/vec2(128.,206.));if(e0<1.1){vec3 v0=vent(f*1.15,q,vec2(149.,252.),vec2(128.,206.),1.,.30,1.);c=mix(c,v0,smoothstep(1.05,.97,e0));}   // ventola interna
-  float e1=length((q-vec2(462.,283.))/vec2(70.,103.));c+=H(atan(q.y-283.,(q.x-462.)*1.47)/6.28318-t*.30)*exp(-pow((e1-.93)*9.,2.))*.95;
+  float e1=length((q-vec2(462.,283.))/vec2(70.,103.));c+=H(atan(q.y-283.,(q.x-462.)*1.47)/6.28318-t*.30)*exp(-(e1-.93)*(e1-.93)*81.)*.95;
   c+=H(q.y/1152.*.8-t*.16)*smoothstep(7.,2.,min(abs(q.x-594.),abs(q.x-627.)))*step(70.,q.y)*step(q.y,515.)*.8;c*=1.22;}
  return c;}
 void main(){vec3 c;
@@ -34,9 +34,9 @@ void main(){vec3 c;
   vec2 b0=min(q-vec2(.035,.03),vec2(.955,.965)-q)*vec2(1.72,2.38);float gl0=smoothstep(0.,.012,min(b0.x,b0.y));
   vec3 rd=normalize(w-eye);const float D=.17;float tt=min(D/max(rd.x,.05),.55);vec3 h=w+rd*tt;vec2 z=vec2((h.z+.80)/1.60,(1.11-h.y)/2.22);
   vec2 zc=clamp(z,vec2(0.),vec2(1.));float fu=max(abs(z.x-zc.x)*1.6,abs(z.y-zc.y)*2.2);
-  vec3 i=interno(zc),pa=mix(i,texture2D(d,zc,4.).rgb,.8)*(.22+.5*exp(-fu*5.))+H(zc.y*.6-t*.11)*.07;i=mix(i,pa,smoothstep(.002,.012,fu));   // pareti interne
+  vec3 i=interno(zc);float ou=smoothstep(.002,.012,fu);i=i*(1.-ou*(1.-.5*exp(-fu*5.)))+H(zc.y*.6-t*.11)*.06*ou;   // pareti interne
   float fl=smoothstep(.035,.0,abs(fract(q.x*.42+q.y*.30-.16-.05*sin(t*.3))-.5)*.5)*.5;float fr=pow(1.-abs(rd.x),3.);
-  vec3 ve=i*1.42+vec3(.75,.85,1.)*(fl*.045+fr*.03);
+  vec3 ve=i*1.42+vec3(.75,.85,1.)*(fl*.03);
   vec3 ca=vec3(.020,.021,.027)+H(t*-.11+q.y*.5)*.02;float bo=smoothstep(.020,.0,abs(min(b0.x,b0.y)-.006));
   c=mix(ca,ve,gl0)+bo*H(q.y*.6+q.x*.4-t*.14)*.28;}
  else if(k<3.5){c=vec3(.024,.026,.034)+H(v.y*.5-t*.11)*exp(-v.x*5.)*.06;}

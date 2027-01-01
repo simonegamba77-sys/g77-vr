@@ -75,15 +75,27 @@ function costruisciLuoghi(root) {
   { const c = cnv(1024, 384), x = c.getContext('2d'); x.clearRect(0, 0, 1024, 384); x.lineJoin = 'round'; x.font = `900 italic 250px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(512, 190); x.rotate(-.06); x.lineWidth = 46; x.strokeStyle = '#111'; x.strokeText('G77', 0, 0); x.lineWidth = 24; x.strokeStyle = '#f2f2f2'; x.strokeText('G77', 0, 0); const g = x.createLinearGradient(0, -120, 0, 120); g.addColorStop(0, '#ffcf1a'); g.addColorStop(.5, '#ff5a1f'); g.addColorStop(1, '#c4123a'); x.fillStyle = g; x.fillText('G77', 0, 0); x.restore(); E(MESH.plane, mat({ tex: mkTex(c), taglio: .5, rough: .8, spec: .1 }), [0, 1.65, -9.95], null, [5.4, 2.0, 1]); }
   { const cass = mat({ tex: texLegno([150, 110, 66], 5), rough: .8, spec: .05 }), bid = mat({ color: C('#1c5a3a'), rough: .4, spec: .5 }), ros = mat({ color: C('#b8161a'), rough: .3, spec: .7 }); for (const [a, y, b, r] of [[-7.6, .4, -7, .3], [-6.7, .4, -7.4, -.2], [-7.2, 1.2, -7.2, .1], [7.8, .4, 2, .5]]) E(MESH.box, cass, [a, y, b], qaxis([0, 1, 0], r), .8); for (const [a, b] of [[7.4, -7.6], [8.1, -7.2]]) { E(MESH.cyl, bid, [a, .45, b], null, [.3, .9, .3]); for (const y of [.02, .3, .6, .9]) E(MESH.cyl, nero, [a, y, b], null, [.31, .03, .31]); } E(MESH.cyl, ros, [4.4, 1.3, 4.05], null, [.09, .5, .09]); E(MESH.cyl, nero, [4.4, 1.6, 4.05], null, [.03, .12, .03]); }
 }
+/* luci da film: fari [alto, controluce destro, controluce sinistro, fondo] */
+function fari(a, b, c, d) { [a, b, c, d].forEach((x, i) => { ENV.spots[i].c = x; }); }
 const LUO_LUCE = {
-  arenaring: () => { ENV.sky = [.06, .065, .09]; ENV.ground = [.03, .03, .035]; ENV.keyCol = [.12, .12, .13]; ENV.spots[0].c = [2.7, 2.55, 2.35]; ENV.fog = [.012, .013, .02]; ENV.fogDen = .0009; ENV.envTop = [1.6, 1.5, 1.35]; ENV.envMid = [.06, .06, .08]; },
-  menu: () => { LUO_LUCE.arenaring(); ENV.keyCol = [.2, .19, .18]; ENV.spots[0].c = [2.3, 2.2, 2.0]; },
-  gym: () => { ENV.sky = [.24, .25, .29]; ENV.ground = [.10, .08, .06]; ENV.keyCol = [.55, .52, .47]; ENV.spots[0].c = [1.7, 1.62, 1.5]; ENV.fog = [.1, .09, .08]; ENV.fogDen = .0004; ENV.envTop = [1.2, 1.15, 1.05]; ENV.envMid = [.35, .26, .2]; },
-  dojo: () => { ENV.sky = [.36, .31, .24]; ENV.ground = [.16, .14, .08]; ENV.keyCol = [.5, .44, .34]; ENV.spots[0].c = [1.25, 1.08, .82]; ENV.fog = [.3, .25, .18]; ENV.fogDen = .0003; ENV.envTop = [1.1, .95, .7]; ENV.envMid = [.5, .42, .3]; },
-  garage: () => { ENV.sky = [.15, .18, .2]; ENV.ground = [.05, .05, .055]; ENV.keyCol = [.28, .32, .33]; ENV.spots[0].c = [1.7, 1.95, 2.0]; ENV.fog = [.05, .06, .065]; ENV.fogDen = .0022; ENV.envTop = [.9, 1.05, 1.1]; ENV.envMid = [.10, .12, .13]; }
+  arenaring: () => { ENV.sky = [.035, .045, .075]; ENV.ground = [.02, .02, .026]; ENV.keyCol = [.08, .085, .1]; fari([2.75, 2.5, 2.1], [.7, 1.15, 2.0], [2.1, 1.2, .6], [.4, .6, 1.05]); ENV.fog = [.010, .014, .026]; ENV.fogDen = .0013; ENV.envTop = [2.1, 1.95, 1.7]; ENV.envMid = [.05, .07, .12]; },
+  menu: () => { LUO_LUCE.arenaring(); ENV.keyCol = [.15, .15, .16]; ENV.spots[0].c = [2.7, 2.5, 2.2]; },
+  gym: () => { ENV.sky = [.12, .145, .20]; ENV.ground = [.075, .055, .04]; ENV.keyCol = [.62, .50, .36]; fari([2.1, 1.75, 1.3], [.5, .8, 1.35], [1.5, .95, .5], [.3, .4, .6]); ENV.fog = [.10, .085, .07]; ENV.fogDen = .0011; ENV.envTop = [1.5, 1.3, 1.0]; ENV.envMid = [.28, .22, .18]; },
+  dojo: () => { ENV.sky = [.19, .18, .18]; ENV.ground = [.10, .08, .05]; ENV.keyCol = [.95, .70, .40]; fari([1.25, .98, .62], [1.3, .85, .42], [.35, .5, .75], [.5, .42, .3]); ENV.fog = [.30, .22, .13]; ENV.fogDen = .0012; ENV.envTop = [1.3, 1.0, .65]; ENV.envMid = [.55, .40, .24]; },
+  garage: () => { ENV.sky = [.065, .095, .11]; ENV.ground = [.03, .03, .035]; ENV.keyCol = [.14, .2, .22]; fari([1.7, 2.2, 2.35], [1.9, .75, .35], [.4, .9, 1.3], [.25, .4, .5]); ENV.fog = [.030, .046, .054]; ENV.fogDen = .0045; ENV.envTop = [1.1, 1.5, 1.6]; ENV.envMid = [.07, .11, .13]; }
 };
+/* fasci di luce nell'aria: sole dalle finestre del dojo, neon nella foschia del garage */
+function fareFasci() {
+  const c = cnv(128, 256), x = c.getContext('2d'), im = x.createImageData(128, 256);
+  for (let j = 0; j < 256; j++) for (let i = 0; i < 128; i++) { const u = Math.sin(Math.PI * (i + .5) / 128), v = (1 - j / 255), k = (j * 128 + i) * 4; im.data[k] = im.data[k + 1] = im.data[k + 2] = 255; im.data[k + 3] = 255 * Math.pow(u, 1.6) * Math.pow(v, 1.15) * Math.min(1, j / 14); }
+  x.putImageData(im, 0, 0); const tx = mkTex(c), F = (g, col, p, q, s) => { const n = new Node(MESH.plane, mat({ unlit: true, additive: true, doubleSide: true, tex: tx, color: col, depthWrite: false })); n.pos = p; n.q = q; n.s = s; n.noShadow = true; n.order = 1; g.add(n); };
+  for (const z of [-4.4, -1.5, 1.4, 4.3]) for (const k of [-.35, .35]) F(LUO.amb.dojo, [.15, .105, .055], [4.5, 1.35, z + k], qaxis([0, 0, 1], -.98), [1.5, 4.9, 1]);
+  for (const [a, b] of [[-2, 0], [2, 0], [0, -4], [0, 4], [-6, -6], [6, 6], [-6, 5], [6, -5]]) for (const r of [0, PI / 2]) F(LUO.amb.garage, [.045, .066, .072], [a, 1.4, b], qaxis([0, 1, 0], r), [2.0, 2.75, 1]);
+}
+function segnaFermi() { const w = n => { n.fermo = true; for (const k of n.children) w(k); }; for (const g of [ARENAG, GYMG, RINGG, ...Object.values(LUO.campo), ...Object.values(LUO.amb)]) if (g) w(g); }
 /* v: ambiente ('arena','gym','dojo','garage')  c: campo ('ring','tatami','ottagono',null) */
 function luogo(v, c, luce, tipo) {
+  if (!LUO.fasci) { LUO.fasci = true; fareFasci(); segnaFermi(); }
   ARENAG.visible = v === 'arena'; GYMG.visible = v === 'gym'; LUO.amb.dojo.visible = v === 'dojo'; LUO.amb.garage.visible = v === 'garage'; RINGG.visible = c === 'ring'; LUO.campo.tatami.visible = c === 'tatami'; LUO.campo.ottagono.visible = c === 'ottagono'; if (tipo && LUO.tatM[tipo]) LUO.tatN.mat = LUO.tatM[tipo];
   LUO.ora = v; LUO.oraC = c; (LUO_LUCE[luce || (v === 'arena' ? 'arenaring' : v)] || LUO_LUCE.gym)();
 }

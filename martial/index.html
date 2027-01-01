@@ -199,9 +199,11 @@ in vec3 vPos; in vec3 vNor; in vec2 vUv; in vec3 vCol; in vec4 vLPos;
 uniform highp sampler2DShadow uShadow; uniform float uShadowOn, uWrap; uniform vec3 uEnvTop, uEnvMid;
 uniform vec3 uColor, uEmis, uCam, uKeyDir, uKeyCol, uSky, uGround, uFogCol, uRimCol;
 uniform float uRough, uSpec, uAlpha, uFogDen, uRim;
-uniform sampler2D uTex, uNor; uniform int uUseTex, uUnlit, uUseN, uPelle; uniform float uTaglio; uniform vec2 uNorS; uniform vec2 uUvScale, uUvOff;
+uniform sampler2D uTex, uNor, uRum; uniform int uUseTex, uUnlit, uUseN, uPelle; uniform float uTaglio; uniform int uSkin0; uniform vec2 uNorS; uniform vec2 uUvScale, uUvOff;
 uniform vec3 uSpotPos[4]; uniform vec3 uSpotDir[4]; uniform vec3 uSpotCol[4]; uniform float uSpotCos[4];
 out vec4 o;
+/* colore da film: ombre fredde, luci calde, tinte meno accese */
+vec3 pellicola(vec3 c){ float l=dot(c,vec3(0.2126,0.7152,0.0722)); c=mix(vec3(l),c,0.84); c*=mix(vec3(0.84,0.99,1.14),vec3(1.07,1.0,0.90),smoothstep(0.02,0.55,l)); return c*(0.82+0.24*smoothstep(0.0,0.30,l)); }
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
 float shadowF(){
   if(uShadowOn<0.5) return 1.0;
@@ -222,8 +224,10 @@ void main(){
   vec3 N = normalize(vNor); if(!gl_FrontFacing) N=-N;
   if(uUseN==1){ vec2 nu=vUv*uNorS; vec3 dp1=dFdx(vPos), dp2=dFdy(vPos); vec2 d1=dFdx(nu), d2=dFdy(nu); vec3 p2=cross(dp2,N), p1=cross(N,dp1); vec3 T=p2*d1.x+p1*d2.x, B=p2*d1.y+p1*d2.y; float iv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); vec3 m=texture(uNor,nu).xyz*2.0-1.0; N=normalize(T*iv*m.x+B*iv*m.y+N*m.z); }
   vec3 V = normalize(uCam - vPos);
-  float shin = mix(90.0, 6.0, uRough);
-  vec3 col = mix(uGround, uSky, N.y*0.5+0.5)*base;
+  float ro = uRough, ao = 1.0; if(uPelle==1){ base*=vec3(0.84,0.755,0.69); ro*=0.80; }
+  if(uSkin0==0){ vec3 an=abs(N); vec2 q=an.y>0.6?vPos.xz:an.x>0.6?vPos.zy:vPos.xy; float us=texture(uRum,q*0.17).r*0.6+texture(uRum,q*0.93+0.37).r*0.4; base*=0.80+0.34*us; ro=clamp(uRough+(us-0.5)*0.34,0.05,1.0); ao=mix(0.62,1.0,smoothstep(0.0,0.55,vPos.y+max(N.y,0.0)*2.0)); }
+  float shin = mix(90.0, 6.0, ro);
+  vec3 col = mix(uGround, uSky, N.y*0.5+0.5)*base*ao;
   vec3 L = normalize(-uKeyDir); vec3 H = normalize(L+V);
   float sh = shadowF();
   float nd = max((dot(N,L)+uWrap)/(1.0+uWrap),0.0);
@@ -239,13 +243,20 @@ void main(){
   col += pow(1.0-max(dot(N,V),0.0),3.0)*uRim*uRimCol;
   vec3 R = reflect(-V, N); float fres = 0.04 + 0.96*pow(1.0-max(dot(N,V),0.0),5.0);
   vec3 env = mix(uGround, uEnvMid, smoothstep(-0.3, 0.1, R.y)); env = mix(env, uEnvTop, smoothstep(0.35, 0.95, R.y));
-  col += env*uSpec*(1.0-uRough)*mix(0.25, 1.0, fres)*0.9;
+  col += env*uSpec*(1.0-ro)*mix(0.25, 1.0, fres)*0.9;
   col += uEmis;
   float dist = length(uCam - vPos);
   col = mix(col, uFogCol, 1.0-exp(-uFogDen*dist*dist));
-  o = vec4(pow(aces(col), vec3(1.0/2.2)), a);
+  o = vec4(pow(aces(pellicola(col)), vec3(1.0/2.2)), a);
 }`;
 
+/* macchie e usura morbide, ripetibili: una sola immagine per tutte le superfici ferme */
+function tramaVissuta() {
+  const N = 256, d = new Uint8Array(N * N), L = [4, 8, 16, 32, 64].map(n => ({ n, v: Float32Array.from({ length: n * n }, Math.random) })), sm = t => t * t * (3 - 2 * t);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, w = 0, a = 1; for (const { n, v } of L) { const u = x / N * n, k = y / N * n, i = u | 0, j = k | 0, f = sm(u - i), g = sm(k - j), q = (X, Y) => v[(Y % n) * n + X % n]; s += a * ((q(i, j) * (1 - f) + q(i + 1, j) * f) * (1 - g) + (q(i, j + 1) * (1 - f) + q(i + 1, j + 1) * f) * g); w += a; a *= .62; } d[y * N + x] = Math.max(0, Math.min(255, 255 * (.5 + (s / w - .5) * 1.9))); }
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, N, N, 0, gl.RED, gl.UNSIGNED_BYTE, d); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.activeTexture(gl.TEXTURE0);
+}
 function initGL(canvas) {
   gl = canvas.getContext('webgl2', { antialias: true, xrCompatible: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL2 non disponibile');
@@ -258,7 +269,7 @@ function initGL(canvas) {
   for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(PROG, i); const nm = info.name.replace('[0]', ''); U[nm] = gl.getUniformLocation(PROG, info.name); }
   gl.vertexAttrib3f(3, 1, 1, 1);
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
-  gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uShadow, 1); gl.uniform1i(U.uNor, 2); GLX.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+  gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uShadow, 1); gl.uniform1i(U.uNor, 2); gl.uniform1i(U.uRum, 3); tramaVissuta(); GLX.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   gl.uniformBlockBinding(PROG, gl.getUniformBlockIndex(PROG, 'Ossa'), 0); UBO0.b = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, UBO0.b); gl.bufferData(gl.UNIFORM_BUFFER, 165 * 16, gl.STATIC_DRAW); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, UBO0.b);
   WHITE_TEX = mkTex(null);
   // ombre: mappa di profondità del faro principale
@@ -456,7 +467,7 @@ function setEnvUniforms(cam) {
 let _lastMat = null;
 function drawNode(n) {
   const m = n.mat;
-  gl.uniform1i(U.uSkin, n.corpo ? 1 : 0);
+  gl.uniform1i(U.uSkin, n.corpo ? 1 : 0); gl.uniform1i(U.uSkin0, n.fermo ? 0 : 1);
   if (n.corpo) gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, n.corpo.ubo); else { gl.uniformMatrix4fv(U.uModel, false, n.world); gl.uniformMatrix3fv(U.uNM, false, nmat(n.world, _nm)); }
   if (m !== _lastMat) {
     gl.uniform3fv(U.uColor, m.color); gl.uniform3fv(U.uEmis, m.emis); gl.uniform1f(U.uRough, m.rough); gl.uniform1f(U.uSpec, m.spec);

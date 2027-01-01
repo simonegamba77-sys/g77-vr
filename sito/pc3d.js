@@ -35,10 +35,11 @@ void main(){vec3 c;
  float di=k<.5?.80+.30*max(n.z,0.):.72+.42*max(n.y,0.);gl_FragColor=vec4(c*di*kk,1.);}`;
 const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let i=0;i<4;i++)s+=a[i*4+r]*b[c*4+i];o[c*4+r]=s}return o};
 const ry=a=>{const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1])},rx=a=>{const c=Math.cos(a),s=Math.sin(a);return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1])};
+function foto(cv){const i=new Image;i.src='img/pc-foto.webp';i.alt=cv.getAttribute('aria-label').replace(' in 3D, con le ventole che girano e le luci RGB','');i.style.cssText='position:absolute;inset:0;margin:auto;height:88%;max-width:90%;object-fit:contain;filter:drop-shadow(0 0 50px #7a5cff88)';cv.replaceWith(i)}
 function avvia(cv){
- const gl=cv.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true});if(!gl)return;
+ const gl=cv.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true});if(!gl)return foto(cv);
  const S=(y,s)=>{const q=gl.createShader(y);gl.shaderSource(q,s);gl.compileShader(q);if(!gl.getShaderParameter(q,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(q);return q},P=gl.createProgram();
- try{gl.attachShader(P,S(gl.VERTEX_SHADER,VS));gl.attachShader(P,S(gl.FRAGMENT_SHADER,FS));gl.linkProgram(P)}catch(e){console.warn(e);return}gl.useProgram(P);
+ try{gl.attachShader(P,S(gl.VERTEX_SHADER,VS));gl.attachShader(P,S(gl.FRAGMENT_SHADER,FS));gl.linkProgram(P)}catch(e){console.warn(e);return foto(cv)}gl.useProgram(P);
  const X=.5,Y=1.19,Z=.86,D=[],Q=(f,a,b,c,d)=>{for(const[i,u]of[[a,[0,0]],[b,[1,0]],[c,[1,1]],[a,[0,0]],[c,[1,1]],[d,[0,1]]])D.push(...i,...u,f)};
  Q(4,[-2.6,-Y-.01,-2.6],[2.6,-Y-.01,-2.6],[2.6,-Y-.01,2.6],[-2.6,-Y-.01,2.6]);
  Q(0,[-X,Y,Z],[X,Y,Z],[X,-Y,Z],[-X,-Y,Z]);Q(1,[-X,Y,-Z],[X,Y,-Z],[X,Y,Z],[-X,Y,Z]);Q(2,[-X,Y,Z],[-X,Y,-Z],[-X,-Y,-Z],[-X,-Y,Z]);Q(3,[X,Y,Z],[X,Y,-Z],[X,-Y,-Z],[X,-Y,Z]);

@@ -1,0 +1,55 @@
+name: G77 Uno - gusci per le app
+on:
+  push:
+    paths: ['sorgenti/fabbrica/**', '.github/workflows/fabbrica.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - shell: cmd
+        run: |
+          cd sorgenti\fabbrica\win
+          nuget install Microsoft.Web.WebView2 -OutputDirectory p -ExcludeVersion || exit /b 1
+          set W=p\Microsoft.Web.WebView2\build\native
+          rc /nologo guscio.rc || exit /b 1
+          cl /nologo /std:c++17 /utf-8 /O1 /MT /EHsc /W3 /DNOMINMAX_ /I%W%\include guscio.cpp guscio.res /Fe:guscio_win.exe /link /SUBSYSTEM:WINDOWS %W%\x64\WebView2LoaderStatic.lib user32.lib gdi32.lib shell32.lib ole32.lib advapi32.lib shlwapi.lib dwmapi.lib version.lib || exit /b 1
+          dir guscio_win.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: guscio_win, path: sorgenti/fabbrica/win/guscio_win.exe }
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - run: |
+          set -e
+          cd sorgenti/fabbrica/android
+          BT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          JAR=$ANDROID_HOME/platforms/$(ls $ANDROID_HOME/platforms | grep -E '^android-[0-9]+$' | sort -V | tail -1)/android.jar
+          mkdir -p b/c b/d
+          $BT/aapt2 compile --dir res -o b/res.zip
+          $BT/aapt2 link -o guscio_android.apk -I $JAR --manifest AndroidManifest.xml --min-sdk-version 29 --target-sdk-version 34 --version-code 125269879 --version-name 1.0 b/res.zip
+          javac -Xlint:-options -nowarn -source 11 -target 11 -encoding UTF-8 -cp $JAR -d b/c java/it/g77/guscio/Main.java
+          jar cf b/c.jar -C b/c .
+          $BT/d8 --release --min-api 29 --lib $JAR --output b/d b/c.jar
+          (cd b/d && zip -q ../../guscio_android.apk classes.dex)
+          unzip -l guscio_android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: guscio_android, path: sorgenti/fabbrica/android/guscio_android.apk }
+  pubblica:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          ls -la
+          gh release delete fabbrica -y --cleanup-tag || true
+          gh release create fabbrica guscio_win.exe guscio_android.apk --prerelease --title "G77 Uno - gusci" --notes "Parti usate da G77 Uno per creare exe e apk."

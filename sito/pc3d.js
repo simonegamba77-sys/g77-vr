@@ -32,11 +32,11 @@ void main(){vec3 c;
   if(q.x>95.&&q.x<470.&&q.y>120.&&q.y<1010.){c=q.y<608.?vent(c,q,vec2(255.,402.),vec2(215.,232.),-1.,.27,1.):vent(c,q,vec2(255.,806.),vec2(215.,232.),-1.,.27,1.);}c*=1.08;}
  else if(k<2.5){vec2 q=vec2((w.z+.86)/1.72,(1.19-w.y)/2.38);               // fianco di vetro
   vec2 b0=min(q-vec2(.035,.03),vec2(.955,.965)-q)*vec2(1.72,2.38);float gl0=smoothstep(0.,.012,min(b0.x,b0.y));
-  vec3 rd=normalize(w-eye);const float D=.30;float tt=D/max(rd.x,.05);vec3 h=w+rd*tt;vec2 z=vec2((h.z+.80)/1.60,(1.11-h.y)/2.22);
+  vec3 rd=normalize(w-eye);const float D=.17;float tt=min(D/max(rd.x,.05),.55);vec3 h=w+rd*tt;vec2 z=vec2((h.z+.80)/1.60,(1.11-h.y)/2.22);
   vec2 zc=clamp(z,vec2(0.),vec2(1.));float fu=max(abs(z.x-zc.x)*1.6,abs(z.y-zc.y)*2.2);
   vec3 i=interno(zc);if(fu>0.)i=mix(i,texture2D(d,zc,4.).rgb,.8)*(.10+.42*exp(-fu*5.))+H(zc.y*.6-t*.11)*.05;   // pareti interne
   float fl=smoothstep(.035,.0,abs(fract(q.x*.42+q.y*.30-.16-.05*sin(t*.3))-.5)*.5)*.5;float fr=pow(1.-abs(rd.x),3.);
-  vec3 ve=i*1.18+vec3(.75,.85,1.)*(fl*.055+fr*.10);
+  vec3 ve=i*1.42+vec3(.75,.85,1.)*(fl*.045+fr*.03);
   vec3 ca=vec3(.020,.021,.027)+H(t*-.11+q.y*.5)*.02;float bo=smoothstep(.020,.0,abs(min(b0.x,b0.y)-.006));
   c=mix(ca,ve,gl0)+bo*H(q.y*.6+q.x*.4-t*.14)*.28;}
  else if(k<3.5){c=vec3(.024,.026,.034)+H(v.y*.5-t*.11)*exp(-v.x*5.)*.06;}
@@ -65,7 +65,7 @@ function avvia(cv){
  const fermo=matchMedia('(prefers-reduced-motion: reduce)');let vis=true,raf=0,t0=performance.now(),mx=0,my=0,cx=0,cy=0,dr=null,ext=0,ex=0,vel=.25;
  function dis(now){const t=(now-t0)/1000;const d=Math.min(devicePixelRatio||1,2),w=Math.round(cv.clientWidth*d),h=Math.round(cv.clientHeight*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);
   cx+=(mx-cx)*.06;cy+=(my-cy)*.06;if(!dr)ext*=.985;ex+=(ext-ex)*.15;vel+=(1-vel)*.01;
-  const f=fermo.matches,ya=(f?.62:.60+Math.sin(t*.42)*.58)+cx*.35+ex,pi=.34+(f?0:Math.sin(t*.31)*.07)+cy*.14,a=w/h,F=1/Math.tan(.30),di=Math.max(5.75,4.9/a);
+  const f=fermo.matches,ya=(f?.72:.70+Math.sin(t*.42)*.50)+cx*.35+ex,pi=.34+(f?0:Math.sin(t*.31)*.07)+cy*.14,a=w/h,F=1/Math.tan(.30),di=Math.max(5.75,4.9/a);
   const pj=new Float32Array([F/a,0,0,0,0,F,0,0,0,0,-1.105,-1,0,0,-2.105,0]),tr=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,.10+(f?0:Math.sin(t*.9)*.03),-di,1]),ro=mul(rx(pi),ry(ya));
   gl.uniformMatrix4fv(um,false,mul(pj,mul(tr,ro)));gl.uniformMatrix4fv(uo,false,ro);{const y0=-tr[13],z0=di;gl.uniform3f(ue,ro[1]*y0+ro[2]*z0,ro[5]*y0+ro[6]*z0,ro[9]*y0+ro[10]*z0)}gl.uniform1f(ut,f?1.7:t%3600);gl.uniform1f(ug,1);gl.uniform1f(uk,f?1:Math.min(1,.05+t*.8)*(t<1.1&&Math.sin(t*46)>.55?.35:1));
   gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.depthMask(false);gl.drawArrays(gl.TRIANGLES,0,6);gl.depthMask(true);gl.drawArrays(gl.TRIANGLES,6,24)}
